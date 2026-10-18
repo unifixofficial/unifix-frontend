@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { setAccessToken, setRefreshToken } from '@/utils/secureAuth';
 import { saveUserCache } from '@/utils/cache';
+import { clearUserSession } from '@/utils/session';
 import { GoogleSignin, statusCodes } from "@react-native-google-signin/google-signin";
 import { getAuth, GoogleAuthProvider, signInWithCredential } from "@react-native-firebase/auth";
 import Svg, { Path } from "react-native-svg";
@@ -39,6 +40,10 @@ export default function LoginScreen() {
   }, []);
 
 const navigateByUser = async (userData: any, token: string, refreshToken: string) => {
+    // Start from a clean slate: clear anything left behind by a previous
+    // session (caches, sync cursors, throttle maps, local DB) so home data
+    // always reloads for the newly authenticated user.
+    await clearUserSession();
     await setAccessToken(token);
     await setRefreshToken(refreshToken);
 
@@ -124,6 +129,7 @@ const handleLogin = async () => {
       const refreshToken = data.refreshToken ?? data.data?.refreshToken;
 
 if (!userData.role) {
+        await clearUserSession();
         await setAccessToken(token);
         await setRefreshToken(refreshToken);
         saveUserCache({
@@ -143,6 +149,7 @@ if (!userData.role) {
       }
 
 if (!userData.profileCompleted) {
+        await clearUserSession();
         await setAccessToken(token);
         await setRefreshToken(refreshToken);
         saveUserCache({

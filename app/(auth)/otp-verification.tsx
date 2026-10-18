@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { setAccessToken, setRefreshToken } from '@/utils/secureAuth';
+import { clearUserSession } from '@/utils/session';
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -57,7 +58,8 @@ export default function OTPVerificationScreen() {
     try {
       if (type === "email-verification") {
    const data = await authAPI.verifyOtp(email, code, fullName, password, role);
-       await setAccessToken(data.token);
+        await clearUserSession();
+        await setAccessToken(data.token);
         await setRefreshToken(data.refreshToken);
         router.replace("/complete-profile");
       } else if (type === "password-reset") {

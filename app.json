@@ -2,7 +2,7 @@
   "expo": {
     "name": "UNIFIX",
     "slug": "unifix",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "scheme": "unifix",
     "icon": "./assets/icon.png",
@@ -21,7 +21,6 @@
       "googleServicesFile": "./google-services.json",
       "jsEngine": "hermes",
       "allowBackup": false,
-      
       "permissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.CAMERA",
@@ -76,12 +75,12 @@
       "typedRoutes": true
     },
     "updates": {
-      "url": "https://u.expo.dev/3b0736e7-eb68-44f4-8ce7-3b9b6e165fa8"
+      "url": "https://u.expo.dev/4d7d0e4b-d763-41e9-833b-843af45047c7"
     },
     "runtimeVersion": {
       "policy": "appVersion"
     },
-"extra": {
+    "extra": {
       "sentry": {
         "dsn": "https://65abf5b0fb560cdb4b6b8c4d6e4c6ff3@o4511512290066432.ingest.us.sentry.io/4511880487960576"
       },
@@ -89,7 +88,7 @@
         "unstable_skip_app_state_restoration": true
       },
       "eas": {
-        "projectId": "3b0736e7-eb68-44f4-8ce7-3b9b6e165fa8"
+        "projectId": "4d7d0e4b-d763-41e9-833b-843af45047c7"
       }
     }
   }

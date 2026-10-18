@@ -58,12 +58,22 @@ export default function Index() {
         try {
           const res = await authAPI.myProfile();
           profile = res?.data?.profile ?? res?.profile ?? null;
-        } catch {
-          if (cachedUser?.uid && cachedUser?.role) {
+        } catch (err: any) {
+          const authFailed =
+            err?.message === "SESSION_EXPIRED" ||
+            err?.message === "Not authenticated" ||
+            err?.status === 401 ||
+            err?.status === 403;
+          if (cachedUser?.uid && cachedUser?.role && !authFailed) {
+            // Temporary network failure with a cached session: restore the
+            // role home (it fetches its own data) instead of forcing login.
             navigateByRole(cachedUser.role, cachedUser.verificationStatus);
             return;
           }
-          await clearAuthTokens();
+          if (authFailed) {
+            // Only destroy the session when the backend actually rejected it.
+            await clearAuthTokens();
+          }
           clearUserCache();
           router.replace("/(auth)/login" as any);
           return;

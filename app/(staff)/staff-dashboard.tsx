@@ -36,7 +36,8 @@ import { useLoadingStore } from "@/store/loadingStore";
 import ScreenWrapper from "@/wrappers/ScreenWrapper";
 import { getValidAccessToken } from '@/utils/secureAuth';
 import { getStaffComplaintsFromDb, syncStaffComplaints } from "../../sync/syncManager";
-import { loadUserCache } from "../../utils/cache";
+import { loadUserCache, saveUserCache } from "../../utils/cache";
+import { isAuthError } from "../../utils/session";
 
 const { width: SW, height: SH } = Dimensions.get("window");
 
@@ -374,9 +375,36 @@ const registerPushToken = useCallback(async () => {
 }, []);
 useEffect(() => {
     const bootstrap = async () => {
-      const cachedUser = await loadUserCache();
+      if (hasBootstrapped.current) return;
 
-      if (cachedUser?.uid && !hasBootstrapped.current) {
+      let cachedUser: any = loadUserCache();
+
+      if (!cachedUser?.uid) {
+        // The user cache can be missing (cleared/expired) while the session
+        // token is still valid — recover the identity from the API instead of
+        // leaving the dashboard permanently blank.
+        try {
+          const res = await authAPI.myProfile();
+          const profile = res?.profile ?? null;
+          // my-profile returns `id`; normalize to the `uid` field the rest
+          // of the app expects in the user cache.
+          const profileUid = profile?.uid ?? profile?.id ?? null;
+          if (profile && profileUid) {
+            saveUserCache({ ...profile, uid: profileUid });
+            cachedUser = { ...profile, uid: profileUid };
+          }
+        } catch (e: any) {
+          setSkeletonEnabled(false);
+          setLoading(false);
+          setDataReady(true);
+          if (isAuthError(e)) {
+            router.replace("/(auth)/login" as any);
+          }
+          return;
+        }
+      }
+
+      if (cachedUser?.uid) {
         hasBootstrapped.current = true;
         setStaffUid(cachedUser.uid);
 

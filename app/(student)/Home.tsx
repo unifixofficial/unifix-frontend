@@ -1,10 +1,8 @@
 import ScreenWrapper from "@/wrappers/ScreenWrapper";
 import { Ionicons } from "@expo/vector-icons";
-import { clearAuthTokens } from '@/utils/secureAuth';
 import Toast from "@/components/Toast";
 import ConfirmModal from "@/components/ConfirmModal";
 import CallConfirmationModal from "@/components/CallConfirmationModal";
-import { mmkvDelete } from '@/utils/mmkv';
 import * as Notifications from "expo-notifications";
 import { useLocalSearchParams, useRouter } from "expo-router";
 
@@ -45,6 +43,7 @@ import {
 
 import { getStudentComplaintsFromDb, syncStudentComplaints, forceRefreshStudentComplaints } from "../../sync/syncManager";
 import { loadUserCache, saveUserCache } from "../../utils/cache";
+import { isAuthError, logoutSession } from "../../utils/session";
 import ComplaintsSection from "./sections/ComplaintsSection";
 import LostFoundSection from "./sections/LostFoundSection";
 import ProfileSection from "./sections/ProfileSection";
@@ -394,6 +393,7 @@ const params = useLocalSearchParams<{
     openComplaintId?: string;
     openLFTab?: string;
     skeleton?: string;
+    refreshComplaints?: string;
   }>();
 
 useEffect(() => {
@@ -432,7 +432,23 @@ useEffect(() => {
       };
       doLFRefresh();
     }
-}, [params.openTab, params.openLFTab, currentUserId]);
+
+    // Returning from a complaint submission: refresh the list without
+    // switching tabs so the newly created complaint is always visible.
+    if (params.refreshComplaints) {
+      const doRefresh = async () => {
+        let uid = currentUserId;
+        if (!uid) {
+          const cached = loadUserCache();
+          uid = cached?.uid ?? "";
+        }
+        if (!uid) return;
+        await forceRefreshStudentComplaints(uid);
+        await fetchComplaints(uid);
+      };
+      doRefresh();
+    }
+}, [params.openTab, params.openLFTab, params.refreshComplaints, currentUserId]);
 
 const appStateRef = useRef(AppState.currentState);
 const lastBgTime = useRef<number | null>(null);
@@ -474,7 +490,9 @@ const showToast = useCallback((message: string, type: "success" | "error" | "inf
       setDataCache('complaints', data);
     } catch {
     } finally {
-      if (!silent) setComplaintsLoading(false);
+      // Always clear the loading flag (also for silent fetches) so an empty
+      // database can never leave the UI stuck on an endless skeleton.
+      setComplaintsLoading(false);
     }
   }, []);
 
@@ -552,7 +570,9 @@ await Promise.all([
     } catch {
       if (!silent) setLfOffline(true);
     } finally {
-      if (!silent) setLfLoading(false);
+      // Always clear the loading flag so a failed or empty sync can never
+      // leave the Lost & Found tab stuck loading forever.
+      setLfLoading(false);
     }
   }, []);
 
@@ -598,8 +618,36 @@ const registerPushToken = useCallback(async () => {
           setLoadingOnce(false);
         }
 
-        const uid = cached?.uid;
-        if (!uid) return;
+        let uid = cached?.uid;
+        if (!uid) {
+          // The user cache can be missing (cleared/expired) while the session
+          // token is still valid — recover the identity from the API instead
+          // of leaving the home screen permanently blank.
+          try {
+            const res = await authAPI.myProfile();
+            const profile = res?.profile ?? null;
+            // my-profile returns `id`; normalize to the `uid` field the rest
+            // of the app expects in the user cache.
+            const profileUid = profile?.uid ?? profile?.id ?? null;
+            if (profile && profileUid) {
+              saveUserCache({ ...profile, uid: profileUid });
+              setUserData(profile as UserData);
+              setUserRole(profile.role || "");
+              uid = profileUid;
+            }
+          } catch (profileErr: any) {
+            if (isAuthError(profileErr)) {
+              router.replace("/(auth)/login" as any);
+              return;
+            }
+            // Temporary network failure: show the empty state (the user can
+            // retry via pull-to-refresh) instead of an infinite skeleton.
+          }
+          if (!uid) {
+            setLoadingOnce(false);
+            return;
+          }
+        }
 
         setCurrentUserId(uid);
 
@@ -670,7 +718,10 @@ const sub = AppState.addEventListener("change", (next: AppStateStatus) => {
       appStateRef.current = next;
     });
     return () => sub.remove();
-  }, [fetchComplaints, fetchLostFound]);
+    // currentUserId must be a dependency: the listener is registered before
+    // init() resolves the uid, so without it the closure would capture an
+    // empty string forever and foreground refreshes would never run.
+  }, [fetchComplaints, fetchLostFound, currentUserId]);
 
   useEffect(() => {
     const sub = Notifications.addNotificationResponseReceivedListener(  
@@ -740,44 +791,11 @@ const handleLogout = useCallback(async () => {
     if (isLoggingOut) return;
     setIsLoggingOut(true);
     try {
-      let fcmToken: string | null = null;
-      try {
-        const { getMessaging, getToken } = require("@react-native-firebase/messaging");
-        fcmToken = await Promise.race([
-          getToken(getMessaging()),
-          new Promise<null>((res) => setTimeout(() => res(null), 3000)),
-        ]).catch(() => null);
-      } catch {}
-      try {
-        await Promise.race([
-          authAPI.logoutAllDevices(fcmToken),
-          new Promise<void>((_, rej) => setTimeout(() => rej(new Error("timeout")), 5000)),
-        ]);
-      } catch {}
-      await clearAuthTokens();
-      mmkvDelete("unifix_cached_user");
-      mmkvDelete("unifix_active_tab");
-      mmkvDelete("unifix_staff_active_tab");
-      mmkvDelete("unifix_admin_active_tab");
-      mmkvDelete("unifix_push_token");
-      mmkvDelete("lf_feed_hash");
-      mmkvDelete("lf_claims_hash");
-      mmkvDelete("lr_feed_hash");
-      mmkvDelete("lf_feed_synced_at");
-      mmkvDelete("lf_claims_synced_at");
-      mmkvDelete("lr_feed_synced_at");
-      mmkvDelete("lf_myposts_synced_at");
-      mmkvDelete("student_complaints_hash");
-      mmkvDelete("student_complaints_synced_at");
-      mmkvDelete("staff_complaints_hash");
-      mmkvDelete("staff_complaints_synced_at");
-      mmkvDelete("admin_complaints_hash");
-      mmkvDelete("admin_complaints_synced_at");
-      useLoadingStore.getState().clearPersistedState();
-      try {
-        const { resetDb } = await import("../../db/database");
-        await resetDb();
-      } catch {}
+      // Centralized logout: revokes the session on the server (best effort),
+      // clears tokens, caches, sync cursors, in-memory state and the local
+      // SQLite mirror, and resets the sync throttle so the next login always
+      // reloads fresh data.
+      await logoutSession();
       router.replace("/login" as any);
     } catch {
       setIsLoggingOut(false);
@@ -1023,7 +1041,10 @@ return (
             onCall={handleCall}
             bottomNavHeight={bottomNavHeight}
             topInset={insets.top}
-      onComplaintsRefreshed={(fresh) => setComplaints(fresh as any)}
+      onComplaintsRefreshed={(fresh) => {
+        setComplaints(fresh as any);
+        setDataCache('complaints', fresh);
+      }}
             onReportIssue={() => switchTab("report")}
           />
         </View>

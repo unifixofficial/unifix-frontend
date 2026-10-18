@@ -39,7 +39,10 @@ export default function ComplaintSuccessScreen() {
           style={s.homeBtn}
      onPress={() => {
             useLoadingStore.getState().setActiveTab("student", "home");
-            router.replace("/(student)/Home" as any);
+            router.replace({
+              pathname: "/(student)/Home",
+              params: { refreshComplaints: "1" },
+            } as any);
           }}
           activeOpacity={0.85}
         >

@@ -1,6 +1,5 @@
-import { getAccessToken, getRefreshToken, setAccessToken, setRefreshToken, clearAuthTokens } from '@/utils/secureAuth';
-import { clearUserCache } from '@/utils/cache';
-import { mmkvDelete } from '@/utils/mmkv';
+import { getAccessToken, getRefreshToken, setAccessToken, setRefreshToken } from '@/utils/secureAuth';
+import { clearUserSession } from '@/utils/session';
 
 const BASE_URL = process.env.EXPO_PUBLIC_BASE_URL;
 const REQUEST_TIMEOUT_MS = 15000;
@@ -18,19 +17,30 @@ const fetchWithTimeout = async (url: string, options: any): Promise<any> => {
   }
 };
 
-const TAB_KEYS = ['unifix_active_tab', 'unifix_staff_active_tab', 'unifix_admin_active_tab'];
-
-const clearSessionData = (): void => {
-  clearUserCache();
-  for (const key of TAB_KEYS) {
-    mmkvDelete(key);
-  }
-};
-
 const getToken = async (): Promise<string> => {
   const token = await getAccessToken();
   if (!token) throw new Error('Not authenticated');
   return token;
+};
+
+/**
+ * Called when the backend (or token refresh) rejects the session. Clears
+ * every trace of the dead session and returns the user to the login screen
+ * so protected screens from the expired session can no longer be reached.
+ */
+let endingSession = false;
+const endExpiredSession = async (): Promise<void> => {
+  if (endingSession) return;
+  endingSession = true;
+  try {
+    await clearUserSession();
+    try {
+      const { router } = await import('expo-router');
+      router.replace('/(auth)/login' as any);
+    } catch {}
+  } finally {
+    endingSession = false;
+  }
 };
 
 let refreshPromise: Promise<string> | null = null;
@@ -41,7 +51,12 @@ const refreshAccessToken = async (): Promise<string> => {
   refreshPromise = (async (): Promise<string> => {
     try {
       const refreshToken = await getRefreshToken();
-      if (!refreshToken) throw new Error('SESSION_EXPIRED');
+      if (!refreshToken) {
+        // The backend rejected the access token and there is nothing to
+        // refresh with: the session is genuinely dead.
+        await endExpiredSession();
+        throw new Error('SESSION_EXPIRED');
+      }
 
       const res = await fetchWithTimeout(`${BASE_URL}/auth/refresh`, {
         method: 'POST',
@@ -51,8 +66,7 @@ const refreshAccessToken = async (): Promise<string> => {
 
       if (!res.ok) {
         if (res.status === 401 || res.status === 403) {
-          await clearAuthTokens();
-          clearSessionData();
+          await endExpiredSession();
           throw new Error('SESSION_EXPIRED');
         }
         throw new Error('REFRESH_FAILED');
@@ -62,8 +76,7 @@ const refreshAccessToken = async (): Promise<string> => {
       const token = data?.data?.token ?? data?.token;
       const newRefresh = data?.data?.refreshToken ?? data?.refreshToken;
       if (!token) {
-        await clearAuthTokens();
-        clearSessionData();
+        await endExpiredSession();
         throw new Error('SESSION_EXPIRED');
       }
       await setAccessToken(token);
@@ -108,8 +121,7 @@ const request = async (
       });
 
       if (retry.status === 401) {
-        await clearAuthTokens();
-        clearSessionData();
+        await endExpiredSession();
         throw new Error('SESSION_EXPIRED');
       }
 

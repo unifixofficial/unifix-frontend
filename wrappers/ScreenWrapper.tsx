@@ -66,6 +66,14 @@ case 'complaint': return (
 
 const loadedScreens = new Set<string>()
 
+/**
+ * Clears the module-level skeleton bookkeeping. Must be called whenever a
+ * session ends so the next login shows proper loading states again.
+ */
+export function resetScreenSkeletons(): void {
+  loadedScreens.clear()
+}
+
 
 export default function ScreenWrapper({
   loading,

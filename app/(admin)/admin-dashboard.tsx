@@ -1,6 +1,6 @@
 import { useLoadingStore } from "@/store/loadingStore";
 import { Ionicons } from "@expo/vector-icons";
-import { getValidAccessToken } from '@/utils/secureAuth';
+import { getValidAccessToken, getAccessToken } from '@/utils/secureAuth';
 import * as Notifications from "expo-notifications";
 import { useRouter } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -18,6 +18,7 @@ import Toast from "@/components/Toast";
 import { useToast } from "@/hooks/useToast";
 import { authAPI } from "../../services/api";
 import { getAdminComplaintsFromDb, syncAdminComplaints } from "../../sync/syncManager";
+import { isAuthError } from "../../utils/session";
 import AdminComplaintsScreen from "./AdminComplaintsScreen";
 import AdminHistoryScreen from "./AdminHistoryScreen";
 import AdminHomeScreen from "./AdminHomeScreen";
@@ -107,6 +108,11 @@ const fetchAdminData = useCallback(async (silent = false) => {
       if (userData.admin) setAdminData(userData.admin);
       hasFetchedRef.current = true;
     } catch (e: any) {
+      // A dead/expired session must return the user to the login screen
+      // instead of silently rendering an empty dashboard.
+      if (isAuthError(e) && mountedRef.current) {
+        router.replace("/(auth)/login" as any);
+      }
     } finally {
       if (mountedRef.current && !silent) {
         setLoading(false);
@@ -173,6 +179,14 @@ useEffect(() => {
       } else {
         setLoading(false);
         setDataReady(true);
+        // No usable session: the admin dashboard is a protected route.
+        // Only redirect when the access token is truly absent — a temporary
+        // refresh failure (e.g. network) keeps the user signed in; a dead
+        // refresh token is handled by the API layer's session-expiry flow.
+        const rawToken = await getAccessToken();
+        if (!rawToken) {
+          router.replace("/(auth)/login" as any);
+        }
       }
     });
     return () => {

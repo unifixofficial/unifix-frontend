@@ -31,6 +31,14 @@
           }
         },
         {
+          "client_id": "855341107379-bg8t2le69gfv7j32shf5hfjqigimg0fe.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.unifix.app",
+            "certificate_hash": "71613a37466e9f6f45b6516875282c85eceb34e2"
+          }
+        },
+        {
           "client_id": "855341107379-f4jslu08r8msmakj00v6sgbb2n82rg9f.apps.googleusercontent.com",
           "client_type": 3
         }

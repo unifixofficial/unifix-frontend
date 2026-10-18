@@ -9,7 +9,10 @@ export function saveCache(key: string, data: any): void {
 
 export function saveUserCache(user: any): void {
   const existing = mmkvGetJSON<any>(USER_CACHE_KEY) ?? {};
-  mmkvSetJSON(USER_CACHE_KEY, { ...existing, ...user, cachedAt: Date.now() });
+  // Never merge fields belonging to a previously authenticated account.
+  const base =
+    existing?.uid && user?.uid && existing.uid !== user.uid ? {} : existing;
+  mmkvSetJSON(USER_CACHE_KEY, { ...base, ...user, cachedAt: Date.now() });
 }
 
 export function loadUserCache(): any | null {

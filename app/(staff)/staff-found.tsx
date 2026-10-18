@@ -356,7 +356,7 @@ const handlePostFoundPickPhoto = useCallback(() => {
       if (staffUid) {
         const { getLostFoundFeedFromDb, getAllClaimsFromDb, syncLostFoundFeed, syncClaims, syncMyLostFoundPosts } = await import("../../sync/lostFoundSyncManager");
         const { setMeta } = await import("../../db/metadataDb");
-        await setMeta("lostfound_feed_hash", "");
+        await setMeta("lf_feed_hash", "");
         await Promise.all([syncLostFoundFeed(), syncClaims(), syncMyLostFoundPosts(staffUid)]);
        const [feed, claims] = await Promise.all([getLostFoundFeedFromDb(), getAllClaimsFromDb()]);
         setFeedItems((feed as any[]).sort((a, b) => (b.createdAt?._seconds ?? 0) - (a.createdAt?._seconds ?? 0)));
@@ -372,8 +372,8 @@ const onRefresh = useCallback(async () => {
       const { getLostFoundFeedFromDb, getAllClaimsFromDb, syncLostFoundFeed, syncClaims, syncMyLostFoundPosts } = await import("../../sync/lostFoundSyncManager");
       const { setMeta } = await import("../../db/metadataDb");
       if (staffUid) {
-        await setMeta("lostfound_feed_hash", "");
-        await setMeta("lostfound_claims_hash", "");
+        await setMeta("lf_feed_hash", "");
+        await setMeta("lf_claims_hash", "");
         await Promise.all([
           syncLostFoundFeed(),
           syncClaims(),

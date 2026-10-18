@@ -2,9 +2,9 @@ import { Ionicons } from "@expo/vector-icons";
 import ConfirmModal from "@/components/ConfirmModal";
 import Toast from "@/components/Toast";
 import { useToast } from "@/hooks/useToast";
-import { getValidAccessToken, clearAuthTokens } from '@/utils/secureAuth';
+import { getValidAccessToken } from '@/utils/secureAuth';
 import { uploadPhotoViaBackend } from '@/services/photoUpload';
-import { clearUserCache } from '@/utils/cache';
+import { logoutSession } from '@/utils/session';
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 
@@ -55,48 +55,9 @@ const handleLogout = useCallback(async () => {
     if (isLoggingOut) return;
     setIsLoggingOut(true);
     try {
-      let fcmToken: string | null = null;
-      try {
-        const { getMessaging, getToken } = require("@react-native-firebase/messaging");
-        fcmToken = await Promise.race([
-          getToken(getMessaging()),
-          new Promise<null>((res) => setTimeout(() => res(null), 3000)),
-        ]).catch(() => null);
-      } catch {}
-      try {
-        const { authAPI } = require("../../services/api");
-        await Promise.race([
-          authAPI.logoutAllDevices(fcmToken),
-          new Promise<void>((_, rej) => setTimeout(() => rej(new Error("timeout")), 5000)),
-        ]);
-      } catch {}
-      await clearAuthTokens();
-      clearUserCache();
-      const { mmkvDelete } = require('@/utils/mmkv');
-      mmkvDelete("unifix_cached_user");
-      mmkvDelete("unifix_active_tab");
-      mmkvDelete("unifix_staff_active_tab");
-      mmkvDelete("unifix_admin_active_tab");
-      mmkvDelete("unifix_push_token");
-      mmkvDelete("lf_feed_hash");
-      mmkvDelete("lf_claims_hash");
-      mmkvDelete("lr_feed_hash");
-      mmkvDelete("lf_feed_synced_at");
-      mmkvDelete("lf_claims_synced_at");
-      mmkvDelete("lr_feed_synced_at");
-      mmkvDelete("lf_myposts_synced_at");
-      mmkvDelete("student_complaints_hash");
-      mmkvDelete("student_complaints_synced_at");
-      mmkvDelete("staff_complaints_hash");
-      mmkvDelete("staff_complaints_synced_at");
-      mmkvDelete("admin_complaints_hash");
-      mmkvDelete("admin_complaints_synced_at");
-      const { useLoadingStore } = require('@/store/loadingStore');
-      useLoadingStore.getState().clearPersistedState();
-      try {
-        const { resetDb } = require('../../db/database');
-        await resetDb();
-      } catch {}
+      // Centralized logout: server revocation (best effort) + full local
+      // session cleanup + sync throttle reset.
+      await logoutSession();
       router.replace("/(auth)/login" as any);
     } catch {
       setIsLoggingOut(false);

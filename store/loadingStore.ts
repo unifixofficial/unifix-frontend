@@ -3,6 +3,9 @@ import { create } from 'zustand';
 
 const LOADED_CACHE_KEY = 'unifix_loaded_map';
 const DATA_CACHE_KEY = 'unifix_data_cache';
+// Legacy key: kept only so clearPersistedState() can purge values persisted by
+// older builds. The active tab is intentionally NOT persisted anymore — see
+// the note on `activeTab` below.
 const ACTIVE_TAB_KEY = 'unifix_active_tabs';
 
 function readLoaded(): Record<string, boolean> {
@@ -19,14 +22,6 @@ function readDataCache(): Record<string, any> {
 
 function writeDataCache(cache: Record<string, any>): void {
   mmkvSetJSON(DATA_CACHE_KEY, cache);
-}
-
-function readActiveTabs(): Record<string, string> {
-  return mmkvGetJSON<Record<string, string>>(ACTIVE_TAB_KEY) ?? {};
-}
-
-function writeActiveTabs(tabs: Record<string, string>): void {
-  mmkvSetJSON(ACTIVE_TAB_KEY, tabs);
 }
 
 type LoadingStore = {
@@ -94,11 +89,15 @@ export const useLoadingStore = create<LoadingStore>((set, get) => ({
   },
   getDataCache: (key) => get().dataCache[key] ?? null,
 
-  activeTab: readActiveTabs(),
+  // Active tab per screen — in-memory only. Persisting this to MMKV caused a
+  // fresh app launch (process restart, "remove from recents", or dev reload)
+  // to reopen the previously viewed section (Profile/Complaints/...) instead
+  // of the role's Home screen. Keeping it in memory preserves in-session
+  // navigation and remounts, while every fresh launch starts on the role
+  // default tab returned by getActiveTab().
+  activeTab: {},
   setActiveTab: (screen, tab) => {
-    const next = { ...get().activeTab, [screen]: tab };
-    writeActiveTabs(next);
-    set({ activeTab: next });
+    set((state) => ({ activeTab: { ...state.activeTab, [screen]: tab } }));
   },
   getActiveTab: (screen, defaultTab) =>
     get().activeTab[screen] ?? defaultTab,
@@ -139,6 +138,35 @@ export const useLoadingStore = create<LoadingStore>((set, get) => ({
   clearPersistedState: () => {
     mmkvDelete(LOADED_CACHE_KEY);
     mmkvDelete(DATA_CACHE_KEY);
-    set({ loaded: {}, dataCache: {} });
+    mmkvDelete(ACTIVE_TAB_KEY);
+    set({
+      loaded: {},
+      dataCache: {},
+      activeTab: {},
+      studentData: {
+        userData: null,
+        complaints: [],
+        feedItems: [],
+        lostReports: [],
+        claimItems: [],
+        userLostReports: [],
+        currentUserId: '',
+        userRole: '',
+        hasPendingIdCard: false,
+      },
+      staffData: {
+        allComplaints: [],
+        staffUid: null,
+        staffProfile: null,
+        avgRating: null,
+        ratingCount: 0,
+      },
+      adminData: {
+        allComplaints: [],
+        flaggedComplaints: [],
+        pendingStaff: [],
+        adminProfile: null,
+      },
+    });
   },
 }));

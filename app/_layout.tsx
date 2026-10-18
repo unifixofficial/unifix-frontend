@@ -1,6 +1,5 @@
-import { getAccessToken, clearAuthTokens } from '@/utils/secureAuth';
-import { loadUserCache, clearUserCache, saveUserCache } from '@/utils/cache';
-import { mmkvDelete } from '@/utils/mmkv';
+import { clearUserSession } from '@/utils/session';
+import { loadUserCache } from '@/utils/cache';
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import {
@@ -292,11 +291,11 @@ const onBackPress = () => {
     const originalHandler = ErrorUtils.getGlobalHandler();
     ErrorUtils.setGlobalHandler((error: any, isFatal?: boolean) => {
       if (error?.message === "SESSION_EXPIRED") {
-        clearAuthTokens().then(() => {
-          clearUserCache();
-          mmkvDelete("unifix_active_tab");
-          mmkvDelete("unifix_staff_active_tab");
-          mmkvDelete("unifix_admin_active_tab");
+        // Centralized session teardown: tokens, caches, sync cursors,
+        // throttle maps and local DB are all cleared so the expired session
+        // can never be restored and no stale user data leaks into the next
+        // login.
+        clearUserSession().then(() => {
         router.replace("/(auth)/login" as any);
         });
         return;
