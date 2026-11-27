@@ -471,17 +471,36 @@ return () => {
  
 const lastBgTime = useRef<number | null>(null);
   const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const inFlightSyncRef = useRef<boolean>(false);
+  const syncPendingRef = useRef<boolean>(false);
 
-const startPolling = useCallback((uid: string) => {
-    if (pollingRef.current) clearInterval(pollingRef.current);
-    pollingRef.current = setInterval(async () => {
-      try {
-        await syncStaffComplaints();
-        const updated = await getStaffComplaintsFromDb(uid);
-        setAllComplaints(updated as any);
-      } catch {}
-    }, 30000); // every 30 seconds
+  const triggerStaffSync = useCallback(async (uid: string) => {
+    if (inFlightSyncRef.current) {
+      syncPendingRef.current = true;
+      return;
+    }
+    inFlightSyncRef.current = true;
+    syncPendingRef.current = false;
+    try {
+      await syncStaffComplaints();
+      const updated = await getStaffComplaintsFromDb(uid);
+      setAllComplaints(updated as any);
+    } catch {}
+    finally {
+      inFlightSyncRef.current = false;
+      if (syncPendingRef.current) {
+        syncPendingRef.current = false;
+        triggerStaffSync(uid);
+      }
+    }
   }, []);
+
+  const startPolling = useCallback((uid: string) => {
+    if (pollingRef.current) clearInterval(pollingRef.current);
+    pollingRef.current = setInterval(() => {
+      triggerStaffSync(uid);
+    }, 30000); // every 30 seconds
+  }, [triggerStaffSync]);
 
   const stopPolling = useCallback(() => {
     if (pollingRef.current) {
@@ -489,6 +508,18 @@ const startPolling = useCallback((uid: string) => {
       pollingRef.current = null;
     }
   }, []);
+
+  // Listen for incoming FCM push notifications to trigger immediate sync
+  useEffect(() => {
+    const notifSub = Notifications.addNotificationReceivedListener(async (notification) => {
+      const data: any = notification.request?.content?.data;
+      const notifType = typeof data?.type === 'string' ? data.type : '';
+      if (staffUid && (!notifType || ['escalation', 'complaint', 'complaint_assigned', 'complaint_status', 'complaint_escalated'].includes(notifType))) {
+        triggerStaffSync(staffUid);
+      }
+    });
+    return () => notifSub.remove();
+  }, [staffUid, triggerStaffSync]);
 
   useEffect(() => {
     const sub = AppState.addEventListener("change", (next: AppStateStatus) => {

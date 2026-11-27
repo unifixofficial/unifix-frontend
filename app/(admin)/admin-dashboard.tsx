@@ -75,37 +75,43 @@ async function getAdminToken(): Promise<string> {
     if (!token) throw new Error("Not authenticated");
     return token;
   }
-const fetchAdminData = useCallback(async (silent = false) => {
+  const inFlightAdminSyncRef = useRef(false);
+  const adminSyncPendingRef = useRef(false);
+
+  const fetchAdminData = useCallback(async (silent = false) => {
+    if (inFlightAdminSyncRef.current) {
+      if (!silent) adminSyncPendingRef.current = true;
+      return;
+    }
+    inFlightAdminSyncRef.current = true;
     try {
       if (!silent && !hasFetchedRef.current) setLoading(true);
-      if (silent) {
-        const { setMeta } = await import('../../db/metadataDb');
-        await setMeta('admin_complaints_hash', '');
-      }
       const token = await getAdminToken();
       const base = process.env.EXPO_PUBLIC_BASE_URL;
 
-      const [staffRes, userRes] = await Promise.all([
-        fetch(`${base}/admin/all-staff?_=${Date.now()}`, { headers: { Authorization: `Bearer ${token}` } }),
-        fetch(`${base}/admin/me?_=${Date.now()}`, { headers: { Authorization: `Bearer ${token}` } }),
-      ]);
-      const staffData = await staffRes.json();
-      const userData = await userRes.json();
+      if (!silent) {
+        const [staffRes, userRes] = await Promise.all([
+          fetch(`${base}/admin/all-staff?_=${Date.now()}`, { headers: { Authorization: `Bearer ${token}` } }),
+          fetch(`${base}/admin/me?_=${Date.now()}`, { headers: { Authorization: `Bearer ${token}` } }),
+        ]);
+        const staffData = await staffRes.json();
+        const userData = await userRes.json();
+        const pending = (staffData.staff ?? []).filter((s: any) => s.verificationStatus === "pending");
+        setPendingStaff(pending);
+        if (userData.admin) setAdminData(userData.admin);
+      }
 
       await syncAdminComplaints();
       const all = await getAdminComplaintsFromDb();
 
       setAllComplaints(all as any);
       setFlaggedComplaints(
-     all.filter((c: any) =>
+        all.filter((c: any) =>
           (c.flagged === true || c.flagged === 1) &&
           !c.flagResolved &&
           ["pending", "assigned", "in_progress"].includes(c.status)
         )
       );
-      const pending = (staffData.staff ?? []).filter((s: any) => s.verificationStatus === "pending");
-      setPendingStaff(pending);
-      if (userData.admin) setAdminData(userData.admin);
       hasFetchedRef.current = true;
     } catch (e: any) {
       // A dead/expired session must return the user to the login screen
@@ -114,6 +120,11 @@ const fetchAdminData = useCallback(async (silent = false) => {
         router.replace("/(auth)/login" as any);
       }
     } finally {
+      inFlightAdminSyncRef.current = false;
+      if (adminSyncPendingRef.current) {
+        adminSyncPendingRef.current = false;
+        fetchAdminData(false);
+      }
       if (mountedRef.current && !silent) {
         setLoading(false);
         setDataReady(true);
@@ -124,8 +135,13 @@ const fetchAdminData = useCallback(async (silent = false) => {
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
-    await fetchAdminData();
-    setRefreshing(false);
+    try {
+      const { setMeta } = await import('../../db/metadataDb');
+      await setMeta('admin_complaints_hash', '');
+      await fetchAdminData(false);
+    } finally {
+      setRefreshing(false);
+    }
   }, [fetchAdminData]);
 
 useEffect(() => {
@@ -236,8 +252,21 @@ useEffect(() => {
     const sub = Notifications.addNotificationResponseReceivedListener((response) => {
       handleNotificationData(response.notification.request.content.data as any);
     });
-    return () => sub.remove();
-  }, []);
+
+    // Handle incoming foreground notifications
+    const recvSub = Notifications.addNotificationReceivedListener((notification) => {
+      const data: any = notification.request?.content?.data;
+      const type = data?.type;
+      if (type === 'new_staff_signup' || type === 'staff_signup' || type === 'escalation' || type === 'complaint') {
+        fetchAdminData(false);
+      }
+    });
+
+    return () => {
+      sub.remove();
+      recvSub.remove();
+    };
+  }, [fetchAdminData]);
 
   const handleStaffAction = useCallback(async (uid: string, action: "approve" | "reject") => {
     try {

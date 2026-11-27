@@ -1,8 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { memo, useCallback, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
+  AppStateStatus,
   FlatList,
   Image,
   Modal,
@@ -178,47 +180,102 @@ onComplaintsRefreshed,
 const [imageViewerUri, setImageViewerUri] = useState<string | null>(null);
   const [trackingRefreshing, setTrackingRefreshing] = useState(false);
 const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const activeTrackingComplaintIdRef = useRef<string | null>(null);
+  const inFlightPollRef = useRef<boolean>(false);
 
-const pollComplaint = useCallback(async (id: string) => {
-  try {
-    const updated = await complaintsAPI.getById(id);
-    if (updated) {
-      await upsertComplaints([updated as any]);
-      setSelectedComplaint(updated as any);
-      if (onComplaintsRefreshed) {
-const cachedUser = loadUserCache();
-        const fresh = await getStudentComplaintsFromDb(cachedUser?.uid ?? "");
-        onComplaintsRefreshed(fresh as any);
-      }
+  const stopTrackingPolling = useCallback(() => {
+    if (pollingRef.current) {
+      clearInterval(pollingRef.current);
+      pollingRef.current = null;
     }
-  } catch {}
-}, [onComplaintsRefreshed]);
+    inFlightPollRef.current = false;
+  }, []);
 
-const openTrackingModal = useCallback(async (complaint: Complaint) => {
+  const closeTrackingModal = useCallback(() => {
+    setTrackingVisible(false);
+    setTrackingRefreshing(false);
+    stopTrackingPolling();
+    activeTrackingComplaintIdRef.current = null;
+  }, [stopTrackingPolling]);
+
+  const pollComplaint = useCallback(async (id: string) => {
+    if (inFlightPollRef.current || activeTrackingComplaintIdRef.current !== id) return;
+    inFlightPollRef.current = true;
+    try {
+      const updated = await complaintsAPI.getById(id);
+      if (updated && activeTrackingComplaintIdRef.current === id) {
+        await upsertComplaints([updated as any]);
+        setSelectedComplaint(updated as any);
+        if (onComplaintsRefreshed) {
+          const cachedUser = loadUserCache();
+          const fresh = await getStudentComplaintsFromDb(cachedUser?.uid ?? "");
+          onComplaintsRefreshed(fresh as any);
+        }
+      }
+    } catch {}
+    finally {
+      inFlightPollRef.current = false;
+    }
+  }, [onComplaintsRefreshed]);
+
+  const startTrackingPolling = useCallback((complaintId: string) => {
+    stopTrackingPolling();
+    activeTrackingComplaintIdRef.current = complaintId;
+    pollingRef.current = setInterval(() => {
+      if (activeTrackingComplaintIdRef.current === complaintId) {
+        pollComplaint(complaintId);
+      }
+    }, 8000);
+  }, [stopTrackingPolling, pollComplaint]);
+
+  const openTrackingModal = useCallback(async (complaint: Complaint) => {
+    stopTrackingPolling();
+    activeTrackingComplaintIdRef.current = complaint.id;
     setSelectedComplaint(null);
     setTrackingRefreshing(true);
     setTrackingVisible(true);
     try {
-const updated = await complaintsAPI.getById(complaint.id);
-      if (updated) {
+      const updated = await complaintsAPI.getById(complaint.id);
+      if (updated && activeTrackingComplaintIdRef.current === complaint.id) {
         try {
           await upsertComplaints([updated as any]);
         } catch {}
         setSelectedComplaint(updated as any);
         if (onComplaintsRefreshed) {
-    const cachedUser = loadUserCache();
-        const fresh = await getStudentComplaintsFromDb(cachedUser?.uid ?? "");
+          const cachedUser = loadUserCache();
+          const fresh = await getStudentComplaintsFromDb(cachedUser?.uid ?? "");
           onComplaintsRefreshed(fresh as any);
         }
       }
-   } catch (err: any) {
-      setSelectedComplaint(complaint);
-   } finally {
+    } catch (err: any) {
+      if (activeTrackingComplaintIdRef.current === complaint.id) {
+        setSelectedComplaint(complaint);
+      }
+    } finally {
       setTrackingRefreshing(false);
     }
-    if (pollingRef.current) clearInterval(pollingRef.current);
-    pollingRef.current = setInterval(() => pollComplaint(complaint.id), 8000);
-  }, [onComplaintsRefreshed, pollComplaint]);
+    if (activeTrackingComplaintIdRef.current === complaint.id) {
+      startTrackingPolling(complaint.id);
+    }
+  }, [onComplaintsRefreshed, pollComplaint, stopTrackingPolling, startTrackingPolling]);
+
+  useEffect(() => {
+    const handleAppStateChange = (nextState: AppStateStatus) => {
+      if (nextState.match(/inactive|background/)) {
+        stopTrackingPolling();
+      } else if (nextState === "active" && activeTrackingComplaintIdRef.current) {
+        const id = activeTrackingComplaintIdRef.current;
+        pollComplaint(id);
+        startTrackingPolling(id);
+      }
+    };
+    const sub = AppState.addEventListener("change", handleAppStateChange);
+    return () => {
+      sub.remove();
+      stopTrackingPolling();
+      activeTrackingComplaintIdRef.current = null;
+    };
+  }, [stopTrackingPolling, startTrackingPolling, pollComplaint]);
 
 const handleSubmitRating = useCallback(async () => {
     if (selectedStars === 0) {
@@ -598,18 +655,14 @@ const handleSubmitRating = useCallback(async () => {
   visible={trackingVisible}
   animationType="slide"
   transparent
-  onRequestClose={() => {
-        setTrackingVisible(false);
-        setTrackingRefreshing(false);
-        if (pollingRef.current) { clearInterval(pollingRef.current); pollingRef.current = null; }
-      }}
+  onRequestClose={closeTrackingModal}
   onShow={() => {}}
 >
         <View style={modalStyles.overlay}>
           <View style={modalStyles.sheet}>
             <View style={modalStyles.sheetHeader}>
               <Text style={modalStyles.sheetTitle}>Track Complaint</Text>
-              <TouchableOpacity onPress={() => setTrackingVisible(false)}>
+              <TouchableOpacity onPress={closeTrackingModal}>
                 <Ionicons name="close" size={24} color="#64748b" />
               </TouchableOpacity>
             </View>
@@ -923,10 +976,7 @@ const handleSubmitRating = useCallback(async () => {
                         alignItems: "center",
                         marginTop: 8,
                       }}
-                onPress={() => {
-                        setTrackingVisible(false);
-                        if (pollingRef.current) { clearInterval(pollingRef.current); pollingRef.current = null; }
-                      }}
+                onPress={closeTrackingModal}
                     >
                       <Text
                         style={{
