@@ -43,6 +43,9 @@ import {
 
 import { getStudentComplaintsFromDb, syncStudentComplaints, forceRefreshStudentComplaints } from "../../sync/syncManager";
 import { loadUserCache, saveUserCache } from "../../utils/cache";
+import { getErpSessionId } from "../../utils/secureAuth";
+import { isErpFeatureEnabled } from "../../constants/erpConfig";
+import { useErpTheme } from "../../constants/erpTheme";
 import { isAuthError, logoutSession } from "../../utils/session";
 import ComplaintsSection from "./sections/ComplaintsSection";
 import LostFoundSection from "./sections/LostFoundSection";
@@ -355,6 +358,8 @@ function ImageViewer({
 
 export default memo(function DashboardScreen() {
   const insets = useSafeAreaInsets();
+  const erpPalette = useErpTheme();
+  const erpEnabled = isErpFeatureEnabled();
 const [userData, setUserData] = useState<UserData | null>(null);
 const hasLoadedOnceRef = useRef(
   useLoadingStore.getState().isLoaded('dashboard_loaded') || !!loadUserCache()
@@ -848,6 +853,17 @@ const firstName = useMemo(() => {
   if (!name) return "";
   return name.split(" ")[0];
 }, [userData?.fullName]);
+
+  const handleOpenErp = useCallback(async () => {
+    try {
+      const erpSessionId = await getErpSessionId();
+      router.push(
+        (erpSessionId ? "/(student)/erp-attendance" : "/(student)/erp-login") as any
+      );
+    } catch {
+      router.push("/(student)/erp-login" as any);
+    }
+  }, [router]);
   const recentComplaints = useMemo(() => complaints.slice(0, 3), [complaints]);
 
   const NAV_TABS = useMemo<{
@@ -956,6 +972,50 @@ return (
                 Welcome back to your campus dashboard
               </Text>
             </View>
+            {userRole === "student" && erpEnabled && (
+              <TouchableOpacity
+                style={[
+                  s.erpCard,
+                  {
+                    backgroundColor: erpPalette.card,
+                    borderColor: erpPalette.border,
+                  },
+                ]}
+                onPress={handleOpenErp}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="Check Your ERP Details"
+              >
+                <View
+                  style={[
+                    s.erpIconWrap,
+                    { backgroundColor: erpPalette.accentSoft },
+                  ]}
+                >
+                  <Ionicons
+                    name="school-outline"
+                    size={22}
+                    color={erpPalette.accent}
+                  />
+                </View>
+                <View style={s.erpCardTextWrap}>
+                  <Text style={[s.erpCardTitle, { color: erpPalette.text }]}>
+                    Check Your ERP Details
+                  </Text>
+                  <Text
+                    style={[s.erpCardSub, { color: erpPalette.subtext }]}
+                    numberOfLines={2}
+                  >
+                    Access your attendance and academic information.
+                  </Text>
+                </View>
+                <Ionicons
+                  name="chevron-forward"
+                  size={20}
+                  color={erpPalette.muted}
+                />
+              </TouchableOpacity>
+            )}
     {complaintsLoading && recentComplaints.length === 0 ? (
               <View style={s.activityLoadingWrap}>
                 <View style={s.sectionRow}>
@@ -1146,6 +1206,39 @@ const s = StyleSheet.create({
   scroll: { flex: 1 },
 container: { paddingHorizontal: 20, paddingTop: 20 },
   greetingRow: { marginBottom: 24 },
+  erpCard: {
+    borderRadius: 14,
+    padding: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    marginBottom: 20,
+    borderWidth: 1.5,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 1,
+  },
+  erpIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  erpCardTextWrap: {
+    flex: 1,
+  },
+  erpCardTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  erpCardSub: {
+    fontSize: 12.5,
+    marginTop: 2,
+    lineHeight: 18,
+  },
   greeting: {
     fontSize: 26,
     fontWeight: "800",

@@ -2,6 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 
 const ACCESS_TOKEN_KEY = 'unifix_access_token';
 const REFRESH_TOKEN_KEY = 'unifix_refresh_token';
+const ERP_SESSION_KEY = 'unifix_erp_session_id';
 
 export async function getAccessToken(): Promise<string | null> {
   return SecureStore.getItemAsync(ACCESS_TOKEN_KEY);
@@ -19,9 +20,22 @@ export async function setRefreshToken(token: string): Promise<void> {
   await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, token);
 }
 
+export async function getErpSessionId(): Promise<string | null> {
+  return SecureStore.getItemAsync(ERP_SESSION_KEY);
+}
+
+export async function setErpSessionId(sessionId: string): Promise<void> {
+  await SecureStore.setItemAsync(ERP_SESSION_KEY, sessionId);
+}
+
+export async function clearErpSessionId(): Promise<void> {
+  await SecureStore.deleteItemAsync(ERP_SESSION_KEY);
+}
+
 export async function clearAuthTokens(): Promise<void> {
   await SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY);
   await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
+  await SecureStore.deleteItemAsync(ERP_SESSION_KEY);
 }
 
 export async function getValidAccessToken(): Promise<string | null> {

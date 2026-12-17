@@ -1,4 +1,10 @@
-import { getAccessToken, getRefreshToken, setAccessToken, setRefreshToken } from '@/utils/secureAuth';
+import {
+  getAccessToken,
+  getErpSessionId,
+  getRefreshToken,
+  setAccessToken,
+  setRefreshToken,
+} from '@/utils/secureAuth';
 import { clearUserSession } from '@/utils/session';
 
 const BASE_URL = process.env.EXPO_PUBLIC_BASE_URL;
@@ -93,10 +99,12 @@ const request = async (
   method: string,
   endpoint: string,
   body?: object,
-  requiresAuth = true
+  requiresAuth = true,
+  extraHeaders: Record<string, string> = {}
 ): Promise<any> => {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    ...extraHeaders,
   };
 
   if (requiresAuth) {
@@ -110,7 +118,10 @@ const request = async (
     body: body ? JSON.stringify(body) : undefined,
   });
 
-  if (res.status === 401 && requiresAuth) {
+  const authScope = res.headers.get('x-auth-scope');
+
+  // Never refresh or destroy the UniFiX session when an ERP-scoped 401 occurs.
+  if (res.status === 401 && requiresAuth && authScope !== 'erp') {
     try {
       const freshToken = await refreshAccessToken();
       headers['Authorization'] = `Bearer ${freshToken}`;
@@ -120,7 +131,8 @@ const request = async (
         body: body ? JSON.stringify(body) : undefined,
       });
 
-      if (retry.status === 401) {
+      const retryScope = retry.headers.get('x-auth-scope');
+      if (retry.status === 401 && retryScope !== 'erp') {
         await endExpiredSession();
         throw new Error('SESSION_EXPIRED');
       }
@@ -134,6 +146,7 @@ const request = async (
         const retryErr: any = new Error(retryData?.error || retryData?.message || 'Request failed');
         retryErr.code = retryData?.code ?? null;
         retryErr.status = retry.status;
+        retryErr.authScope = retryData?.authScope ?? retryScope ?? null;
         throw retryErr;
       }
       return retryData;
@@ -151,6 +164,7 @@ const request = async (
     const err: any = new Error(data?.error || data?.message || 'Request failed');
     err.code = data?.code ?? null;
     err.status = res.status;
+    err.authScope = data?.authScope ?? authScope ?? null;
     throw err;
   }
   return data;
@@ -318,3 +332,35 @@ export const lostReportsAPI = {
 
   deleteReport: (id: string) => request('DELETE', `/lost-reports/${id}`, undefined),
 };
+
+async function erpHeaders(): Promise<Record<string, string>> {
+  const sessionId = await getErpSessionId();
+  return sessionId ? { 'x-erp-session': sessionId } : {};
+}
+
+export const erpAPI = {
+  status: async () => request('GET', '/erp/auth/status', undefined, true, await erpHeaders()),
+
+  login: (loginId: string, password: string) =>
+    request('POST', '/erp/auth/login', { loginId, password }, true),
+
+  getAttendance: async (refresh = false) =>
+    request(
+      'GET',
+      `/erp/attendance${refresh ? '?refresh=true' : ''}`,
+      undefined,
+      true,
+      await erpHeaders()
+    ),
+
+  logout: async () =>
+    request('POST', '/erp/auth/logout', {}, true, await erpHeaders()),
+};
+
+export function isErpSessionExpiredError(err: any): boolean {
+  return (
+    err?.code === 'ERP_SESSION_EXPIRED' ||
+    err?.code === 'ERP_SESSION_REQUIRED' ||
+    (err?.authScope === 'erp' && err?.status === 401)
+  );
+}
