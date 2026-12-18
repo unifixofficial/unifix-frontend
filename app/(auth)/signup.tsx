@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useAppTheme, ThemeColors } from "@/theme";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -28,6 +29,8 @@ const ROLE_OPTIONS: {
 ];
 
 export default function SignupScreen() {
+  const { colors, resolvedScheme } = useAppTheme();
+  const s = useMemo(() => createStyles(colors), [colors]);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -92,11 +95,11 @@ export default function SignupScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1 }}
+      style={{ flex: 1, backgroundColor: colors.bg }}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
       keyboardVerticalOffset={0}
     >
-      <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+      <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
       <ScrollView
         contentContainerStyle={s.outer}
         keyboardShouldPersistTaps="handled"
@@ -122,13 +125,13 @@ export default function SignupScreen() {
           <Ionicons
             name="person-outline"
             size={18}
-            color="#9ca3af"
+            color={colors.textMuted}
             style={s.inputIcon}
           />
           <TextInput
             style={s.input}
             placeholder="Enter your full name"
-            placeholderTextColor="#9ca3af"
+            placeholderTextColor={colors.textMuted}
             value={name}
             onChangeText={setName}
             autoCapitalize="words"
@@ -140,13 +143,13 @@ export default function SignupScreen() {
           <Ionicons
             name="mail-outline"
             size={18}
-            color="#9ca3af"
+            color={colors.textMuted}
             style={s.inputIcon}
           />
           <TextInput
             style={s.input}
             placeholder="email@vcet.edu.in"
-            placeholderTextColor="#9ca3af"
+            placeholderTextColor={colors.textMuted}
             value={email}
             onChangeText={setEmail}
             keyboardType="email-address"
@@ -169,7 +172,7 @@ export default function SignupScreen() {
                 <Ionicons
                   name={r.icon}
                   size={28}
-                  color={active ? "#16a34a" : "#94a3b8"}
+                  color={active ? colors.accent : colors.textMuted}
                 />
                 <Text style={[s.roleLabel, active && s.roleLabelActive]}>
                   {r.label}
@@ -183,7 +186,7 @@ export default function SignupScreen() {
             <Ionicons
               name="information-circle-outline"
               size={16}
-              color="#16a34a"
+              color={colors.accent}
               style={{ marginTop: 1 }}
             />
             <Text style={s.infoText}>
@@ -200,13 +203,13 @@ export default function SignupScreen() {
           <Ionicons
             name="lock-closed-outline"
             size={18}
-            color="#9ca3af"
+            color={colors.textMuted}
             style={s.inputIcon}
           />
           <TextInput
             style={s.input}
             placeholder="••••••••"
-            placeholderTextColor="#9ca3af"
+            placeholderTextColor={colors.textMuted}
             value={password}
             onChangeText={setPassword}
             secureTextEntry={!showPass}
@@ -219,7 +222,7 @@ export default function SignupScreen() {
             <Ionicons
               name={showPass ? "eye-off-outline" : "eye-outline"}
               size={18}
-              color="#9ca3af"
+              color={colors.textMuted}
             />
           </TouchableOpacity>
         </View>
@@ -228,13 +231,13 @@ export default function SignupScreen() {
           <Ionicons
             name="lock-closed-outline"
             size={18}
-            color="#9ca3af"
+            color={colors.textMuted}
             style={s.inputIcon}
           />
           <TextInput
             style={s.input}
             placeholder="••••••••"
-            placeholderTextColor="#9ca3af"
+            placeholderTextColor={colors.textMuted}
             value={confirmPassword}
             onChangeText={setConfirmPassword}
             secureTextEntry={!showConfirm}
@@ -247,7 +250,7 @@ export default function SignupScreen() {
             <Ionicons
               name={showConfirm ? "eye-off-outline" : "eye-outline"}
               size={18}
-              color="#9ca3af"
+              color={colors.textMuted}
             />
           </TouchableOpacity>
         </View>
@@ -259,7 +262,7 @@ export default function SignupScreen() {
         >
           <View style={[s.checkbox, agreedToTerms && s.checkboxChecked]}>
             {agreedToTerms && (
-              <Ionicons name="checkmark" size={13} color="#ffffff" />
+              <Ionicons name="checkmark" size={13} color={colors.white} />
             )}
           </View>
           <Text
@@ -284,7 +287,7 @@ export default function SignupScreen() {
           activeOpacity={0.85}
         >
           {loading ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={colors.white} />
           ) : (
             <Text style={s.signupBtnText}>Sign Up</Text>
           )}
@@ -315,10 +318,10 @@ export default function SignupScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const createStyles = (c: ThemeColors) => StyleSheet.create({
   outer: {
     flexGrow: 1,
-    backgroundColor: "#ffffff",
+    backgroundColor: c.bg,
     paddingHorizontal: 20,
     paddingBottom: 48,
   },
@@ -333,39 +336,39 @@ const s = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: "#f1f5f9",
+    backgroundColor: c.surfaceAlt,
     alignItems: "center",
     justifyContent: "center",
   },
-  backIcon: { fontSize: 18, fontWeight: "700", color: "#0f172a" },
-  headerTitle: { fontSize: 16, fontWeight: "700", color: "#0f172a" },
+  backIcon: { fontSize: 18, fontWeight: "700", color: c.text },
+  headerTitle: { fontSize: 16, fontWeight: "700", color: c.text },
   titleSection: { paddingTop: 16, paddingBottom: 20 },
   title: {
     fontSize: 28,
     fontWeight: "800",
-    color: "#0f172a",
+    color: c.text,
     letterSpacing: -0.5,
     marginBottom: 4,
   },
-  subtitle: { fontSize: 14, color: "#64748b" },
+  subtitle: { fontSize: 14, color: c.textSecondary },
   label: {
     fontSize: 13,
     fontWeight: "600",
-    color: "#374151",
+    color: c.text,
     marginBottom: 8,
     marginTop: 16,
   },
   inputWrap: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#ffffff",
+    backgroundColor: c.inputBg,
     borderRadius: 12,
     borderWidth: 1.5,
-    borderColor: "#e2e8f0",
+    borderColor: c.inputBorder,
     paddingHorizontal: 14,
   },
   inputIcon: { marginRight: 10 },
-  input: { flex: 1, fontSize: 15, color: "#0f172a", paddingVertical: 14 },
+  input: { flex: 1, fontSize: 15, color: c.text, paddingVertical: 14 },
   eyeBtn: { padding: 6 },
   roleRow: { flexDirection: "row", gap: 10 },
   roleCard: {
@@ -374,33 +377,33 @@ const s = StyleSheet.create({
     justifyContent: "center",
     paddingVertical: 20,
     borderRadius: 12,
-    backgroundColor: "#ffffff",
+    backgroundColor: c.card,
     borderWidth: 1.5,
-    borderColor: "#e2e8f0",
+    borderColor: c.border,
     gap: 8,
-    shadowColor: "#000",
+    shadowColor: c.shadow,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
     shadowRadius: 3,
     elevation: 1,
   },
-  roleCardActive: { backgroundColor: "#f0fdf4", borderColor: "#16a34a" },
-  roleLabel: { fontSize: 12, fontWeight: "600", color: "#94a3b8" },
-  roleLabelActive: { color: "#16a34a", fontWeight: "700" },
+  roleCardActive: { backgroundColor: c.accentSoft, borderColor: c.accent },
+  roleLabel: { fontSize: 12, fontWeight: "600", color: c.textMuted },
+  roleLabelActive: { color: c.accent, fontWeight: "700" },
   infoBox: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 8,
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.accentSoft,
     borderRadius: 10,
     padding: 12,
     marginTop: 12,
     borderWidth: 1,
-    borderColor: "#bbf7d0",
+    borderColor: c.accentBorder,
   },
   infoText: {
     fontSize: 13,
-    color: "#16a34a",
+    color: c.accent,
     fontWeight: "400",
     flex: 1,
     lineHeight: 20,
@@ -417,51 +420,51 @@ const s = StyleSheet.create({
     height: 22,
     borderRadius: 6,
     borderWidth: 2,
-    borderColor: "#d1d5db",
-    backgroundColor: "#ffffff",
+    borderColor: c.inputBorder,
+    backgroundColor: c.card,
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
   },
-  checkboxChecked: { backgroundColor: "#16a34a", borderColor: "#16a34a" },
-  termsText: { fontSize: 13, color: "#374151", flex: 1, lineHeight: 20 },
+  checkboxChecked: { backgroundColor: c.accent, borderColor: c.accent },
+  termsText: { fontSize: 13, color: c.text, flex: 1, lineHeight: 20 },
   termsLink: {
-    color: "#16a34a",
+    color: c.accent,
     fontWeight: "700",
     textDecorationLine: "underline",
   },
   errorBox: {
-    backgroundColor: "#fef2f2",
+    backgroundColor: c.dangerSoft,
     borderRadius: 10,
     padding: 12,
     marginTop: 14,
     borderWidth: 1,
-    borderColor: "#fecaca",
+    borderColor: c.dangerBorder,
   },
   errorText: {
-    color: "#dc2626",
+    color: c.danger,
     fontSize: 13,
     textAlign: "center",
     fontWeight: "500",
   },
   signupBtn: {
-    backgroundColor: "#16a34a",
+    backgroundColor: c.accent,
     borderRadius: 12,
     paddingVertical: 15,
     alignItems: "center",
     marginTop: 20,
   },
   btnDisabled: { opacity: 0.45 },
-  signupBtnText: { color: "#fff", fontSize: 15, fontWeight: "700" },
+  signupBtnText: { color: c.white, fontSize: 15, fontWeight: "700" },
   loginRow: { flexDirection: "row", justifyContent: "center", marginTop: 20 },
-  loginText: { fontSize: 14, color: "#64748b" },
-  loginLink: { fontSize: 14, color: "#16a34a", fontWeight: "700" },
+  loginText: { fontSize: 14, color: c.textSecondary },
+  loginLink: { fontSize: 14, color: c.accent, fontWeight: "700" },
   footerRow: {
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
     marginTop: 24,
   },
-  footerText: { fontSize: 12, color: "#94a3b8" },
-  footerDot: { fontSize: 12, color: "#cbd5e1" },
+  footerText: { fontSize: 12, color: c.textMuted },
+  footerDot: { fontSize: 12, color: c.border },
 });

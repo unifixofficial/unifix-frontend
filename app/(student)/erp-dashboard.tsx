@@ -1,0 +1,1281 @@
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Platform,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import ConfirmModal from '@/components/ConfirmModal';
+import Toast from '@/components/Toast';
+import { ErpStateView } from '@/components/erp/ErpStateView';
+import {
+  AcademicQuickActions,
+  type QuickActionKey,
+} from '@/components/erp/AcademicQuickActions';
+import { AttendanceSummary } from '@/components/erp/AttendanceSummary';
+import { BulletinBoard } from '@/components/erp/BulletinBoard';
+import { decodeSafeText, type NoticeItem } from '@/components/erp/NoticeCard';
+import { type TermOption } from '@/components/erp/SemesterSelector';
+import { StudentIdentityCard } from '@/components/erp/StudentIdentityCard';
+import { SyncStatusIndicator, type SyncState } from '@/components/erp/SyncStatusIndicator';
+import ErpDashboardSkeleton from '@/components/skeleton/ErpDashboardSkeleton';
+import { ScreenContainer, SectionHeader, ThemedBottomSheet } from '@/components/ui';
+import { isErpFeatureEnabled } from '@/constants/erpConfig';
+import { useErpScreenGuard } from '@/hooks/useErpScreenGuard';
+import { erpAPI, isErpSessionExpiredError } from '@/services/api';
+import { useNetworkStore } from '@/store/networkStore';
+import { useAppTheme } from '@/theme';
+import { loadUserCache } from '@/utils/cache';
+import {
+  clearErpLocalState,
+  loadErpOverviewCache,
+  loadErpResourceCache,
+  saveErpOverviewCache,
+  saveErpResourceCache,
+} from '@/utils/erpCache';
+import {
+  clearAllErpAuth,
+  getErpSessionId,
+  hasSavedErpCredentials,
+  setErpSessionId,
+} from '@/utils/secureAuth';
+
+type OverviewPayload = {
+  student: {
+    name: string | null;
+    rollNumber: string | null;
+    department: string | null;
+    division: string | null;
+    batch: string | null;
+    semester: string | null;
+  };
+  metrics: {
+    overallAttendancePercentage: number | null;
+    subjectCount: number | null;
+    latestSgpa: number | null;
+    latestCgpa: number | null;
+    latestResultExam: string | null;
+    pendingAssignmentsCount: number;
+    unreadAnnouncementsCount: number;
+  };
+  upcomingAssignments: {
+    id: string;
+    title: string;
+    subjectName: string;
+    toDate: string | null;
+  }[];
+  lastSyncedAt: string | null;
+};
+
+type CachedAttendanceSummary = {
+  overall: {
+    attended: number;
+    conducted: number;
+    percentage: number;
+  };
+};
+
+type SheetState =
+  | null
+  | { type: 'notice'; notice: NoticeItem }
+  | { type: 'allNotices' }
+  | { type: 'services' }
+  | { type: 'notifications' }
+  | { type: 'info'; title: string; body: string };
+
+function getTimeGreeting(): string {
+  const hr = new Date().getHours();
+  if (hr < 12) return 'Good morning';
+  if (hr < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+function formatSyncTime(iso: string | null): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '—';
+  return d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+}
+
+function parseBadgeDate(dateStr: string | null): { day: string; mon: string } {
+  if (!dateStr) return { day: '—', mon: 'DUE' };
+  const parsed = new Date(dateStr);
+  if (!isNaN(parsed.getTime())) {
+    const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    return {
+      day: String(parsed.getDate()).padStart(2, '0'),
+      mon: months[parsed.getMonth()] || 'DUE',
+    };
+  }
+  const m = dateStr.match(/(\d{1,2})[-/\s]([A-Za-z]{3})/);
+  if (m) return { day: m[1].padStart(2, '0'), mon: m[2].toUpperCase() };
+  return { day: '—', mon: 'DUE' };
+}
+
+export default memo(function ErpDashboardScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { colors, theme } = useAppTheme();
+  const { handleErpSessionExpired } = useErpScreenGuard();
+  const erpEnabled = isErpFeatureEnabled();
+  const networkStatus = useNetworkStore((s) => s.status);
+
+  const [cachedUser] = useState(() => loadUserCache());
+  const uid = cachedUser?.uid ?? '';
+
+  const [overview, setOverview] = useState<OverviewPayload | null>(() =>
+    uid ? loadErpOverviewCache<OverviewPayload>(uid)?.data ?? null : null
+  );
+  const overviewRef = useRef<OverviewPayload | null>(overview);
+  overviewRef.current = overview;
+
+  const [attTotals, setAttTotals] = useState<{ attended: number; conducted: number; percentage: number } | null>(() => {
+    const cachedAtt = uid ? loadErpResourceCache<CachedAttendanceSummary>(uid, 'attendance')?.data : null;
+    return cachedAtt?.overall ?? null;
+  });
+  const [terms, setTerms] = useState<TermOption[]>(() =>
+    uid ? loadErpResourceCache<TermOption[]>(uid, 'terms')?.data ?? [] : []
+  );
+  const [selectedTermId, setSelectedTermId] = useState<string | undefined>(undefined);
+  const [notices, setNotices] = useState<NoticeItem[]>(() => {
+    const cachedUpdates = uid
+      ? loadErpResourceCache<any>(uid, `updates:${new Date().getFullYear()}-${new Date().getMonth() + 1}`)?.data
+      : null;
+    if (!cachedUpdates) return [];
+    const rawAnns = Array.isArray(cachedUpdates.announcements) ? cachedUpdates.announcements : [];
+    const rawMsgs = Array.isArray(cachedUpdates.messages) ? cachedUpdates.messages : [];
+    return [
+      ...rawAnns.map((a: any) => ({
+        id: `a-${a.id}`,
+        author: a.postedBy || 'VCET Administration',
+        date: a.date || null,
+        title: a.title || 'Notice',
+        body: a.body || null,
+        isNew: Boolean(cachedUpdates.unreadAnnouncementsCount > 0),
+        attachmentName: null,
+      })),
+      ...rawMsgs.map((m: any) => ({
+        id: `m-${m.id}`,
+        author: m.sender || 'Faculty Message',
+        date: m.date || null,
+        title: m.title || 'Message',
+        body: m.body || null,
+        isNew: false,
+        attachmentName: null,
+      })),
+    ];
+  });
+
+  const [loading, setLoading] = useState(() => !overview);
+  const [refreshing, setRefreshing] = useState(false);
+  const [syncState, setSyncState] = useState<SyncState>('synced');
+  const [error, setError] = useState<string | null>(null);
+  const [scrolled, setScrolled] = useState(false);
+  const [sheet, setSheet] = useState<SheetState>(null);
+  const [bellSeen, setBellSeen] = useState(false);
+  const [logoutModal, setLogoutModal] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [toast, setToast] = useState<{
+    visible: boolean;
+    message: string;
+    type: 'success' | 'error' | 'warning' | 'info';
+  }>({ visible: false, message: '', type: 'info' });
+
+  const goHome = useCallback(() => {
+    router.replace('/(student)/Home' as any);
+  }, [router]);
+
+  const showToast = useCallback(
+    (message: string, type: 'success' | 'error' | 'warning' | 'info' = 'info') => {
+      setToast({ visible: true, message, type });
+    },
+    []
+  );
+
+  const loadDashboardData = useCallback(
+    async (isRefresh = false) => {
+      if (!erpEnabled) {
+        setLoading(false);
+        setRefreshing(false);
+        setError('VCET ERP integration is currently disabled pending verification.');
+        return;
+      }
+
+      if (!isRefresh && !overviewRef.current) {
+        setLoading(true);
+      } else {
+        setSyncState('syncing');
+      }
+      setError(null);
+
+      try {
+        let sessionId = await getErpSessionId();
+        if (!sessionId) {
+          if (uid && (await hasSavedErpCredentials(uid))) {
+            sessionId = await erpAPI.renewSession();
+          } else {
+            const status = await erpAPI.status(false).catch(() => null);
+            if (status?.connected && status?.erpSessionId) {
+              await setErpSessionId(status.erpSessionId);
+              sessionId = status.erpSessionId;
+            }
+          }
+        }
+
+        if (!sessionId) {
+          clearErpLocalState();
+          await handleErpSessionExpired();
+          return;
+        }
+
+        const now = new Date();
+        const [ovRes, attRes, termsRes, updRes] = await Promise.all([
+          erpAPI.getOverview(isRefresh),
+          erpAPI.getAttendance(isRefresh).catch(() => null),
+          erpAPI.getTerms(false).catch(() => null),
+          erpAPI.getUpdates(now.getMonth() + 1, now.getFullYear(), isRefresh).catch(() => null),
+        ]);
+
+        const ovData: OverviewPayload | null = ovRes?.overview ?? ovRes?.data?.overview ?? null;
+        if (!ovData) {
+          if (!overviewRef.current) {
+            setError('Unable to load academic overview from VCET ERP.');
+          }
+          setSyncState('error');
+          return;
+        }
+
+        setOverview(ovData);
+        if (uid) saveErpOverviewCache(uid, ovData);
+
+        const attPayload = attRes?.attendance ?? attRes?.data?.attendance ?? null;
+        if (attPayload?.overall) {
+          setAttTotals(attPayload.overall);
+          if (uid) saveErpResourceCache(uid, 'attendance', attPayload);
+        }
+
+        const termsList: TermOption[] = Array.isArray(termsRes?.terms) ? termsRes.terms : [];
+        if (termsList.length > 0) {
+          setTerms(termsList);
+          const currentTerm = termsList.find((t) => t.isCurrent) || termsList[0];
+          if (currentTerm) setSelectedTermId((prev) => prev || currentTerm.termId);
+          if (uid) saveErpResourceCache(uid, 'terms', termsList);
+        }
+
+        const updates = updRes?.updates ?? null;
+        if (updates) {
+          const merged: NoticeItem[] = [
+            ...(Array.isArray(updates.announcements) ? updates.announcements : []).map((a: any, idx: number) => ({
+              id: `a-${a.id || idx}`,
+              author: a.postedBy || 'VCET Administration',
+              date: a.date || null,
+              title: a.title || 'Notice',
+              body: a.body || null,
+              isNew: idx === 0 && updates.unreadAnnouncementsCount > 0,
+              attachmentName: null,
+            })),
+            ...(Array.isArray(updates.messages) ? updates.messages : []).map((m: any, idx: number) => ({
+              id: `m-${m.id || idx}`,
+              author: m.sender || 'Faculty Message',
+              date: m.date || null,
+              title: m.title || 'Message',
+              body: m.body || null,
+              isNew: false,
+              attachmentName: null,
+            })),
+          ];
+          setNotices(merged);
+          if (uid) {
+            saveErpResourceCache(uid, `updates:${now.getFullYear()}-${now.getMonth() + 1}`, updates);
+          }
+        }
+
+        setSyncState(networkStatus === 'offline' ? 'offline' : 'synced');
+        if (isRefresh) showToast('ERP data synchronized', 'success');
+      } catch (err: any) {
+        if (isErpSessionExpiredError(err)) {
+          const reason = err?.code === 'ERP_CREDENTIALS_CHANGED' ? 'credentials_changed' : undefined;
+          clearErpLocalState();
+          showToast(
+            reason === 'credentials_changed'
+              ? 'Your ERP password appears to have changed. Please sign in again.'
+              : 'Your VCET ERP session expired. Please sign in again.',
+            'warning'
+          );
+          setTimeout(() => {
+            handleErpSessionExpired(reason);
+          }, 500);
+          return;
+        }
+        setSyncState(networkStatus === 'offline' ? 'offline' : 'error');
+        if (!overviewRef.current) {
+          setError(err?.message || 'Could not reach VCET ERP. Pull down to retry.');
+        }
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [erpEnabled, handleErpSessionExpired, networkStatus, showToast, uid]
+  );
+
+  useEffect(() => {
+    loadDashboardData(false);
+  }, [loadDashboardData]);
+
+  useEffect(() => {
+    if (networkStatus === 'offline') {
+      setSyncState('offline');
+    } else if (syncState === 'offline') {
+      setSyncState('synced');
+    }
+  }, [networkStatus, syncState]);
+
+  const handleSelectTerm = useCallback(
+    async (term: TermOption) => {
+      setSelectedTermId(term.termId);
+      setSyncState('syncing');
+      try {
+        if (term.isCurrent) {
+          const attRes = await erpAPI.getAttendance(false);
+          const payload = attRes?.attendance ?? attRes?.data?.attendance;
+          if (payload?.overall) setAttTotals(payload.overall);
+        } else {
+          const subRes = await erpAPI.getSubjects(term.termId, false);
+          const list = Array.isArray(subRes?.subjects) ? subRes.subjects : [];
+          const valid = list.filter((s: any) => (s.conducted || 0) > 0);
+          const attended = valid.reduce((sum: number, s: any) => sum + (s.attended || 0), 0);
+          const conducted = valid.reduce((sum: number, s: any) => sum + (s.conducted || 0), 0);
+          setAttTotals({
+            attended,
+            conducted,
+            percentage: conducted > 0 ? Number(((attended / conducted) * 100).toFixed(2)) : 0,
+          });
+        }
+        setSyncState('synced');
+        showToast(`Switched to ${term.name}`, 'info');
+      } catch (err: any) {
+        if (isErpSessionExpiredError(err)) {
+          await handleErpSessionExpired(
+            err?.code === 'ERP_CREDENTIALS_CHANGED' ? 'credentials_changed' : undefined
+          );
+          return;
+        }
+        setSyncState('error');
+        showToast('Could not load semester attendance', 'error');
+      }
+    },
+    [handleErpSessionExpired, showToast]
+  );
+
+  const handleQuickAction = useCallback(
+    (key: QuickActionKey) => {
+      switch (key) {
+        case 'attendance':
+          router.push('/(student)/erp-attendance' as any);
+          break;
+        case 'results':
+        case 'internalMarks':
+          router.push('/(student)/erp-results' as any);
+          break;
+        case 'assignments':
+          router.push('/(student)/erp-assignments' as any);
+          break;
+        case 'subjects':
+          router.push('/(student)/erp-subjects' as any);
+          break;
+        case 'fees':
+          router.push('/(student)/erp-fees' as any);
+          break;
+        case 'timetable':
+          setSheet({
+            type: 'info',
+            title: 'Timetable',
+            body: 'Daily lecture schedules are not exposed by the VCET JUNO ERP endpoints currently integrated. Check the Bulletin Board or Subjects list for faculty details.',
+          });
+          break;
+        case 'hallTickets':
+          setSheet({
+            type: 'info',
+            title: 'Hall Tickets',
+            body: 'Examination hall ticket downloads are not currently exposed by the student ERP adapter. Examination dates and results remain available under Results.',
+          });
+          break;
+      }
+    },
+    [router]
+  );
+
+  const handleCopyEmail = useCallback(
+    (email: string) => {
+      try {
+        if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+          navigator.clipboard.writeText(email).catch(() => {});
+        }
+      } catch {}
+      showToast('College email copied', 'success');
+    },
+    [showToast]
+  );
+
+  const handleDisconnect = useCallback(async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await erpAPI.logout();
+    } catch {
+      // Local ERP session & credentials are always cleared.
+    } finally {
+      await clearAllErpAuth();
+      clearErpLocalState();
+      setLoggingOut(false);
+      setLogoutModal(false);
+      router.replace('/(student)/Home' as any);
+    }
+  }, [loggingOut, router]);
+
+  const fullName = overview?.student.name || cachedUser?.fullName || null;
+  const firstName = useMemo(() => {
+    if (!fullName) return 'Student';
+    return fullName.trim().split(/\s+/)[0] || 'Student';
+  }, [fullName]);
+
+  const overallAttPct =
+    attTotals?.percentage ?? overview?.metrics.overallAttendancePercentage ?? null;
+  const hasUnreadDot =
+    !bellSeen && ((overview?.metrics.unreadAnnouncementsCount ?? 0) > 0 || notices.some((n) => n.isNew));
+
+  return (
+    <ScreenContainer>
+      <Toast
+        visible={toast.visible}
+        message={toast.message}
+        type={toast.type}
+        onHide={() => setToast((prev) => ({ ...prev, visible: false }))}
+      />
+
+      <ConfirmModal
+        visible={logoutModal}
+        title="Disconnect VCET ERP?"
+        message="This signs out of VCET ERP and removes saved ERP credentials from this device. Your UniFiX login remains active."
+        confirmText={loggingOut ? 'Disconnecting...' : 'Disconnect ERP'}
+        cancelText="Cancel"
+        destructive
+        loading={loggingOut}
+        onCancel={() => setLogoutModal(false)}
+        onConfirm={handleDisconnect}
+      />
+
+      {/* Sticky Compact Header */}
+      <View
+        style={[
+          styles.header,
+          {
+            paddingTop: Math.max(insets.top + 8, 12),
+            backgroundColor: colors.bg,
+            borderBottomColor: scrolled ? colors.border : 'transparent',
+          },
+        ]}
+      >
+        <View style={styles.headerLeft}>
+          <TouchableOpacity
+            onPress={goHome}
+            activeOpacity={0.78}
+            style={[
+              styles.iconBtn,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Back to UniFiX Home"
+          >
+            <Ionicons name="chevron-back" size={19} color={colors.text} />
+          </TouchableOpacity>
+          <View style={styles.greetingWrap}>
+            <View style={styles.greetingRow}>
+              <Text style={[styles.greetingSub, { color: colors.textSecondary }]}>
+                {getTimeGreeting()}
+              </Text>
+              <View style={[styles.erpPill, { backgroundColor: colors.accentSoftBg }]}>
+                <Text style={[styles.erpPillText, { color: colors.accent }]}>ERP</Text>
+              </View>
+            </View>
+            <Text style={[styles.firstName, { color: colors.text }]} numberOfLines={1}>
+              {firstName}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.headerActions}>
+          <TouchableOpacity
+            onPress={() => {
+              setRefreshing(true);
+              loadDashboardData(true);
+            }}
+            activeOpacity={0.78}
+            disabled={syncState === 'syncing'}
+            style={[
+              styles.iconBtn,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Sync ERP data"
+          >
+            {syncState === 'syncing' || refreshing ? (
+              <ActivityIndicator size="small" color={colors.accent} />
+            ) : (
+              <Ionicons name="refresh-outline" size={18} color={colors.text} />
+            )}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => {
+              setBellSeen(true);
+              setSheet({ type: 'notifications' });
+            }}
+            activeOpacity={0.78}
+            style={[
+              styles.iconBtn,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Notifications"
+          >
+            <Ionicons name="notifications-outline" size={18} color={colors.text} />
+            {hasUnreadDot && (
+              <View
+                style={[
+                  styles.notifDot,
+                  { backgroundColor: colors.accent, borderColor: colors.surface },
+                ]}
+              />
+            )}
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <ScrollView
+        onScroll={(e) => {
+          const y = e.nativeEvent.contentOffset.y;
+          if (y > 8 && !scrolled) setScrolled(true);
+          else if (y <= 8 && scrolled) setScrolled(false);
+        }}
+        scrollEventThrottle={32}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom + 28, 36) },
+        ]}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              loadDashboardData(true);
+            }}
+            colors={[colors.accent]}
+            tintColor={colors.accent}
+          />
+        }
+      >
+        <View style={styles.column}>
+          <SyncStatusIndicator
+            state={syncState}
+            lastSyncedLabel={formatSyncTime(overview?.lastSyncedAt ?? null)}
+            onRetry={() => loadDashboardData(true)}
+          />
+
+          {loading ? (
+            <ErpDashboardSkeleton />
+          ) : error && !overview ? (
+            <ErpStateView
+              icon="cloud-offline-outline"
+              title="Unable to Connect to VCET ERP"
+              message={error}
+              tone="error"
+              actionLabel="Retry"
+              onAction={() => loadDashboardData(true)}
+              secondaryLabel="Go Back"
+              onSecondaryAction={goHome}
+            />
+          ) : overview ? (
+            <View style={{ gap: 16 }}>
+              <StudentIdentityCard
+                name={fullName}
+                rollNumber={overview.student.rollNumber}
+                department={overview.student.department}
+                division={overview.student.division}
+                semester={overview.student.semester}
+                batch={overview.student.batch}
+                email={cachedUser?.email ?? null}
+                photoUrl={cachedUser?.photoUrl ?? null}
+                onCopyEmail={handleCopyEmail}
+              />
+
+              <AttendanceSummary
+                percentage={overallAttPct}
+                attended={attTotals?.attended ?? 0}
+                conducted={attTotals?.conducted ?? 0}
+                terms={terms}
+                selectedTermId={selectedTermId}
+                semesterLabel={overview.student.semester}
+                onSelectTerm={handleSelectTerm}
+                onOpenDetail={() => router.push('/(student)/erp-attendance' as any)}
+              />
+
+              <AcademicQuickActions
+                onAction={handleQuickAction}
+                onViewAllServices={() => setSheet({ type: 'services' })}
+              />
+
+              {/* Academic Performance Card */}
+              <View
+                style={[
+                  styles.card,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                    borderRadius: theme.radii.lg,
+                  },
+                  theme.cardShadow,
+                ]}
+              >
+                <SectionHeader
+                  title="Academic Performance"
+                  actionLabel="View Results"
+                  onActionPress={() => router.push('/(student)/erp-results' as any)}
+                />
+                <View style={styles.perfRow}>
+                  <View
+                    style={[
+                      styles.perfItem,
+                      { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle },
+                    ]}
+                  >
+                    <Text style={[styles.perfLabel, { color: colors.textSecondary }]}>
+                      LATEST SGPA
+                    </Text>
+                    <Text style={[styles.perfVal, { color: colors.text }]}>
+                      {overview.metrics.latestSgpa !== null
+                        ? overview.metrics.latestSgpa.toFixed(2)
+                        : '—'}
+                    </Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.perfItem,
+                      { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle },
+                    ]}
+                  >
+                    <Text style={[styles.perfLabel, { color: colors.textSecondary }]}>
+                      OVERALL CGPA
+                    </Text>
+                    <Text style={[styles.perfVal, { color: colors.text }]}>
+                      {overview.metrics.latestCgpa !== null
+                        ? overview.metrics.latestCgpa.toFixed(2)
+                        : '—'}
+                    </Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.perfItem,
+                      { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle },
+                    ]}
+                  >
+                    <Text style={[styles.perfLabel, { color: colors.textSecondary }]}>
+                      RESULT STATUS
+                    </Text>
+                    {overview.metrics.latestSgpa !== null ? (
+                      <View style={styles.passRow}>
+                        <Ionicons name="checkmark-circle" size={14} color={colors.success} />
+                        <Text style={[styles.passText, { color: colors.success }]}>
+                          Published
+                        </Text>
+                      </View>
+                    ) : (
+                      <Text style={[styles.perfVal, { color: colors.textSecondary }]}>—</Text>
+                    )}
+                  </View>
+                </View>
+              </View>
+
+              {/* Upcoming Activities */}
+              <View>
+                <SectionHeader
+                  title="Upcoming Activities"
+                  actionLabel="Calendar"
+                  onActionPress={() => router.push('/(student)/erp-updates' as any)}
+                />
+                {overview.upcomingAssignments.length === 0 ? (
+                  <View
+                    style={[
+                      styles.emptyMini,
+                      { backgroundColor: colors.surface, borderColor: colors.border },
+                    ]}
+                  >
+                    <Ionicons name="checkmark-done-outline" size={20} color={colors.accent} />
+                    <Text style={[styles.emptyMiniText, { color: colors.textSecondary }]}>
+                      No pending assignments or upcoming deadlines right now.
+                    </Text>
+                  </View>
+                ) : (
+                  <View
+                    style={[
+                      styles.listCard,
+                      {
+                        backgroundColor: colors.surface,
+                        borderColor: colors.border,
+                        borderRadius: theme.radii.lg,
+                      },
+                    ]}
+                  >
+                    {overview.upcomingAssignments.map((item, idx) => {
+                      const badge = parseBadgeDate(item.toDate);
+                      return (
+                        <TouchableOpacity
+                          key={`${item.id}-${idx}`}
+                          onPress={() =>
+                            setSheet({
+                              type: 'info',
+                              title: item.title,
+                              body: `${item.subjectName ? `${item.subjectName} · ` : ''}${
+                                item.toDate ? `Due ${item.toDate}` : 'Deadline pending on VCET ERP'
+                              }`,
+                            })
+                          }
+                          activeOpacity={0.78}
+                          style={[
+                            styles.activityRow,
+                            idx < overview.upcomingAssignments.length - 1 && {
+                              borderBottomWidth: 1,
+                              borderBottomColor: colors.borderSubtle,
+                            },
+                          ]}
+                        >
+                          <View
+                            style={[
+                              styles.dateBadge,
+                              { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                            ]}
+                          >
+                            <Text style={[styles.dateDay, { color: colors.text }]}>{badge.day}</Text>
+                            <Text style={[styles.dateMon, { color: colors.textSecondary }]}>
+                              {badge.mon}
+                            </Text>
+                          </View>
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <Text style={[styles.activityTitle, { color: colors.text }]} numberOfLines={1}>
+                              {item.title}
+                            </Text>
+                            <Text style={[styles.activityMeta, { color: colors.textSecondary }]} numberOfLines={1}>
+                              {item.subjectName || 'Evaluation'}
+                              {item.toDate ? ` · Due ${item.toDate}` : ''}
+                            </Text>
+                          </View>
+                          <View style={[styles.tagPill, { backgroundColor: colors.warningSoft }]}>
+                            <Text style={[styles.tagText, { color: colors.warning }]}>Due</Text>
+                          </View>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                )}
+              </View>
+
+              <BulletinBoard
+                notices={notices}
+                onSelectNotice={(notice) => setSheet({ type: 'notice', notice })}
+                onViewAll={() => setSheet({ type: 'allNotices' })}
+              />
+
+              {/* ERP Profile & Separate Disconnect */}
+              <View
+                style={[
+                  styles.listCard,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                    borderRadius: theme.radii.md,
+                  },
+                ]}
+              >
+                <TouchableOpacity
+                  onPress={() => router.push('/(student)/erp-profile' as any)}
+                  activeOpacity={0.78}
+                  style={[
+                    styles.accountRow,
+                    { borderBottomWidth: 1, borderBottomColor: colors.borderSubtle },
+                  ]}
+                >
+                  <View style={[styles.accountIcon, { backgroundColor: colors.accentSoftBg }]}>
+                    <Ionicons name="person-outline" size={17} color={colors.accent} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.accountTitle, { color: colors.text }]}>
+                      Student ERP Profile
+                    </Text>
+                    <Text style={[styles.accountSub, { color: colors.textSecondary }]}>
+                      Enrollment, GR/PRN & academic details
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => setLogoutModal(true)}
+                  activeOpacity={0.78}
+                  style={styles.accountRow}
+                >
+                  <View style={[styles.accountIcon, { backgroundColor: colors.dangerSoft }]}>
+                    <Ionicons name="log-out-outline" size={17} color={colors.danger} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.accountTitle, { color: colors.danger }]}>
+                      Disconnect ERP Account
+                    </Text>
+                    <Text style={[styles.accountSub, { color: colors.textSecondary }]}>
+                      Sign out of ERP without leaving UniFiX
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color={colors.danger} />
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : null}
+        </View>
+      </ScrollView>
+
+      {/* Bottom Sheet Modals */}
+      <ThemedBottomSheet
+        visible={Boolean(sheet)}
+        title={
+          sheet?.type === 'notice'
+            ? 'Notice Details'
+            : sheet?.type === 'allNotices'
+            ? 'All Notices'
+            : sheet?.type === 'services'
+            ? 'Academic Services'
+            : sheet?.type === 'notifications'
+            ? 'ERP Notifications'
+            : sheet?.type === 'info'
+            ? sheet.title
+            : ''
+        }
+        onClose={() => setSheet(null)}
+      >
+        {sheet?.type === 'notice' && (
+          <View style={{ gap: 10 }}>
+            <Text style={[styles.sheetMeta, { color: colors.textSecondary }]}>
+              {sheet.notice.author}
+              {sheet.notice.date ? ` · ${sheet.notice.date}` : ''}
+            </Text>
+            <Text style={[styles.sheetHeading, { color: colors.text }]}>
+              {decodeSafeText(sheet.notice.title)}
+            </Text>
+            <Text style={[styles.sheetBodyText, { color: colors.textSecondary }]}>
+              {decodeSafeText(sheet.notice.body) || 'No additional notice body was provided.'}
+            </Text>
+          </View>
+        )}
+
+        {sheet?.type === 'allNotices' && (
+          <View style={{ gap: 10 }}>
+            {notices.length === 0 ? (
+              <Text style={[styles.sheetBodyText, { color: colors.textSecondary }]}>
+                No announcements posted right now.
+              </Text>
+            ) : (
+              notices.map((n) => (
+                <TouchableOpacity
+                  key={n.id}
+                  onPress={() => setSheet({ type: 'notice', notice: n })}
+                  style={[
+                    styles.serviceItem,
+                    { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle },
+                  ]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.serviceTitle, { color: colors.text }]}>
+                      {decodeSafeText(n.title)}
+                    </Text>
+                    <Text style={[styles.sheetMeta, { color: colors.textSecondary, marginTop: 2 }]}>
+                      {[n.author, n.date].filter(Boolean).join(' · ')}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+                </TouchableOpacity>
+              ))
+            )}
+            <TouchableOpacity
+              onPress={() => {
+                setSheet(null);
+                router.push('/(student)/erp-updates' as any);
+              }}
+              style={[styles.sheetPrimaryLink, { backgroundColor: colors.accentSoftBg }]}
+            >
+              <Text style={[styles.sheetPrimaryLinkText, { color: colors.accent }]}>
+                Open Full Campus Updates & Calendar
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {sheet?.type === 'services' && (
+          <View style={{ gap: 8 }}>
+            <Text style={[styles.groupTitle, { color: colors.textSecondary }]}>ACADEMICS</Text>
+            {[
+              { label: 'Attendance Tracker', icon: 'calendar-outline', route: '/(student)/erp-attendance' },
+              { label: 'Subjects, Credits & Syllabus', icon: 'book-outline', route: '/(student)/erp-subjects' },
+              { label: 'Assignments & Evaluations', icon: 'document-text-outline', route: '/(student)/erp-assignments' },
+            ].map((srv) => (
+              <TouchableOpacity
+                key={srv.route}
+                onPress={() => {
+                  setSheet(null);
+                  router.push(srv.route as any);
+                }}
+                style={[
+                  styles.serviceItem,
+                  { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle },
+                ]}
+              >
+                <View style={styles.serviceLeft}>
+                  <Ionicons name={srv.icon as any} size={17} color={colors.accent} />
+                  <Text style={[styles.serviceTitle, { color: colors.text }]}>{srv.label}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={15} color={colors.textSecondary} />
+              </TouchableOpacity>
+            ))}
+
+            <Text style={[styles.groupTitle, { color: colors.textSecondary, marginTop: 10 }]}>
+              EXAMINATIONS & FEES
+            </Text>
+            {[
+              { label: 'Results & Grade Cards', icon: 'ribbon-outline', route: '/(student)/erp-results' },
+              { label: 'Fee Structure & Receipts', icon: 'receipt-outline', route: '/(student)/erp-fees' },
+              { label: 'Announcements & Calendar', icon: 'megaphone-outline', route: '/(student)/erp-updates' },
+              { label: 'Student ERP Profile', icon: 'person-outline', route: '/(student)/erp-profile' },
+            ].map((srv) => (
+              <TouchableOpacity
+                key={srv.route}
+                onPress={() => {
+                  setSheet(null);
+                  router.push(srv.route as any);
+                }}
+                style={[
+                  styles.serviceItem,
+                  { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle },
+                ]}
+              >
+                <View style={styles.serviceLeft}>
+                  <Ionicons name={srv.icon as any} size={17} color={colors.accent} />
+                  <Text style={[styles.serviceTitle, { color: colors.text }]}>{srv.label}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={15} color={colors.textSecondary} />
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
+        {sheet?.type === 'notifications' && (
+          <View style={{ gap: 10 }}>
+            {overallAttPct !== null && overallAttPct < 75 && (
+              <View style={[styles.notifRow, { borderBottomColor: colors.dividerLight }]}>
+                <Text style={[styles.serviceTitle, { color: colors.warning }]}>
+                  Attendance Alert
+                </Text>
+                <Text style={[styles.sheetBodyText, { color: colors.textSecondary }]}>
+                  Overall attendance is {overallAttPct.toFixed(2)}% (below 75% requirement).
+                </Text>
+              </View>
+            )}
+            {(overview?.metrics.pendingAssignmentsCount ?? 0) > 0 && (
+              <View style={[styles.notifRow, { borderBottomColor: colors.dividerLight }]}>
+                <Text style={[styles.serviceTitle, { color: colors.text }]}>
+                  Pending Evaluations
+                </Text>
+                <Text style={[styles.sheetBodyText, { color: colors.textSecondary }]}>
+                  You have {overview?.metrics.pendingAssignmentsCount} pending continuous evaluation items.
+                </Text>
+              </View>
+            )}
+            {notices.slice(0, 3).map((n) => (
+              <TouchableOpacity
+                key={n.id}
+                onPress={() => setSheet({ type: 'notice', notice: n })}
+                style={[styles.notifRow, { borderBottomColor: colors.dividerLight }]}
+              >
+                <Text style={[styles.serviceTitle, { color: colors.text }]}>
+                  {decodeSafeText(n.title)}
+                </Text>
+                <Text style={[styles.sheetMeta, { color: colors.textSecondary, marginTop: 2 }]}>
+                  {[n.author, n.date].filter(Boolean).join(' · ')}
+                </Text>
+              </TouchableOpacity>
+            ))}
+            {notices.length === 0 && (overview?.metrics.pendingAssignmentsCount ?? 0) === 0 && (
+              <Text style={[styles.sheetBodyText, { color: colors.textSecondary }]}>
+                You are all caught up on ERP alerts.
+              </Text>
+            )}
+          </View>
+        )}
+
+        {sheet?.type === 'info' && (
+          <Text style={[styles.sheetBodyText, { color: colors.textSecondary }]}>{sheet.body}</Text>
+        )}
+      </ThemedBottomSheet>
+    </ScreenContainer>
+  );
+});
+
+const styles = StyleSheet.create({
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    gap: 12,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+    minWidth: 0,
+  },
+  iconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  notifDot: {
+    position: 'absolute',
+    top: 7,
+    right: 7,
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    borderWidth: 1.5,
+  },
+  greetingWrap: {
+    flex: 1,
+    minWidth: 0,
+  },
+  greetingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  greetingSub: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  erpPill: {
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 4,
+  },
+  erpPillText: {
+    fontSize: 9,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  firstName: {
+    fontSize: 19,
+    fontWeight: '700',
+    letterSpacing: -0.4,
+    lineHeight: 22,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  scrollContent: {
+    paddingHorizontal: 16,
+    paddingTop: 8,
+  },
+  column: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    gap: 12,
+  },
+  card: {
+    borderWidth: 1,
+    padding: 16,
+  },
+  perfRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  perfItem: {
+    flex: 1,
+    borderRadius: 10,
+    borderWidth: 1,
+    padding: 10,
+  },
+  perfLabel: {
+    fontSize: 9.5,
+    fontWeight: '600',
+    letterSpacing: 0.4,
+  },
+  perfVal: {
+    fontSize: 17,
+    fontWeight: '700',
+    marginTop: 4,
+    fontVariant: ['tabular-nums'],
+  },
+  passRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 7,
+  },
+  passText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  listCard: {
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  activityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  dateBadge: {
+    width: 40,
+    height: 42,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dateDay: {
+    fontSize: 14,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  dateMon: {
+    fontSize: 9,
+    fontWeight: '600',
+    marginTop: 1,
+  },
+  activityTitle: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  activityMeta: {
+    fontSize: 11,
+    marginTop: 2,
+  },
+  tagPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  tagText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  emptyMini: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  emptyMiniText: {
+    fontSize: 12.5,
+    flex: 1,
+  },
+  accountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+  },
+  accountIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  accountTitle: {
+    fontSize: 13.5,
+    fontWeight: '600',
+  },
+  accountSub: {
+    fontSize: 11.5,
+    marginTop: 1,
+  },
+  sheetMeta: {
+    fontSize: 11.5,
+  },
+  sheetHeading: {
+    fontSize: 15.5,
+    fontWeight: '700',
+    lineHeight: 21,
+  },
+  sheetBodyText: {
+    fontSize: 13,
+    lineHeight: 20,
+  },
+  groupTitle: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+  },
+  serviceItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  serviceLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  serviceTitle: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  sheetPrimaryLink: {
+    marginTop: 4,
+    paddingVertical: 11,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  sheetPrimaryLinkText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  notifRow: {
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    gap: 3,
+  },
+});

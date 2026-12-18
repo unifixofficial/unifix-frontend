@@ -15,6 +15,8 @@ import {
 } from '../components/skeleton'
 import { useLoadingStore } from '../store/loadingStore'
 
+import { useAppTheme } from '../theme'
+
 type SkeletonType = 'list' | 'dashboard' | 'profile' | 'task' | 'card' | 'staff' | 'admin' | 'complaint' | 'staffFound' | 'none';
 
 type Props = {
@@ -26,7 +28,7 @@ type Props = {
   roleReady?: boolean
 }
 
-function getSkeletonComponent(skeleton: SkeletonType) {
+function getSkeletonComponent(skeleton: SkeletonType, colorMode: 'light' | 'dark', bg: string, border: string) {
   switch (skeleton) {
     case 'dashboard': return <DashboardSkeleton />
     case 'staff': return <StaffDashboardSkeleton />
@@ -42,13 +44,13 @@ function getSkeletonComponent(skeleton: SkeletonType) {
 case 'card': return <CardSkeleton />
 case 'complaint': return (
       <View>
-        <View style={{ paddingHorizontal: 20, paddingVertical: 14, backgroundColor: '#ffffff', borderBottomWidth: 1, borderBottomColor: '#f1f5f9' }}>
-          <Skeleton colorMode="light" width={140} height={17} radius={6} />
+        <View style={{ paddingHorizontal: 20, paddingVertical: 14, backgroundColor: bg, borderBottomWidth: 1, borderBottomColor: border }}>
+          <Skeleton colorMode={colorMode} width={140} height={17} radius={6} />
         </View>
-        <View style={{ flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 12, gap: 8, backgroundColor: '#ffffff', borderBottomWidth: 1, borderBottomColor: '#f1f5f9' }}>
-          <Skeleton colorMode="light" width={60} height={34} radius={20} />
-          <Skeleton colorMode="light" width={75} height={34} radius={20} />
-          <Skeleton colorMode="light" width={80} height={34} radius={20} />
+        <View style={{ flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 12, gap: 8, backgroundColor: bg, borderBottomWidth: 1, borderBottomColor: border }}>
+          <Skeleton colorMode={colorMode} width={60} height={34} radius={20} />
+          <Skeleton colorMode={colorMode} width={75} height={34} radius={20} />
+          <Skeleton colorMode={colorMode} width={80} height={34} radius={20} />
         </View>
         <View style={{ paddingHorizontal: 16, paddingTop: 16 }}>
           <ComplaintSkeleton />
@@ -84,6 +86,7 @@ export default function ScreenWrapper({
   roleReady = true,
 }: Props) {
   const insets = useSafeAreaInsets()
+  const { colors, resolvedScheme } = useAppTheme()
 
 const { isLoaded: isScreenLoaded } = useLoadingStore()
 const skipSkeleton = skeleton === 'none'
@@ -153,8 +156,11 @@ if (loading === true && !hasLoadedOnce.current) {
   }, [loading])
 
 return (
-    <View style={styles.root}>
-      <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+    <View style={[styles.root, { backgroundColor: colors.bg }]}>
+      <StatusBar
+        barStyle={resolvedScheme === 'dark' ? 'light-content' : 'dark-content'}
+        backgroundColor={colors.bg}
+      />
 
    
 <Animated.View
@@ -162,7 +168,7 @@ return (
         style={[StyleSheet.absoluteFillObject, { opacity: skeletonOpacity, zIndex: 1 }]}
       >
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-          {getSkeletonComponent(skeleton)}
+          {getSkeletonComponent(skeleton, resolvedScheme, colors.card, colors.border)}
         </ScrollView>
       </Animated.View>
   
@@ -184,6 +190,5 @@ return (
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: 'white',
   },
 })

@@ -1,8 +1,13 @@
+import { loadUserCache } from '@/utils/cache';
+import { clearErpLocalState } from '@/utils/erpCache';
 import {
+  clearAllErpAuth,
   getAccessToken,
   getErpSessionId,
   getRefreshToken,
+  getSavedErpCredentials,
   setAccessToken,
+  setErpSessionId,
   setRefreshToken,
 } from '@/utils/secureAuth';
 import { clearUserSession } from '@/utils/session';
@@ -50,6 +55,108 @@ const endExpiredSession = async (): Promise<void> => {
 };
 
 let refreshPromise: Promise<string> | null = null;
+let erpReauthPromise: Promise<string> | null = null;
+
+function isTransientErpError(err: any): boolean {
+  const code = err?.code;
+  const status = err?.status;
+  if (
+    code === 'ERP_UPSTREAM_TIMEOUT' ||
+    code === 'ERP_UPSTREAM_UNAVAILABLE' ||
+    code === 'ERP_RATE_LIMITED' ||
+    code === 'ERP_INTEGRATION_DISABLED'
+  ) {
+    return true;
+  }
+  if (status === 429 || (typeof status === 'number' && status >= 500)) {
+    return true;
+  }
+  // Network/timeout errors thrown by fetchWithTimeout have no HTTP status.
+  if (!status) return true;
+  return false;
+}
+
+const silentReauthErp = async (staleSessionId?: string | null): Promise<string> => {
+  if (erpReauthPromise) return erpReauthPromise;
+
+  const currentSessionId = await getErpSessionId();
+  // Another concurrent request already replaced the stale/missing session ID just moments ago.
+  if (currentSessionId && (!staleSessionId || currentSessionId !== staleSessionId)) {
+    return currentSessionId;
+  }
+
+  erpReauthPromise = (async (): Promise<string> => {
+    try {
+      const latestSessionId = await getErpSessionId();
+      if (latestSessionId && (!staleSessionId || latestSessionId !== staleSessionId)) {
+        return latestSessionId;
+      }
+
+      const uid = loadUserCache()?.uid ?? null;
+      const creds = await getSavedErpCredentials(uid);
+      if (!creds) {
+        const noCredsErr: any = new Error(
+          'Your VCET ERP session expired. Please sign in to ERP again.'
+        );
+        noCredsErr.code = 'ERP_SESSION_EXPIRED';
+        noCredsErr.status = 401;
+        noCredsErr.authScope = 'erp';
+        throw noCredsErr;
+      }
+
+      try {
+        const data = await request(
+          'POST',
+          '/erp/auth/login',
+          { loginId: creds.loginId, password: creds.password },
+          true,
+          {},
+          { skipErpAutoReauth: true }
+        );
+
+        const newSessionId = data?.erpSessionId ?? data?.data?.erpSessionId;
+        if (!newSessionId) {
+          const invalidRes: any = new Error('Unable to renew VCET ERP session.');
+          invalidRes.code = 'ERP_UPSTREAM_INVALID_RESPONSE';
+          invalidRes.status = 502;
+          invalidRes.authScope = 'erp';
+          throw invalidRes;
+        }
+
+        await setErpSessionId(newSessionId);
+        return newSessionId;
+      } catch (err: any) {
+        if (
+          err?.code === 'ERP_INVALID_CREDENTIALS' ||
+          err?.code === 'ERP_STUDENT_ACCOUNT_REQUIRED'
+        ) {
+          // Credentials are no longer valid upstream (e.g. password changed).
+          // Clear saved credentials immediately and request fresh login.
+          await clearAllErpAuth();
+          clearErpLocalState();
+          const changedErr: any = new Error(
+            'Your VCET ERP password appears to have changed. Please sign in again with your updated credentials.'
+          );
+          changedErr.code = 'ERP_CREDENTIALS_CHANGED';
+          changedErr.status = 401;
+          changedErr.authScope = 'erp';
+          throw changedErr;
+        }
+
+        if (isTransientErpError(err)) {
+          // Preserve saved credentials and session ID during network outages.
+          throw err;
+        }
+
+        throw err;
+      }
+    } finally {
+      erpReauthPromise = null;
+    }
+  })();
+
+  return erpReauthPromise;
+};
 
 const refreshAccessToken = async (): Promise<string> => {
   if (refreshPromise) return refreshPromise;
@@ -100,7 +207,8 @@ const request = async (
   endpoint: string,
   body?: object,
   requiresAuth = true,
-  extraHeaders: Record<string, string> = {}
+  extraHeaders: Record<string, string> = {},
+  options: { skipErpAutoReauth?: boolean } = {}
 ): Promise<any> => {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -143,6 +251,17 @@ const request = async (
         : { message: await retry.text() };
 
       if (!retry.ok) {
+        if (
+          retry.status === 401 &&
+          (retryData?.authScope === 'erp' || retryScope === 'erp') &&
+          !options.skipErpAutoReauth &&
+          !endpoint.startsWith('/erp/auth/') &&
+          (retryData?.code === 'ERP_SESSION_EXPIRED' || retryData?.code === 'ERP_SESSION_REQUIRED')
+        ) {
+          const freshErpSession = await silentReauthErp(extraHeaders['x-erp-session'] ?? null);
+          headers['x-erp-session'] = freshErpSession;
+          return request(method, endpoint, body, requiresAuth, { ...extraHeaders, 'x-erp-session': freshErpSession }, { skipErpAutoReauth: true });
+        }
         const retryErr: any = new Error(retryData?.error || retryData?.message || 'Request failed');
         retryErr.code = retryData?.code ?? null;
         retryErr.status = retry.status;
@@ -159,6 +278,26 @@ const request = async (
   const data = contentType?.includes('application/json')
     ? await res.json()
     : { message: await res.text() };
+
+  // Silent ERP re-authentication when JUNO expires the upstream session and
+  // the student explicitly opted into persistent ERP sign-in.
+  if (
+    res.status === 401 &&
+    (authScope === 'erp' || data?.authScope === 'erp') &&
+    !options.skipErpAutoReauth &&
+    !endpoint.startsWith('/erp/auth/') &&
+    (data?.code === 'ERP_SESSION_EXPIRED' || data?.code === 'ERP_SESSION_REQUIRED')
+  ) {
+    const freshErpSession = await silentReauthErp(extraHeaders['x-erp-session'] ?? null);
+    return request(
+      method,
+      endpoint,
+      body,
+      requiresAuth,
+      { ...extraHeaders, 'x-erp-session': freshErpSession },
+      { skipErpAutoReauth: true }
+    );
+  }
 
   if (!res.ok) {
     const err: any = new Error(data?.error || data?.message || 'Request failed');
@@ -339,15 +478,164 @@ async function erpHeaders(): Promise<Record<string, string>> {
 }
 
 export const erpAPI = {
-  status: async () => request('GET', '/erp/auth/status', undefined, true, await erpHeaders()),
+  status: async (verify = false) => {
+    const hdr = await erpHeaders();
+    const res = await request(
+      'GET',
+      `/erp/auth/status${verify ? '?verify=true' : ''}`,
+      undefined,
+      true,
+      hdr
+    );
+
+    if (
+      verify &&
+      res?.enabled !== false &&
+      res?.connected === false &&
+      (res?.reason === 'ERP_SESSION_EXPIRED' || res?.reason === 'ERP_SESSION_REQUIRED')
+    ) {
+      try {
+        const newSessionId = await silentReauthErp(hdr['x-erp-session'] ?? null);
+        return {
+          ...res,
+          connected: true,
+          upstreamReachable: true,
+          erpSessionId: newSessionId,
+          autoRenewed: true,
+          reason: null,
+        };
+      } catch (err: any) {
+        if (err?.code === 'ERP_CREDENTIALS_CHANGED') {
+          return {
+            enabled: true,
+            connected: false,
+            reason: 'ERP_CREDENTIALS_CHANGED',
+            error: err.message,
+          };
+        }
+        if (isTransientErpError(err)) {
+          return {
+            enabled: true,
+            connected: true,
+            upstreamReachable: false,
+            reason: err?.code || 'ERP_UPSTREAM_UNAVAILABLE',
+          };
+        }
+        return res;
+      }
+    }
+
+    return res;
+  },
+
+  renewSession: async () => silentReauthErp(await getErpSessionId()),
 
   login: (loginId: string, password: string) =>
-    request('POST', '/erp/auth/login', { loginId, password }, true),
+    request('POST', '/erp/auth/login', { loginId, password }, true, {}, { skipErpAutoReauth: true }),
 
   getAttendance: async (refresh = false) =>
     request(
       'GET',
       `/erp/attendance${refresh ? '?refresh=true' : ''}`,
+      undefined,
+      true,
+      await erpHeaders()
+    ),
+
+  getOverview: async (refresh = false) =>
+    request(
+      'GET',
+      `/erp/overview${refresh ? '?refresh=true' : ''}`,
+      undefined,
+      true,
+      await erpHeaders()
+    ),
+
+  getTerms: async (refresh = false) =>
+    request(
+      'GET',
+      `/erp/terms${refresh ? '?refresh=true' : ''}`,
+      undefined,
+      true,
+      await erpHeaders()
+    ),
+
+  getSubjects: async (termId?: string, refresh = false) => {
+    const qs = new URLSearchParams();
+    if (termId) qs.set('termId', termId);
+    if (refresh) qs.set('refresh', 'true');
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request('GET', `/erp/subjects${suffix}`, undefined, true, await erpHeaders());
+  },
+
+  getSyllabus: async (subjectId: string, refresh = false) =>
+    request(
+      'GET',
+      `/erp/syllabus/${encodeURIComponent(subjectId)}${refresh ? '?refresh=true' : ''}`,
+      undefined,
+      true,
+      await erpHeaders()
+    ),
+
+  getResults: async (examScheduleId?: string, refresh = false) => {
+    const qs = new URLSearchParams();
+    if (examScheduleId) qs.set('examScheduleId', examScheduleId);
+    if (refresh) qs.set('refresh', 'true');
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request('GET', `/erp/results${suffix}`, undefined, true, await erpHeaders());
+  },
+
+  getAssignments: async (termId?: string, refresh = false) => {
+    const qs = new URLSearchParams();
+    if (termId) qs.set('termId', termId);
+    if (refresh) qs.set('refresh', 'true');
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request('GET', `/erp/assignments${suffix}`, undefined, true, await erpHeaders());
+  },
+
+  getFees: async (refresh = false) =>
+    request(
+      'GET',
+      `/erp/fees${refresh ? '?refresh=true' : ''}`,
+      undefined,
+      true,
+      await erpHeaders()
+    ),
+
+  getTransactions: async (refresh = false) =>
+    request(
+      'GET',
+      `/erp/transactions${refresh ? '?refresh=true' : ''}`,
+      undefined,
+      true,
+      await erpHeaders()
+    ),
+
+  getReceiptAuthContext: async (studentBillId: string) => {
+    const token = await getToken();
+    const sessionId = await getErpSessionId();
+    return {
+      url: `${BASE_URL}/erp/fees/receipt/${encodeURIComponent(studentBillId)}`,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(sessionId ? { 'x-erp-session': sessionId } : {}),
+      },
+    };
+  },
+
+  getUpdates: async (month?: number, year?: number, refresh = false) => {
+    const qs = new URLSearchParams();
+    if (month) qs.set('month', String(month));
+    if (year) qs.set('year', String(year));
+    if (refresh) qs.set('refresh', 'true');
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request('GET', `/erp/updates${suffix}`, undefined, true, await erpHeaders());
+  },
+
+  getProfile: async (refresh = false) =>
+    request(
+      'GET',
+      `/erp/profile${refresh ? '?refresh=true' : ''}`,
       undefined,
       true,
       await erpHeaders()
@@ -361,6 +649,7 @@ export function isErpSessionExpiredError(err: any): boolean {
   return (
     err?.code === 'ERP_SESSION_EXPIRED' ||
     err?.code === 'ERP_SESSION_REQUIRED' ||
+    err?.code === 'ERP_CREDENTIALS_CHANGED' ||
     (err?.authScope === 'erp' && err?.status === 401)
   );
 }

@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons"
 import { useRouter } from "expo-router"
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { useAppTheme, ThemeColors } from "@/theme"
 import { ActivityIndicator, FlatList, Image, Modal, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native"
 import { getValidAccessToken } from "@/utils/secureAuth"
 
@@ -11,6 +12,8 @@ const token = await getValidAccessToken()
 }
 export default function IdCardsScreen() {
   const router = useRouter()
+  const { colors, resolvedScheme } = useAppTheme()
+  const s = useMemo(() => createStyles(colors), [colors])
   const [requests, setRequests] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -63,22 +66,22 @@ const [actionLoading, setActionLoading] = useState<string | null>(null)
           </ScrollView>
         </View>
       </Modal>
-      <StatusBar barStyle="dark-content" backgroundColor="#f8fafc" />
+      <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
-          <Ionicons name="arrow-back" size={22} color="#1a3c2e" />
+          <Ionicons name="arrow-back" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={s.title}>ID Card Requests</Text>
         {pending.length > 0 && <View style={s.headerBadge}><Text style={s.headerBadgeText}>{pending.length}</Text></View>}
       </View>
 
-      {loading ? <ActivityIndicator color="#16a34a" style={{ marginTop: 40 }} /> : (
+      {loading ? <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} /> : (
         <FlatList
           data={[...pending, ...processed]}
           keyExtractor={i => i.id}
           contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await fetchRequests(true); setRefreshing(false) }} colors={["#16a34a"]} />}
-          ListEmptyComponent={<View style={s.empty}><Ionicons name="card-outline" size={40} color="#cbd5e1" /><Text style={s.emptyText}>No ID card requests</Text></View>}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await fetchRequests(true); setRefreshing(false) }} colors={[colors.accent]} tintColor={colors.accent} />}
+          ListEmptyComponent={<View style={s.empty}><Ionicons name="card-outline" size={40} color={colors.textTertiary} /><Text style={s.emptyText}>No ID card requests</Text></View>}
           renderItem={({ item }) => (
             <View style={[s.card, item.status === "pending" && s.cardPending]}>
               <View style={s.cardTop}>
@@ -87,8 +90,8 @@ const [actionLoading, setActionLoading] = useState<string | null>(null)
                   <Text style={s.sub}>{item.email}</Text>
                   <Text style={s.sub}>Role: {item.role}</Text>
                 </View>
-                <View style={[s.statusBadge, { backgroundColor: item.status === "pending" ? "#fffbeb" : item.status === "approved" ? "#f0fdf4" : "#fef2f2" }]}>
-                  <Text style={[s.statusText, { color: item.status === "pending" ? "#f59e0b" : item.status === "approved" ? "#16a34a" : "#ef4444" }]}>{item.status}</Text>
+                <View style={[s.statusBadge, { backgroundColor: item.status === "pending" ? colors.warningSoft : item.status === "approved" ? colors.accentSoft : colors.dangerSoft }]}>
+                  <Text style={[s.statusText, { color: item.status === "pending" ? colors.warning : item.status === "approved" ? colors.accent : colors.danger }]}>{item.status}</Text>
                 </View>
               </View>
             {item.newIdCardUrl && (
@@ -118,28 +121,28 @@ const [actionLoading, setActionLoading] = useState<string | null>(null)
   )
 }
 
-const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#f8fafc" },
-  header: { flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 52, paddingHorizontal: 16, paddingBottom: 16, backgroundColor: "#f8fafc" },
-  backBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: "#f1f5f9", alignItems: "center", justifyContent: "center" },
-  title: { fontSize: 18, fontWeight: "800", color: "#1a3c2e", flex: 1 },
-  headerBadge: { backgroundColor: "#ef4444", borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
-  headerBadgeText: { fontSize: 12, fontWeight: "800", color: "#fff" },
-  card: { backgroundColor: "#fff", borderRadius: 16, padding: 14, shadowColor: "#000", shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 },
-  cardPending: { borderLeftWidth: 3, borderLeftColor: "#f59e0b" },
+const createStyles = (c: ThemeColors) => StyleSheet.create({
+  root: { flex: 1, backgroundColor: c.bg },
+  header: { flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 52, paddingHorizontal: 16, paddingBottom: 16, backgroundColor: c.bg },
+  backBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: c.surfaceAlt, alignItems: "center", justifyContent: "center" },
+  title: { fontSize: 18, fontWeight: "800", color: c.text, flex: 1 },
+  headerBadge: { backgroundColor: c.danger, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
+  headerBadgeText: { fontSize: 12, fontWeight: "800", color: c.white },
+  card: { backgroundColor: c.card, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: c.border, shadowColor: c.shadow, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 },
+  cardPending: { borderLeftWidth: 3, borderLeftColor: c.warning },
   cardTop: { flexDirection: "row", alignItems: "flex-start", gap: 12, marginBottom: 10 },
-  name: { fontSize: 14, fontWeight: "700", color: "#1a3c2e" },
-  sub: { fontSize: 12, color: "#64748b", marginTop: 1 },
+  name: { fontSize: 14, fontWeight: "700", color: c.text },
+  sub: { fontSize: 12, color: c.textSecondary, marginTop: 1 },
   statusBadge: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
   statusText: { fontSize: 11, fontWeight: "700", textTransform: "capitalize" },
   idImage: { width: "100%", height: 160, borderRadius: 10, marginBottom: 12 },
   actions: { flexDirection: "row", gap: 10 },
-  rejectBtn: { flex: 1, backgroundColor: "#fef2f2", borderRadius: 10, paddingVertical: 10, alignItems: "center" },
-  rejectBtnText: { fontSize: 13, fontWeight: "700", color: "#ef4444" },
-  approveBtn: { flex: 1, backgroundColor: "#16a34a", borderRadius: 10, paddingVertical: 10, alignItems: "center" },
-  approveBtnText: { fontSize: 13, fontWeight: "700", color: "#fff" },
-empty: { alignItems: "center", paddingTop: 60, gap: 12 },
-  emptyText: { fontSize: 14, fontWeight: "600", color: "#94a3b8" },
+  rejectBtn: { flex: 1, backgroundColor: c.dangerSoft, borderRadius: 10, paddingVertical: 10, alignItems: "center" },
+  rejectBtnText: { fontSize: 13, fontWeight: "700", color: c.danger },
+  approveBtn: { flex: 1, backgroundColor: c.accent, borderRadius: 10, paddingVertical: 10, alignItems: "center" },
+  approveBtnText: { fontSize: 13, fontWeight: "700", color: c.white },
+  empty: { alignItems: "center", paddingTop: 60, gap: 12 },
+  emptyText: { fontSize: 14, fontWeight: "600", color: c.textMuted },
   tapHint: { flexDirection: "row", alignItems: "center", gap: 4, position: "absolute", bottom: 6, right: 6, backgroundColor: "rgba(0,0,0,0.45)", borderRadius: 6, paddingHorizontal: 6, paddingVertical: 3 },
   tapHintText: { fontSize: 10, color: "#fff", fontWeight: "600" },
   zoomOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.95)", justifyContent: "center" },

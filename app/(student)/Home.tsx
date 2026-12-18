@@ -28,6 +28,7 @@ import { useLoadingStore } from "../../store/loadingStore";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   authAPI,
+  erpAPI,
   lostReportsAPI
 } from "../../services/api";
 import {
@@ -43,9 +44,13 @@ import {
 
 import { getStudentComplaintsFromDb, syncStudentComplaints, forceRefreshStudentComplaints } from "../../sync/syncManager";
 import { loadUserCache, saveUserCache } from "../../utils/cache";
-import { getErpSessionId } from "../../utils/secureAuth";
+import {
+  getErpSessionId,
+  hasSavedErpCredentials,
+  setErpSessionId,
+} from "../../utils/secureAuth";
 import { isErpFeatureEnabled } from "../../constants/erpConfig";
-import { useErpTheme } from "../../constants/erpTheme";
+import { ThemeColors, useAppTheme } from "@/theme";
 import { isAuthError, logoutSession } from "../../utils/session";
 import ComplaintsSection from "./sections/ComplaintsSection";
 import LostFoundSection from "./sections/LostFoundSection";
@@ -358,7 +363,48 @@ function ImageViewer({
 
 export default memo(function DashboardScreen() {
   const insets = useSafeAreaInsets();
-  const erpPalette = useErpTheme();
+  const { colors, resolvedScheme } = useAppTheme();
+  const s = useMemo(() => createStyles(colors), [colors]);
+  const statusConfig = useMemo(
+    () => ({
+      pending: {
+        color: colors.warningText,
+        bg: colors.warningSoft,
+        label: "Pending",
+        dot: colors.warning,
+        icon: "time-outline" as keyof typeof Ionicons.glyphMap,
+      },
+      assigned: {
+        color: colors.infoText,
+        bg: colors.infoSoft,
+        label: "Assigned",
+        dot: colors.info,
+        icon: "person-outline" as keyof typeof Ionicons.glyphMap,
+      },
+      in_progress: {
+        color: colors.purple,
+        bg: colors.purpleSoft,
+        label: "In Progress",
+        dot: colors.purple,
+        icon: "reload-outline" as keyof typeof Ionicons.glyphMap,
+      },
+      completed: {
+        color: colors.accent,
+        bg: colors.accentSoft,
+        label: "Completed",
+        dot: colors.accent,
+        icon: "checkmark-circle" as keyof typeof Ionicons.glyphMap,
+      },
+      rejected: {
+        color: colors.danger,
+        bg: colors.dangerSoft,
+        label: "Rejected",
+        dot: colors.danger,
+        icon: "close-circle-outline" as keyof typeof Ionicons.glyphMap,
+      },
+    }) as Record<string, { color: string; bg: string; label: string; dot: string; icon: keyof typeof Ionicons.glyphMap }>,
+    [colors],
+  );
   const erpEnabled = isErpFeatureEnabled();
 const [userData, setUserData] = useState<UserData | null>(null);
 const hasLoadedOnceRef = useRef(
@@ -857,9 +903,27 @@ const firstName = useMemo(() => {
   const handleOpenErp = useCallback(async () => {
     try {
       const erpSessionId = await getErpSessionId();
-      router.push(
-        (erpSessionId ? "/(student)/erp-attendance" : "/(student)/erp-login") as any
-      );
+      if (erpSessionId) {
+        router.push("/(student)/erp-dashboard" as any);
+        return;
+      }
+
+      const uid = loadUserCache()?.uid;
+      if (uid && (await hasSavedErpCredentials(uid))) {
+        // Let erp-dashboard show cached academic data immediately while silently renewing the ERP session.
+        router.push("/(student)/erp-dashboard" as any);
+        return;
+      }
+
+      // Check only backend Redis session status on explicit tap (no background heartbeats).
+      const status = await erpAPI.status(false).catch(() => null);
+      if (status?.connected && status?.erpSessionId) {
+        await setErpSessionId(status.erpSessionId);
+        router.push("/(student)/erp-dashboard" as any);
+        return;
+      }
+
+      router.push("/(student)/erp-login" as any);
     } catch {
       router.push("/(student)/erp-login" as any);
     }
@@ -910,7 +974,7 @@ return (
       skeleton="dashboard"
     >
   <View style={s.root}>
-        <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+        <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
         <Toast
           visible={toastState.visible}
           message={toastState.message}
@@ -962,7 +1026,8 @@ return (
               <RefreshControl
                 refreshing={refreshing}
                 onRefresh={onRefresh}
-                colors={["#16a34a"]}
+                colors={[colors.accent]}
+                tintColor={colors.accent}
               />
             }
           >
@@ -977,8 +1042,8 @@ return (
                 style={[
                   s.erpCard,
                   {
-                    backgroundColor: erpPalette.card,
-                    borderColor: erpPalette.border,
+                    backgroundColor: colors.card,
+                    borderColor: colors.border,
                   },
                 ]}
                 onPress={handleOpenErp}
@@ -989,21 +1054,21 @@ return (
                 <View
                   style={[
                     s.erpIconWrap,
-                    { backgroundColor: erpPalette.accentSoft },
+                    { backgroundColor: colors.accentSoft },
                   ]}
                 >
                   <Ionicons
                     name="school-outline"
                     size={22}
-                    color={erpPalette.accent}
+                    color={colors.accent}
                   />
                 </View>
                 <View style={s.erpCardTextWrap}>
-                  <Text style={[s.erpCardTitle, { color: erpPalette.text }]}>
+                  <Text style={[s.erpCardTitle, { color: colors.text }]}>
                     Check Your ERP Details
                   </Text>
                   <Text
-                    style={[s.erpCardSub, { color: erpPalette.subtext }]}
+                    style={[s.erpCardSub, { color: colors.textSecondary }]}
                     numberOfLines={2}
                   >
                     Access your attendance and academic information.
@@ -1012,7 +1077,7 @@ return (
                 <Ionicons
                   name="chevron-forward"
                   size={20}
-                  color={erpPalette.muted}
+                  color={colors.textMuted}
                 />
               </TouchableOpacity>
             )}
@@ -1036,7 +1101,7 @@ return (
                   </TouchableOpacity>
                 </View>
                 {recentComplaints.map((c) => {
-                  const sm = STATUS_CONFIG[c.status] || STATUS_CONFIG.pending;
+                  const sm = statusConfig[c.status] || statusConfig.pending;
                   const issue = c.subIssue || c.customIssue || "Issue reported";
                   return (
                     <TouchableOpacity
@@ -1050,7 +1115,7 @@ return (
                           <Ionicons
                             name={CAT_ICONS[c.category] || "construct-outline"}
                             size={18}
-                            color="#16a34a"
+                            color={colors.accent}
                           />
                         </View>
                         <View style={{ flex: 1 }}>
@@ -1077,7 +1142,7 @@ return (
                   <Ionicons
                     name="clipboard-outline"
                     size={40}
-                    color="#16a34a"
+                    color={colors.accent}
                   />
                 </View>
                 <Text style={s.emptyStateTitle}>No recent activity</Text>
@@ -1176,7 +1241,7 @@ onForceRefreshFeed={forceRefreshFeed}
                 <Ionicons
                   name={isActive ? tab.activeIcon : tab.icon}
                   size={22}
-                  color={isActive ? "#16a34a" : "#94a3b8"}
+                  color={isActive ? colors.accent : colors.textMuted}
                 />
                 <Text style={[s.navLabel, isActive && s.navLabelActive]}>
                   {tab.label}
@@ -1199,10 +1264,10 @@ onForceRefreshFeed={forceRefreshFeed}
   );
 });
 
-const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#f8fafc" },
+const createStyles = (c: ThemeColors) => StyleSheet.create({
+  root: { flex: 1, backgroundColor: c.bg },
 
-  topBarTitle: { fontSize: 18, fontWeight: "800", color: "#0f172a" },
+  topBarTitle: { fontSize: 18, fontWeight: "800", color: c.text },
   scroll: { flex: 1 },
 container: { paddingHorizontal: 20, paddingTop: 20 },
   greetingRow: { marginBottom: 24 },
@@ -1214,7 +1279,7 @@ container: { paddingHorizontal: 20, paddingTop: 20 },
     gap: 14,
     marginBottom: 20,
     borderWidth: 1.5,
-    shadowColor: "#000",
+    shadowColor: c.shadow,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
     shadowRadius: 4,
@@ -1242,20 +1307,20 @@ container: { paddingHorizontal: 20, paddingTop: 20 },
   greeting: {
     fontSize: 26,
     fontWeight: "800",
-    color: "#0f172a",
+    color: c.text,
     letterSpacing: -0.5,
   },
-  greetingSub: { fontSize: 14, color: "#64748b", marginTop: 4 },
+  greetingSub: { fontSize: 14, color: c.textSecondary, marginTop: 4 },
   sectionRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 12,
   },
-  sectionTitle: { fontSize: 16, fontWeight: "700", color: "#0f172a" },
-  seeAll: { fontSize: 13, color: "#16a34a", fontWeight: "600" },
+  sectionTitle: { fontSize: 16, fontWeight: "700", color: c.text },
+  seeAll: { fontSize: 13, color: c.accent, fontWeight: "600" },
   activityCard: {
-    backgroundColor: "#ffffff",
+    backgroundColor: c.card,
     borderRadius: 14,
     padding: 14,
     flexDirection: "row",
@@ -1263,8 +1328,8 @@ container: { paddingHorizontal: 20, paddingTop: 20 },
     alignItems: "center",
     marginBottom: 8,
     borderWidth: 1.5,
-    borderColor: "#f1f5f9",
-    shadowColor: "#000",
+    borderColor: c.border,
+    shadowColor: c.shadow,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
     shadowRadius: 4,
@@ -1280,12 +1345,12 @@ container: { paddingHorizontal: 20, paddingTop: 20 },
     width: 40,
     height: 40,
     borderRadius: 10,
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.accentSoft,
     alignItems: "center",
     justifyContent: "center",
   },
-  activityTitle: { fontSize: 14, fontWeight: "600", color: "#0f172a" },
-  activitySub: { fontSize: 12, color: "#94a3b8", marginTop: 2 },
+  activityTitle: { fontSize: 14, fontWeight: "600", color: c.text },
+  activitySub: { fontSize: 12, color: c.textMuted, marginTop: 2 },
   statusPill: {
     borderRadius: 8,
     paddingHorizontal: 8,
@@ -1298,7 +1363,7 @@ container: { paddingHorizontal: 20, paddingTop: 20 },
     width: 80,
     height: 80,
     borderRadius: 20,
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.accentSoft,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 12,
@@ -1306,56 +1371,56 @@ container: { paddingHorizontal: 20, paddingTop: 20 },
   emptyStateTitle: {
     fontSize: 17,
     fontWeight: "700",
-    color: "#374151",
+    color: c.text,
     marginBottom: 6,
   },
 emptyStateSub: {
     fontSize: 13,
-    color: "#94a3b8",
+    color: c.textMuted,
     textAlign: "center",
     lineHeight: 20,
     marginBottom: 20,
   },
   activityLoadingWrap: { width: "100%" },
   activityLoadingCard: {
-    backgroundColor: "#ffffff",
+    backgroundColor: c.card,
     borderRadius: 14,
     padding: 18,
     borderWidth: 1.5,
-    borderColor: "#f1f5f9",
+    borderColor: c.border,
     marginBottom: 8,
   },
   activityLoadingBar: {
     height: 12,
     width: "100%",
-    backgroundColor: "#f1f5f9",
+    backgroundColor: c.surfaceAlt,
     borderRadius: 6,
   },
   bottomNav: {
     flexDirection: "row",
-    backgroundColor: "#ffffff",
+    backgroundColor: c.tabBarBg,
     borderTopWidth: 1,
-    borderTopColor: "#f1f5f9",
+    borderTopColor: c.tabBarBorder,
     paddingTop: 10,
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
-    shadowColor: "#000",
+    shadowColor: c.shadow,
     shadowOffset: { width: 0, height: -2 },
     shadowOpacity: 0.04,
     shadowRadius: 8,
     elevation: 8,
   },
   navItem: { flex: 1, alignItems: "center", gap: 3, position: "relative" },
-  navLabel: { fontSize: 9, color: "#94a3b8", fontWeight: "600" },
-  navLabelActive: { color: "#16a34a", fontWeight: "700" },
+  navLabel: { fontSize: 9, color: c.textMuted, fontWeight: "600" },
+  navLabelActive: { color: c.accent, fontWeight: "700" },
   navActiveDot: {
     position: "absolute",
     bottom: -10,
     width: 4,
     height: 4,
     borderRadius: 2,
-    backgroundColor: "#16a34a",
+    backgroundColor: c.accent,
   },
 });

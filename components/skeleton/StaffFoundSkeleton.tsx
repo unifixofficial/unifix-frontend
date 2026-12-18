@@ -1,44 +1,47 @@
-import { Skeleton } from "moti/skeleton";
-import React from "react";
-import { View } from "react-native";
+import { Skeleton } from 'moti/skeleton';
+import React from 'react';
+import { View } from 'react-native';
+import { useAppTheme } from '@/theme';
 
 export default function StaffFoundSkeleton() {
+  const { colors, resolvedScheme } = useAppTheme();
+
   return (
-    <View style={{ flex: 1, backgroundColor: "#f8fafc" }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
       {/* Header */}
       <View
         style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
           paddingTop: 56,
           paddingHorizontal: 20,
           paddingBottom: 14,
-          backgroundColor: "#ffffff",
+          backgroundColor: colors.headerBg,
           borderBottomWidth: 1,
-          borderBottomColor: "#f1f5f9",
+          borderBottomColor: colors.border,
         }}
       >
-        <Skeleton colorMode="light" width={36} height={36} radius={10} />
-        <Skeleton colorMode="light" width={100} height={18} radius={6} />
-        <Skeleton colorMode="light" width={36} height={36} radius={10} />
+        <Skeleton colorMode={resolvedScheme} width={36} height={36} radius={10} />
+        <Skeleton colorMode={resolvedScheme} width={100} height={18} radius={6} />
+        <Skeleton colorMode={resolvedScheme} width={36} height={36} radius={10} />
       </View>
 
       {/* Segment Tabs */}
       <View
         style={{
-          flexDirection: "row",
-          backgroundColor: "#ffffff",
+          flexDirection: 'row',
+          backgroundColor: colors.headerBg,
           paddingHorizontal: 16,
           paddingVertical: 10,
           borderBottomWidth: 1,
-          borderBottomColor: "#f1f5f9",
+          borderBottomColor: colors.border,
           gap: 12,
         }}
       >
-        <Skeleton colorMode="light" width={100} height={34} radius={8} />
-        <Skeleton colorMode="light" width={100} height={34} radius={8} />
-        <Skeleton colorMode="light" width={100} height={34} radius={8} />
+        <Skeleton colorMode={resolvedScheme} width={100} height={34} radius={8} />
+        <Skeleton colorMode={resolvedScheme} width={100} height={34} radius={8} />
+        <Skeleton colorMode={resolvedScheme} width={100} height={34} radius={8} />
       </View>
 
       {/* Cards */}
@@ -47,12 +50,12 @@ export default function StaffFoundSkeleton() {
           <View
             key={i}
             style={{
-              backgroundColor: "#ffffff",
+              backgroundColor: colors.card,
               borderRadius: 16,
-              overflow: "hidden",
+              overflow: 'hidden',
               borderWidth: 1.5,
-              borderColor: "#f1f5f9",
-              shadowColor: "#000",
+              borderColor: colors.border,
+              shadowColor: colors.shadow,
               shadowOffset: { width: 0, height: 2 },
               shadowOpacity: 0.05,
               shadowRadius: 8,
@@ -62,43 +65,43 @@ export default function StaffFoundSkeleton() {
             {/* Card Header */}
             <View
               style={{
-                flexDirection: "row",
-                alignItems: "center",
+                flexDirection: 'row',
+                alignItems: 'center',
                 padding: 14,
                 gap: 10,
               }}
             >
-              <Skeleton colorMode="light" width={38} height={38} radius={10} />
+              <Skeleton colorMode={resolvedScheme} width={38} height={38} radius={10} />
               <View style={{ flex: 1 }}>
-                <Skeleton colorMode="light" width={120} height={14} radius={4} />
+                <Skeleton colorMode={resolvedScheme} width={120} height={14} radius={4} />
                 <View style={{ marginTop: 6 }}>
-                  <Skeleton colorMode="light" width={80} height={10} radius={4} />
+                  <Skeleton colorMode={resolvedScheme} width={80} height={10} radius={4} />
                 </View>
               </View>
-              <Skeleton colorMode="light" width={60} height={20} radius={6} />
+              <Skeleton colorMode={resolvedScheme} width={60} height={20} radius={6} />
             </View>
 
             {/* Image */}
-            <Skeleton colorMode="light" width="100%" height={220} radius={0} />
+            <Skeleton colorMode={resolvedScheme} width="100%" height={220} radius={0} />
 
             {/* Card Body */}
             <View style={{ padding: 14, gap: 8 }}>
-              <Skeleton colorMode="light" width="70%" height={18} radius={4} />
-              <Skeleton colorMode="light" width="90%" height={14} radius={4} />
-              <Skeleton colorMode="light" width="50%" height={14} radius={4} />
+              <Skeleton colorMode={resolvedScheme} width="70%" height={18} radius={4} />
+              <Skeleton colorMode={resolvedScheme} width="90%" height={14} radius={4} />
+              <Skeleton colorMode={resolvedScheme} width="50%" height={14} radius={4} />
               <View
                 style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
                   marginTop: 8,
                   paddingTop: 8,
                   borderTopWidth: 1,
-                  borderTopColor: "#f1f5f9",
+                  borderTopColor: colors.dividerLight,
                 }}
               >
-                <Skeleton colorMode="light" width={100} height={14} radius={4} />
-                <Skeleton colorMode="light" width={80} height={32} radius={8} />
+                <Skeleton colorMode={resolvedScheme} width={100} height={14} radius={4} />
+                <Skeleton colorMode={resolvedScheme} width={80} height={32} radius={8} />
               </View>
             </View>
           </View>

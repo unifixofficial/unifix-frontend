@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { setAccessToken, setRefreshToken } from '@/utils/secureAuth';
 import { router } from "expo-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useAppTheme, ThemeColors } from "@/theme";
 import {
   ActivityIndicator,
   StatusBar,
@@ -35,6 +36,8 @@ const ROLE_OPTIONS: {
 ];
 
 export default function SelectRoleScreen() {
+  const { colors, resolvedScheme } = useAppTheme();
+  const s = useMemo(() => createStyles(colors), [colors]);
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -61,11 +64,11 @@ export default function SelectRoleScreen() {
 
   return (
     <View style={s.root}>
-      <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+      <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
 
       <View style={s.header}>
         <View style={s.logoCircle}>
-          <Ionicons name="people-outline" size={28} color="#16a34a" />
+          <Ionicons name="people-outline" size={28} color={colors.accent} />
         </View>
         <Text style={s.title}>Select Account Type</Text>
         <Text style={s.subtitle}>
@@ -88,7 +91,7 @@ export default function SelectRoleScreen() {
                 <Ionicons
                   name={option.icon}
                   size={32}
-                  color={active ? "#16a34a" : "#94a3b8"}
+                  color={active ? colors.accent : colors.textMuted}
                 />
               </View>
               <View style={s.optionTextWrap}>
@@ -118,7 +121,7 @@ export default function SelectRoleScreen() {
         activeOpacity={0.85}
       >
         {loading ? (
-          <ActivityIndicator color="#fff" />
+          <ActivityIndicator color={colors.white} />
         ) : (
           <Text style={s.continueBtnText}>Continue</Text>
         )}
@@ -131,10 +134,10 @@ export default function SelectRoleScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const createStyles = (c: ThemeColors) => StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: "#ffffff",
+    backgroundColor: c.bg,
     paddingHorizontal: 24,
     paddingTop: 80,
     paddingBottom: 40,
@@ -144,9 +147,9 @@ const s = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.accentSoft,
     borderWidth: 1.5,
-    borderColor: "#bbf7d0",
+    borderColor: c.accentBorder,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 20,
@@ -154,14 +157,14 @@ const s = StyleSheet.create({
   title: {
     fontSize: 26,
     fontWeight: "800",
-    color: "#0f172a",
+    color: c.text,
     letterSpacing: -0.3,
     marginBottom: 8,
     textAlign: "center",
   },
   subtitle: {
     fontSize: 14,
-    color: "#64748b",
+    color: c.textSecondary,
     textAlign: "center",
     lineHeight: 22,
   },
@@ -172,69 +175,69 @@ const s = StyleSheet.create({
     padding: 18,
     borderRadius: 14,
     borderWidth: 1.5,
-    borderColor: "#e2e8f0",
-    backgroundColor: "#ffffff",
+    borderColor: c.border,
+    backgroundColor: c.card,
     gap: 14,
   },
   optionCardActive: {
-    borderColor: "#16a34a",
-    backgroundColor: "#f0fdf4",
+    borderColor: c.accent,
+    backgroundColor: c.accentSoft,
   },
   optionIconWrap: {
     width: 56,
     height: 56,
     borderRadius: 14,
-    backgroundColor: "#f8fafc",
+    backgroundColor: c.surfaceAlt,
     alignItems: "center",
     justifyContent: "center",
   },
-  optionIconWrapActive: { backgroundColor: "#dcfce7" },
+  optionIconWrapActive: { backgroundColor: c.accentBorder },
   optionTextWrap: { flex: 1 },
   optionLabel: {
     fontSize: 16,
     fontWeight: "700",
-    color: "#0f172a",
+    color: c.text,
     marginBottom: 4,
   },
-  optionLabelActive: { color: "#16a34a" },
-  optionDescription: { fontSize: 13, color: "#64748b", lineHeight: 18 },
+  optionLabelActive: { color: c.accent },
+  optionDescription: { fontSize: 13, color: c.textSecondary, lineHeight: 18 },
   radioOuter: {
     width: 22,
     height: 22,
     borderRadius: 11,
     borderWidth: 2,
-    borderColor: "#d1d5db",
+    borderColor: c.inputBorder,
     alignItems: "center",
     justifyContent: "center",
   },
-  radioOuterActive: { borderColor: "#16a34a" },
+  radioOuterActive: { borderColor: c.accent },
   radioInner: {
     width: 11,
     height: 11,
     borderRadius: 6,
-    backgroundColor: "#16a34a",
+    backgroundColor: c.accent,
   },
   errorBox: {
-    backgroundColor: "#fef2f2",
+    backgroundColor: c.dangerSoft,
     borderRadius: 10,
     padding: 12,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: "#fecaca",
+    borderColor: c.dangerBorder,
   },
-  errorText: { color: "#dc2626", fontSize: 13, textAlign: "center", fontWeight: "500" },
+  errorText: { color: c.danger, fontSize: 13, textAlign: "center", fontWeight: "500" },
   continueBtn: {
-    backgroundColor: "#16a34a",
+    backgroundColor: c.accent,
     borderRadius: 12,
     paddingVertical: 15,
     alignItems: "center",
     marginBottom: 16,
   },
   btnDisabled: { opacity: 0.45 },
-  continueBtnText: { color: "#fff", fontSize: 15, fontWeight: "700" },
+  continueBtnText: { color: c.white, fontSize: 15, fontWeight: "700" },
   footer: {
     fontSize: 12,
-    color: "#94a3b8",
+    color: c.textMuted,
     textAlign: "center",
     lineHeight: 18,
   },

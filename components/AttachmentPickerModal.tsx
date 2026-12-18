@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAppTheme } from "@/theme";
 
 interface AttachmentPickerModalProps {
   visible: boolean;
@@ -31,6 +32,7 @@ export default function AttachmentPickerModal({
   cameraLabel = "Take a Photo",
 }: AttachmentPickerModalProps) {
   const insets = useSafeAreaInsets();
+  const { colors } = useAppTheme();
   const backdropOpacity = useRef(new Animated.Value(0)).current;
   const sheetTranslateY = useRef(new Animated.Value(300)).current;
 
@@ -84,7 +86,7 @@ export default function AttachmentPickerModal({
     >
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Animated.View
-          style={[styles.backdropFill, { opacity: backdropOpacity }]}
+          style={[styles.backdropFill, { opacity: backdropOpacity, backgroundColor: colors.backdrop }]}
         />
       </Pressable>
 
@@ -93,47 +95,50 @@ export default function AttachmentPickerModal({
           style={[
             styles.sheet,
             {
+              backgroundColor: colors.sheetBg,
+              borderColor: colors.border,
+              borderWidth: 1,
               paddingBottom: insets.bottom + 16,
               transform: [{ translateY: sheetTranslateY }],
             },
           ]}
         >
-          <View style={styles.handle} />
+          <View style={[styles.handle, { backgroundColor: colors.border }]} />
 
-          <Text style={styles.title}>{title}</Text>
+          <Text style={[styles.title, { color: colors.textTertiary }]}>{title}</Text>
 
           <TouchableOpacity
             style={styles.row}
             onPress={handleGallery}
             activeOpacity={0.7}
           >
-            <View style={styles.iconWrap}>
-              <Ionicons name="image-outline" size={22} color="#16a34a" />
+            <View style={[styles.iconWrap, { backgroundColor: colors.accentSoft }]}>
+              <Ionicons name="image-outline" size={22} color={colors.accent} />
             </View>
-      <Text style={styles.rowLabel}>{galleryLabel}</Text>
-            <Ionicons name="chevron-forward" size={18} color="#cbd5e1" />
+      <Text style={[styles.rowLabel, { color: colors.text }]}>{galleryLabel}</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
           </TouchableOpacity>
 
-          <View style={styles.divider} />
+          <View style={[styles.divider, { backgroundColor: colors.dividerLight }]} />
 
           <TouchableOpacity
             style={styles.row}
             onPress={handleCamera}
             activeOpacity={0.7}
           >
-            <View style={styles.iconWrap}>
-              <Ionicons name="camera-outline" size={22} color="#16a34a" />
+            <View style={[styles.iconWrap, { backgroundColor: colors.accentSoft }]}>
+              <Ionicons name="camera-outline" size={22} color={colors.accent} />
             </View>
-         <Text style={styles.rowLabel}>{cameraLabel}</Text>
-            <Ionicons name="chevron-forward" size={18} color="#cbd5e1" />
+         <Text style={[styles.rowLabel, { color: colors.text }]}>{cameraLabel}</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.cancelRow}
+            style={[styles.cancelRow, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
             onPress={onClose}
             activeOpacity={0.7}
           >
-            <Text style={styles.cancelLabel}>Cancel</Text>
+            <Text style={[styles.cancelLabel, { color: colors.textSecondary }]}>Cancel</Text>
           </TouchableOpacity>
         </Animated.View>
       </View>

@@ -38,6 +38,7 @@ import { getValidAccessToken } from '@/utils/secureAuth';
 import { getStaffComplaintsFromDb, syncStaffComplaints } from "../../sync/syncManager";
 import { loadUserCache, saveUserCache } from "../../utils/cache";
 import { isAuthError } from "../../utils/session";
+import { ThemeColors, useAppTheme } from "@/theme";
 
 const { width: SW, height: SH } = Dimensions.get("window");
 
@@ -62,17 +63,6 @@ const CAT_ICON_MAP: Record<string, keyof typeof Ionicons.glyphMap> = {
   technician: "desktop-outline",
   safety: "shield-outline",
   others: "clipboard-outline",
-};
-
-const STATUS_CONFIG: Record<
-  string,
-  { label: string; color: string; bg: string }
-> = {
-  pending: { label: "New", color: "#d97706", bg: "#fef3c7" },
-  assigned: { label: "Assigned", color: "#2563eb", bg: "#dbeafe" },
-  in_progress: { label: "In Progress", color: "#7c3aed", bg: "#ede9fe" },
-  completed: { label: "Completed", color: "#16a34a", bg: "#dcfce7" },
-  rejected: { label: "Rejected", color: "#dc2626", bg: "#fef2f2" },
 };
 
 type Complaint = {
@@ -235,6 +225,15 @@ const iv = StyleSheet.create({
 
 export default memo(function StaffDashboardScreen() {
   const insets = useSafeAreaInsets();
+  const { colors, resolvedScheme } = useAppTheme();
+  const s = useMemo(() => createStyles(colors), [colors]);
+  const STATUS_CONFIG = useMemo<Record<string, { label: string; color: string; bg: string }>>(() => ({
+    pending: { label: "New", color: colors.warning, bg: colors.warningSoft },
+    assigned: { label: "Assigned", color: colors.info, bg: colors.infoSoft },
+    in_progress: { label: "In Progress", color: colors.purple, bg: colors.purpleSoft },
+    completed: { label: "Completed", color: colors.accent, bg: colors.accentSoft },
+    rejected: { label: "Rejected", color: colors.danger, bg: colors.dangerSoft },
+  }), [colors]);
   const { openComplaintId, openTab, openLFTab } = useLocalSearchParams<{
     openComplaintId?: string;
     openTab?: string;
@@ -665,44 +664,44 @@ const handleUpdateStatus = useCallback(async (complaintId: string, status: strin
   const STAT_ITEMS = useMemo(() => [
     {
       iconName: "clipboard-outline" as keyof typeof Ionicons.glyphMap,
-      iconBg: "#f0fdf4",
-      iconColor: "#16a34a",
+      iconBg: colors.accentSoft,
+      iconColor: colors.accent,
       label: "PENDING",
       value: pending.length,
       sub: `+${Math.min(pending.length, 3)} since morning`,
-      subColor: "#8b5cf6",
+      subColor: colors.purple,
     },
     {
       iconName: "flash-outline" as keyof typeof Ionicons.glyphMap,
-      iconBg: "#fef3c7",
-      iconColor: "#d97706",
+      iconBg: colors.warningSoft,
+      iconColor: colors.warning,
       label: "IN PROGRESS",
       value: active.filter((c) => c.status === "in_progress").length,
       sub: `${Math.min(active.length, 4)} Priority`,
-      subColor: "#d97706",
+      subColor: colors.warning,
     },
     {
       iconName: "checkmark-circle-outline" as keyof typeof Ionicons.glyphMap,
-      iconBg: "#dcfce7",
-      iconColor: "#16a34a",
+      iconBg: colors.accentSoft,
+      iconColor: colors.accent,
       label: "COMPLETED",
       value: allComplaints.filter((c) => c.status === "completed" && c.assignedTo === uid).length,
 sub: "Last 7 days",
-subColor: "#16a34a",
+subColor: colors.accent,
     },
     {
       iconName: "star-outline" as keyof typeof Ionicons.glyphMap,
-      iconBg: "#fef3c7",
-      iconColor: "#f59e0b",
+      iconBg: colors.warningSoft,
+      iconColor: colors.warning,
       label: "RATING",
       value: avgRating !== null ? `${avgRating}/5` : "—",
       sub:
         ratingCount > 0
           ? `${ratingCount} rating${ratingCount > 1 ? "s" : ""}`
           : "No ratings yet",
-      subColor: "#f59e0b",
+      subColor: colors.warning,
     },
-  ], [pending.length, active, allComplaints, uid, avgRating, ratingCount]);
+  ], [pending.length, active, allComplaints, uid, avgRating, ratingCount, colors]);
 
   const renderTaskCard = (c: Complaint) => {
     const sc = STATUS_CONFIG[c.status] || STATUS_CONFIG.pending;
@@ -740,11 +739,11 @@ subColor: "#16a34a",
             {title}
           </Text>
           <View style={s.taskCatBadge}>
-            <Ionicons name={catIconName} size={12} color="#16a34a" />
+            <Ionicons name={catIconName} size={12} color={colors.accent} />
             <Text style={s.taskCatText}>{catLabel.toUpperCase()}</Text>
           </View>
           <View style={s.taskLocationRow}>
-            <Ionicons name="location-outline" size={13} color="#64748b" />
+            <Ionicons name="location-outline" size={13} color={colors.textSecondary} />
             <Text style={s.taskLocationText} numberOfLines={1}>
               {location}
             </Text>
@@ -766,7 +765,7 @@ subColor: "#16a34a",
                   key={star}
                   name={star <= (c as any).rating ? "star" : "star-outline"}
                   size={14}
-                  color={star <= (c as any).rating ? "#f59e0b" : "#e2e8f0"}
+                  color={star <= (c as any).rating ? colors.warning : colors.border}
                 />
               ))}
               <Text style={s.taskRatingText}>
@@ -884,8 +883,8 @@ const BOTTOM_TABS = useMemo<{
       skeleton="staff"
       roleReady={true}
     >
-      <View style={{ flex: 1, backgroundColor: "#f8fafc" }}>
-        <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.card} />
 
       {activeTab === "tasks" ? (
   <ScrollView
@@ -898,7 +897,8 @@ const BOTTOM_TABS = useMemo<{
               <RefreshControl
                 refreshing={refreshing}
                 onRefresh={onRefresh}
-                colors={["#16a34a"]}
+                colors={[colors.accent]}
+                tintColor={colors.accent}
               />
             }
           >
@@ -933,7 +933,7 @@ const BOTTOM_TABS = useMemo<{
             {isOffline && (
               <View
                 style={{
-                  backgroundColor: "#f59e0b",
+                  backgroundColor: colors.warning,
                   padding: 8,
                   alignItems: "center",
                   borderRadius: 8,
@@ -941,7 +941,7 @@ const BOTTOM_TABS = useMemo<{
                 }}
               >
                 <Text
-                  style={{ color: "#fff", fontSize: 12, fontWeight: "600" }}
+                  style={{ color: colors.textOnAccent, fontSize: 12, fontWeight: "600" }}
                 >
                   {"You're offline, showing cached data"}
                 </Text>
@@ -951,7 +951,7 @@ const BOTTOM_TABS = useMemo<{
               <Text style={s.welcomeLabel}>STAFF DASHBOARD</Text>
               <Text style={s.welcomeName}>Welcome, {firstName}</Text>
               <View style={s.welcomeDateRow}>
-                <Ionicons name="calendar-outline" size={13} color="#64748b" />
+                <Ionicons name="calendar-outline" size={13} color={colors.textSecondary} />
                 <Text style={s.welcomeDate}>{today}</Text>
               </View>
             </View>
@@ -982,18 +982,18 @@ const BOTTOM_TABS = useMemo<{
               <>
                 <View style={[s.taskCard, { opacity: 0.6 }]}>
                   <View style={{ padding: 16 }}>
-                    <View style={{ height: 20, width: 80, backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 12 }} />
-                    <View style={{ height: 16, width: "70%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 10 }} />
-                    <View style={{ height: 13, width: "40%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 10 }} />
-                    <View style={{ height: 13, width: "50%", backgroundColor: "#f1f5f9", borderRadius: 6 }} />
+                    <View style={{ height: 20, width: 80, backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 12 }} />
+                    <View style={{ height: 16, width: "70%", backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 10 }} />
+                    <View style={{ height: 13, width: "40%", backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 10 }} />
+                    <View style={{ height: 13, width: "50%", backgroundColor: colors.surfaceMuted, borderRadius: 6 }} />
                   </View>
                 </View>
                 <View style={[s.taskCard, { opacity: 0.6 }]}>
                   <View style={{ padding: 16 }}>
-                    <View style={{ height: 20, width: 80, backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 12 }} />
-                    <View style={{ height: 16, width: "70%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 10 }} />
-                    <View style={{ height: 13, width: "40%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 10 }} />
-                    <View style={{ height: 13, width: "50%", backgroundColor: "#f1f5f9", borderRadius: 6 }} />
+                    <View style={{ height: 20, width: 80, backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 12 }} />
+                    <View style={{ height: 16, width: "70%", backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 10 }} />
+                    <View style={{ height: 13, width: "40%", backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 10 }} />
+                    <View style={{ height: 13, width: "50%", backgroundColor: colors.surfaceMuted, borderRadius: 6 }} />
                   </View>
                 </View>
               </>
@@ -1003,7 +1003,7 @@ const BOTTOM_TABS = useMemo<{
                   <Ionicons
                     name="checkmark-circle-outline"
                     size={36}
-                    color="#16a34a"
+                    color={colors.accent}
                   />
                 </View>
                 <Text style={s.emptyText}>All clear! No tasks assigned.</Text>
@@ -1052,7 +1052,7 @@ onPress={() => {
                   <Ionicons
                     name={isActive ? tab.iconActive : tab.iconName}
                     size={22}
-                    color={isActive ? "#16a34a" : "#94a3b8"}
+                    color={isActive ? colors.accent : colors.textMuted}
                   />
                   {tab.badge != null && tab.badge > 0 && (
                     <View style={s.badgeDot}>
@@ -1080,7 +1080,7 @@ onPress={() => {
                 onPress={() => setDetailVisible(false)}
                 style={s.modalBackBtn}
               >
-                <Ionicons name="arrow-back" size={18} color="#0f172a" />
+                <Ionicons name="arrow-back" size={18} color={colors.text} />
               </TouchableOpacity>
               <Text style={s.modalTopTitle}>Task Details</Text>
               <View style={{ width: 36 }} />
@@ -1161,7 +1161,7 @@ onPress={() => {
                       handleCall(selectedComplaint.submittedByPhone)
                     }
                   >
-                    <Ionicons name="call-outline" size={20} color="#16a34a" />
+                    <Ionicons name="call-outline" size={20} color={colors.accent} />
                   </TouchableOpacity>
                 </View>
                 <Text style={s.modalSectionLabel}>LOCATION</Text>
@@ -1170,7 +1170,7 @@ onPress={() => {
                     <Ionicons
                       name="location-outline"
                       size={20}
-                      color="#16a34a"
+                      color={colors.accent}
                     />
                   </View>
                   <View>
@@ -1232,7 +1232,7 @@ onPress={() => {
                       disabled={!!actionLoading}
                     >
                       {actionLoading === selectedComplaint.id ? (
-                        <ActivityIndicator color="#7c3aed" />
+                        <ActivityIndicator color={colors.purple} />
                       ) : (
                         <Text style={s.inProgressText}>
                           Mark as In Progress
@@ -1295,7 +1295,7 @@ onPress={() => {
               <TextInput
                 style={s.sheetInput}
                 placeholder="Enter reason here..."
-                placeholderTextColor="#9ca3af"
+                placeholderTextColor={colors.textMuted}
                 multiline
                 numberOfLines={4}
                 value={rejectReason}
@@ -1382,7 +1382,7 @@ onPress={() => {
   );
 });
 
-const s = StyleSheet.create({
+const createStyles = (c: ThemeColors) => StyleSheet.create({
 
   tabScroll: { flex: 1 },
   tabContainer: { paddingHorizontal: 16 },
@@ -1398,15 +1398,15 @@ const s = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.accentSoft,
     borderWidth: 1.5,
-    borderColor: "#bbf7d0",
+    borderColor: c.accentBorder,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
   },
   topBarLogoImg: { width: 32, height: 32 },
-  topBarTitle: { fontSize: 18, fontWeight: "800", color: "#0f172a" },
+  topBarTitle: { fontSize: 18, fontWeight: "800", color: c.text },
   topBarRight: { flexDirection: "row", alignItems: "center", gap: 10 },
 
   topBarAvatar: {
@@ -1414,41 +1414,41 @@ const s = StyleSheet.create({
     height: 36,
     borderRadius: 18,
     borderWidth: 2,
-    borderColor: "#16a34a",
+    borderColor: c.accent,
   },
   topBarAvatarEmpty: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "#16a34a",
+    backgroundColor: c.accent,
     alignItems: "center",
     justifyContent: "center",
   },
-  topBarAvatarText: { color: "#fff", fontSize: 14, fontWeight: "800" },
+  topBarAvatarText: { color: c.textOnAccent, fontSize: 14, fontWeight: "800" },
   welcomeBanner: {
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.accentSoft,
     borderRadius: 16,
     padding: 20,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: "#bbf7d0",
+    borderColor: c.accentBorder,
   },
   welcomeLabel: {
     fontSize: 11,
     fontWeight: "700",
-    color: "#16a34a",
+    color: c.accent,
     letterSpacing: 1,
     marginBottom: 6,
   },
   welcomeName: {
     fontSize: 22,
     fontWeight: "800",
-    color: "#0f172a",
+    color: c.text,
     marginBottom: 10,
     letterSpacing: -0.3,
   },
   welcomeDateRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  welcomeDate: { fontSize: 13, color: "#64748b", fontWeight: "500" },
+  welcomeDate: { fontSize: 13, color: c.textSecondary, fontWeight: "500" },
   statsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -1457,12 +1457,12 @@ const s = StyleSheet.create({
   },
   statCard: {
     width: "47%",
-    backgroundColor: "#ffffff",
+    backgroundColor: c.card,
     borderRadius: 14,
     padding: 14,
     borderWidth: 1.5,
-    borderColor: "#f1f5f9",
-    shadowColor: "#000",
+    borderColor: c.border,
+    shadowColor: c.shadowColor,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
     shadowRadius: 4,
@@ -1479,14 +1479,14 @@ const s = StyleSheet.create({
   statLabel: {
     fontSize: 10,
     fontWeight: "700",
-    color: "#94a3b8",
+    color: c.textMuted,
     letterSpacing: 0.5,
     marginBottom: 4,
   },
   statValue: {
     fontSize: 26,
     fontWeight: "800",
-    color: "#0f172a",
+    color: c.text,
     marginBottom: 2,
   },
   statSub: { fontSize: 11, fontWeight: "600" },
@@ -1496,28 +1496,28 @@ const s = StyleSheet.create({
     alignItems: "center",
     marginBottom: 12,
   },
-  sectionTitle: { fontSize: 16, fontWeight: "700", color: "#0f172a" },
+  sectionTitle: { fontSize: 16, fontWeight: "700", color: c.text },
   emptyState: { alignItems: "center", paddingTop: 60 },
   emptyIconWrap: {
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.accentSoft,
     borderWidth: 1.5,
-    borderColor: "#bbf7d0",
+    borderColor: c.accentBorder,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 12,
   },
-  emptyText: { fontSize: 15, color: "#94a3b8", fontWeight: "600" },
+  emptyText: { fontSize: 15, color: c.textMuted, fontWeight: "600" },
   taskCard: {
-    backgroundColor: "#ffffff",
+    backgroundColor: c.card,
     borderRadius: 16,
     overflow: "hidden",
     marginBottom: 14,
     borderWidth: 1.5,
-    borderColor: "#f1f5f9",
-    shadowColor: "#000",
+    borderColor: c.border,
+    shadowColor: c.shadowColor,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,
     shadowRadius: 8,
@@ -1535,7 +1535,7 @@ const s = StyleSheet.create({
   urgentBadgeText: {
     fontSize: 10,
     fontWeight: "800",
-    color: "#fff",
+    color: c.textOnAccent,
     letterSpacing: 0.5,
   },
   statusBadgeTop: {
@@ -1550,7 +1550,7 @@ const s = StyleSheet.create({
   taskTitle: {
     fontSize: 16,
     fontWeight: "700",
-    color: "#0f172a",
+    color: c.text,
     marginBottom: 8,
     lineHeight: 22,
   },
@@ -1558,7 +1558,7 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.accentSoft,
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 4,
@@ -1568,7 +1568,7 @@ const s = StyleSheet.create({
   taskCatText: {
     fontSize: 10,
     fontWeight: "700",
-    color: "#16a34a",
+    color: c.accent,
     letterSpacing: 0.3,
   },
   taskLocationRow: {
@@ -1577,7 +1577,7 @@ const s = StyleSheet.create({
     gap: 5,
     marginBottom: 10,
   },
-  taskLocationText: { fontSize: 13, color: "#64748b", flex: 1 },
+  taskLocationText: { fontSize: 13, color: c.textSecondary, flex: 1 },
   taskReporterRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -1588,82 +1588,82 @@ const s = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.accentSoft,
     alignItems: "center",
     justifyContent: "center",
   },
-  taskReporterAvatarText: { fontSize: 11, fontWeight: "700", color: "#16a34a" },
-  taskReporterName: { fontSize: 12, color: "#64748b" },
+  taskReporterAvatarText: { fontSize: 11, fontWeight: "700", color: c.accent },
+  taskReporterName: { fontSize: 12, color: c.textSecondary },
   taskRatingRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
     marginBottom: 12,
-    backgroundColor: "#fffbeb",
+    backgroundColor: c.warningSoft,
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
   taskRatingText: {
     fontSize: 11,
-    color: "#92400e",
+    color: c.warning,
     fontWeight: "600",
     marginLeft: 4,
   },
   taskBtnRow: { flexDirection: "row", gap: 10 },
   acceptBtn: {
     flex: 1,
-    backgroundColor: "#16a34a",
+    backgroundColor: c.accent,
     borderRadius: 10,
     paddingVertical: 12,
     alignItems: "center",
   },
-  acceptBtnText: { color: "#fff", fontSize: 13, fontWeight: "700" },
+  acceptBtnText: { color: c.textOnAccent, fontSize: 13, fontWeight: "700" },
   progressBtn: {
     flex: 1,
-    backgroundColor: "#7c3aed",
+    backgroundColor: c.purple,
     borderRadius: 10,
     paddingVertical: 12,
     alignItems: "center",
   },
   detailBtn: {
     flex: 1,
-    backgroundColor: "#ffffff",
+    backgroundColor: c.card,
     borderRadius: 10,
     paddingVertical: 12,
     alignItems: "center",
     borderWidth: 1.5,
-    borderColor: "#e2e8f0",
+    borderColor: c.border,
   },
-  detailBtnText: { color: "#16a34a", fontSize: 13, fontWeight: "600" },
+  detailBtnText: { color: c.accent, fontSize: 13, fontWeight: "600" },
   statusPill: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
   statusPillText: { fontSize: 11, fontWeight: "700" },
 
 
   bottomBar: {
     flexDirection: "row",
-    backgroundColor: "#ffffff",
+    backgroundColor: c.card,
     borderTopWidth: 1,
-    borderTopColor: "#f1f5f9",
+    borderTopColor: c.border,
     paddingTop: 10,
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
-    shadowColor: "#000",
+    shadowColor: c.shadowColor,
     shadowOffset: { width: 0, height: -2 },
     shadowOpacity: 0.04,
     shadowRadius: 8,
     elevation: 8,
   },
   bottomTab: { flex: 1, alignItems: "center", gap: 3 },
-  bottomLabel: { fontSize: 10, color: "#94a3b8", fontWeight: "600" },
-  bottomLabelActive: { color: "#16a34a", fontWeight: "700" },
+  bottomLabel: { fontSize: 10, color: c.textMuted, fontWeight: "600" },
+  bottomLabelActive: { color: c.accent, fontWeight: "700" },
   badgeDot: {
     position: "absolute",
     top: -3,
     right: -6,
-    backgroundColor: "#ef4444",
+    backgroundColor: c.danger,
     borderRadius: 8,
     minWidth: 16,
     height: 16,
@@ -1671,8 +1671,8 @@ const s = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 3,
   },
-  badgeDotText: { color: "#fff", fontSize: 9, fontWeight: "800" },
-  modalRoot: { flex: 1, backgroundColor: "#f8fafc" },
+  badgeDotText: { color: c.textOnAccent, fontSize: 9, fontWeight: "800" },
+  modalRoot: { flex: 1, backgroundColor: c.bg },
   modalTopBar: {
     flexDirection: "row",
     alignItems: "center",
@@ -1680,131 +1680,131 @@ const s = StyleSheet.create({
     paddingTop: 56,
     paddingBottom: 14,
     paddingHorizontal: 20,
-    backgroundColor: "#ffffff",
+    backgroundColor: c.card,
     borderBottomWidth: 1,
-    borderBottomColor: "#f1f5f9",
+    borderBottomColor: c.border,
   },
   modalBackBtn: {
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: "#f1f5f9",
+    backgroundColor: c.surfaceMuted,
     alignItems: "center",
     justifyContent: "center",
   },
-  modalTopTitle: { fontSize: 16, fontWeight: "800", color: "#0f172a" },
+  modalTopTitle: { fontSize: 16, fontWeight: "800", color: c.text },
   modalContent: { padding: 16, gap: 12, paddingBottom: 60 },
   modalPhoto: { width: "100%", height: 220, borderRadius: 14 },
-  modalIssueTitle: { fontSize: 20, fontWeight: "800", color: "#0f172a" },
+  modalIssueTitle: { fontSize: 20, fontWeight: "800", color: c.text },
   modalSectionLabel: {
     fontSize: 11,
     fontWeight: "700",
-    color: "#94a3b8",
+    color: c.textMuted,
     letterSpacing: 0.8,
     marginTop: 4,
   },
   reporterCard: {
-    backgroundColor: "#ffffff",
+    backgroundColor: c.card,
     borderRadius: 14,
     padding: 14,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     borderWidth: 1.5,
-    borderColor: "#f1f5f9",
+    borderColor: c.border,
   },
   reporterAvatar: {
     width: 46,
     height: 46,
     borderRadius: 12,
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.accentSoft,
     alignItems: "center",
     justifyContent: "center",
   },
-  reporterAvatarText: { fontSize: 18, fontWeight: "800", color: "#16a34a" },
-  reporterName: { fontSize: 15, fontWeight: "700", color: "#0f172a" },
-  reporterPhone: { fontSize: 13, color: "#64748b", marginTop: 2 },
+  reporterAvatarText: { fontSize: 18, fontWeight: "800", color: c.accent },
+  reporterName: { fontSize: 15, fontWeight: "700", color: c.text },
+  reporterPhone: { fontSize: 13, color: c.textSecondary, marginTop: 2 },
   callBtn: {
     width: 42,
     height: 42,
     borderRadius: 10,
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.accentSoft,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1.5,
-    borderColor: "#bbf7d0",
+    borderColor: c.accentBorder,
   },
   locationCard: {
-    backgroundColor: "#ffffff",
+    backgroundColor: c.card,
     borderRadius: 14,
     padding: 14,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     borderWidth: 1.5,
-    borderColor: "#f1f5f9",
+    borderColor: c.border,
   },
   locationCardIcon: {
     width: 42,
     height: 42,
     borderRadius: 10,
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.accentSoft,
     alignItems: "center",
     justifyContent: "center",
   },
-  locationCardMain: { fontSize: 14, fontWeight: "700", color: "#0f172a" },
-  locationCardSub: { fontSize: 13, color: "#94a3b8", marginTop: 2 },
+  locationCardMain: { fontSize: 14, fontWeight: "700", color: c.text },
+  locationCardSub: { fontSize: 13, color: c.textMuted, marginTop: 2 },
   descCard: {
-    backgroundColor: "#ffffff",
+    backgroundColor: c.card,
     borderRadius: 14,
     padding: 14,
     borderWidth: 1.5,
-    borderColor: "#f1f5f9",
+    borderColor: c.border,
   },
-  descText: { fontSize: 14, color: "#374151", lineHeight: 22 },
+  descText: { fontSize: 14, color: c.textSecondary, lineHeight: 22 },
   modalActions: { gap: 10, paddingTop: 4 },
   acceptActionBtn: {
-    backgroundColor: "#16a34a",
+    backgroundColor: c.accent,
     borderRadius: 12,
     paddingVertical: 14,
     alignItems: "center",
   },
-  acceptActionBtnText: { color: "#fff", fontSize: 14, fontWeight: "700" },
+  acceptActionBtnText: { color: c.textOnAccent, fontSize: 14, fontWeight: "700" },
   inProgressActionBtn: {
     flex: 1,
-    backgroundColor: "#ede9fe",
+    backgroundColor: c.purpleSoft,
     borderRadius: 12,
     paddingVertical: 14,
     alignItems: "center",
   },
-  inProgressText: { color: "#7c3aed", fontSize: 14, fontWeight: "700" },
+  inProgressText: { color: c.purple, fontSize: 14, fontWeight: "700" },
 
 
   rejectActionBtn: {
-    backgroundColor: "#fff",
+    backgroundColor: c.dangerSoft,
     borderRadius: 12,
     paddingVertical: 14,
     alignItems: "center",
     borderWidth: 1.5,
-    borderColor: "#fecaca",
+    borderColor: c.dangerBorder,
   },
-  rejectActionText: { color: "#dc2626", fontSize: 14, fontWeight: "700" },
+  rejectActionText: { color: c.danger, fontSize: 14, fontWeight: "700" },
   resolvedBanner: {
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.accentSoft,
     borderRadius: 12,
     paddingVertical: 14,
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#bbf7d0",
+    borderColor: c.accentBorder,
   },
-  resolvedBannerText: { color: "#16a34a", fontSize: 14, fontWeight: "700" },
+  resolvedBannerText: { color: c.accent, fontSize: 14, fontWeight: "700" },
   sheetOverlay: {
     flex: 1,
-    backgroundColor: "rgba(15,23,42,0.5)",
+    backgroundColor: c.overlay,
     justifyContent: "flex-end",
   },
   sheet: {
-    backgroundColor: "#fff",
+    backgroundColor: c.card,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 24,
@@ -1813,25 +1813,25 @@ const s = StyleSheet.create({
     width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: "#e2e8f0",
+    backgroundColor: c.border,
     alignSelf: "center",
     marginBottom: 20,
   },
   sheetTitle: {
     fontSize: 18,
     fontWeight: "800",
-    color: "#0f172a",
+    color: c.text,
     marginBottom: 4,
   },
-  sheetSub: { fontSize: 13, color: "#64748b", marginBottom: 16 },
+  sheetSub: { fontSize: 13, color: c.textSecondary, marginBottom: 16 },
   sheetInput: {
-    backgroundColor: "#f8fafc",
+    backgroundColor: c.inputBg,
     borderRadius: 12,
     padding: 14,
     fontSize: 14,
-    color: "#0f172a",
+    color: c.text,
     borderWidth: 1.5,
-    borderColor: "#e2e8f0",
+    borderColor: c.border,
     textAlignVertical: "top",
     minHeight: 100,
     marginBottom: 16,
@@ -1839,22 +1839,22 @@ const s = StyleSheet.create({
   sheetBtnRow: { flexDirection: "row", gap: 10 },
   sheetCancelBtn: {
     flex: 1,
-    backgroundColor: "#f8fafc",
+    backgroundColor: c.surfaceMuted,
     borderRadius: 10,
     paddingVertical: 13,
     alignItems: "center",
     borderWidth: 1.5,
-    borderColor: "#e2e8f0",
+    borderColor: c.border,
   },
-  sheetCancelText: { fontSize: 14, fontWeight: "600", color: "#64748b" },
+  sheetCancelText: { fontSize: 14, fontWeight: "600", color: c.textSecondary },
   sheetRejectBtn: {
     flex: 1,
-    backgroundColor: "#dc2626",
+    backgroundColor: c.danger,
     borderRadius: 10,
     paddingVertical: 13,
     alignItems: "center",
   },
-  sheetRejectText: { fontSize: 14, fontWeight: "700", color: "#fff" },
+  sheetRejectText: { fontSize: 14, fontWeight: "700", color: c.textOnAccent },
   toast: {
     position: "absolute",
     top: 60,
@@ -1867,19 +1867,19 @@ const s = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 14,
     zIndex: 9999,
-    shadowColor: "#000",
+    shadowColor: c.shadowColor,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.12,
     shadowRadius: 12,
     elevation: 10,
   },
-  toastSuccess: { backgroundColor: "#0f172a" },
-  toastError: { backgroundColor: "#dc2626" },
-  toastInfo: { backgroundColor: "#1e40af" },
+  toastSuccess: { backgroundColor: c.primary },
+  toastError: { backgroundColor: c.danger },
+  toastInfo: { backgroundColor: c.info },
   toastText: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#ffffff",
+    color: c.textOnAccent,
     flex: 1,
     lineHeight: 20,
   },

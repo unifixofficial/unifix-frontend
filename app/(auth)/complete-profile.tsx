@@ -6,7 +6,8 @@ import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import AttachmentPickerModal from "@/components/AttachmentPickerModal";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useAppTheme, ThemeColors } from "@/theme";
 import {
   ActivityIndicator,
   Image,
@@ -60,6 +61,8 @@ function DropdownPicker({
   onSelect: (v: string) => void;
   iconName?: keyof typeof Ionicons.glyphMap;
 }) {
+  const { colors } = useAppTheme();
+  const dp = useMemo(() => createDpStyles(colors), [colors]);
   const [open, setOpen] = useState(false);
   return (
     <View style={{ zIndex: open ? 99 : 1 }}>
@@ -71,7 +74,7 @@ function DropdownPicker({
           <Ionicons
             name={iconName}
             size={16}
-            color="#94a3b8"
+            color={colors.textMuted}
             style={dp.triggerIcon}
           />
         )}
@@ -81,7 +84,7 @@ function DropdownPicker({
         <Ionicons
           name={open ? "chevron-up" : "chevron-down"}
           size={14}
-          color="#94a3b8"
+          color={colors.textMuted}
         />
       </TouchableOpacity>
       {open && (
@@ -101,7 +104,7 @@ function DropdownPicker({
                 {opt}
               </Text>
               {selected === opt && (
-                <Ionicons name="checkmark" size={14} color="#16a34a" />
+                <Ionicons name="checkmark" size={14} color={colors.accent} />
               )}
             </TouchableOpacity>
           ))}
@@ -111,28 +114,28 @@ function DropdownPicker({
   );
 }
 
-const dp = StyleSheet.create({
+const createDpStyles = (c: ThemeColors) => StyleSheet.create({
   trigger: {
-    backgroundColor: "#ffffff",
+    backgroundColor: c.inputBg,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 14,
     borderWidth: 1.5,
-    borderColor: "#e2e8f0",
+    borderColor: c.inputBorder,
     flexDirection: "row",
     alignItems: "center",
   },
-  triggerOpen: { borderColor: "#16a34a" },
+  triggerOpen: { borderColor: c.accent },
   triggerIcon: { marginRight: 10 },
-  placeholder: { color: "#9ca3af", fontSize: 15, flex: 1 },
-  selected: { color: "#0f172a", fontSize: 15, flex: 1 },
+  placeholder: { color: c.textMuted, fontSize: 15, flex: 1 },
+  selected: { color: c.text, fontSize: 15, flex: 1 },
   dropdown: {
-    backgroundColor: "#fff",
+    backgroundColor: c.card,
     borderRadius: 12,
     borderWidth: 1.5,
-    borderColor: "#e2e8f0",
+    borderColor: c.border,
     marginTop: 4,
-    shadowColor: "#000",
+    shadowColor: c.shadow,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 12,
@@ -143,14 +146,14 @@ const dp = StyleSheet.create({
     paddingVertical: 13,
     paddingHorizontal: 16,
     borderBottomWidth: 1,
-    borderBottomColor: "#f1f5f9",
+    borderBottomColor: c.dividerLight,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  optionActive: { backgroundColor: "#f0fdf4" },
-  optionText: { fontSize: 14, color: "#374151" },
-  optionTextActive: { color: "#16a34a", fontWeight: "700" },
+  optionActive: { backgroundColor: c.accentSoft },
+  optionText: { fontSize: 14, color: c.text },
+  optionTextActive: { color: c.accent, fontWeight: "700" },
 });
 
 type FileItem = { name: string; uri: string; preview?: string } | null;
@@ -166,6 +169,8 @@ function FileUploadBox({
   onPick: () => void;
   iconName: keyof typeof Ionicons.glyphMap;
 }) {
+  const { colors } = useAppTheme();
+  const fu = useMemo(() => createFuStyles(colors), [colors]);
   return (
     <TouchableOpacity style={fu.box} onPress={onPick} activeOpacity={0.85}>
       {file ? (
@@ -174,7 +179,7 @@ function FileUploadBox({
             <Image source={{ uri: file.preview }} style={fu.preview} />
           ) : (
             <View style={fu.fileIconWrap}>
-              <Ionicons name="document-outline" size={22} color="#16a34a" />
+              <Ionicons name="document-outline" size={22} color={colors.accent} />
             </View>
           )}
           <View style={{ flex: 1 }}>
@@ -188,7 +193,7 @@ function FileUploadBox({
       ) : (
         <View style={fu.empty}>
           <View style={fu.emptyIconWrap}>
-            <Ionicons name={iconName} size={22} color="#16a34a" />
+            <Ionicons name={iconName} size={22} color={colors.accent} />
           </View>
           <Text style={fu.emptyLabel}>{label}</Text>
           <Text style={fu.emptyHint}>PNG, JPG up to 5MB</Text>
@@ -198,12 +203,12 @@ function FileUploadBox({
   );
 }
 
-const fu = StyleSheet.create({
+const createFuStyles = (c: ThemeColors) => StyleSheet.create({
   box: {
-    backgroundColor: "#ffffff",
+    backgroundColor: c.inputBg,
     borderRadius: 12,
     borderWidth: 1.5,
-    borderColor: "#e2e8f0",
+    borderColor: c.inputBorder,
     borderStyle: "dashed",
     padding: 20,
     minHeight: 80,
@@ -214,26 +219,26 @@ const fu = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.accentSoft,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 4,
   },
-  emptyLabel: { color: "#374151", fontSize: 13, fontWeight: "600" },
-  emptyHint: { color: "#94a3b8", fontSize: 12 },
+  emptyLabel: { color: c.text, fontSize: 13, fontWeight: "600" },
+  emptyHint: { color: c.textMuted, fontSize: 12 },
   fileRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   fileIconWrap: {
     width: 44,
     height: 44,
     borderRadius: 10,
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.accentSoft,
     alignItems: "center",
     justifyContent: "center",
   },
   preview: { width: 44, height: 44, borderRadius: 10 },
-  fileName: { color: "#0f172a", fontSize: 13, fontWeight: "600" },
-  fileReady: { color: "#16a34a", fontSize: 12, marginTop: 2 },
-  changeBtn: { color: "#16a34a", fontSize: 13, fontWeight: "700" },
+  fileName: { color: c.text, fontSize: 13, fontWeight: "600" },
+  fileReady: { color: c.accent, fontSize: 12, marginTop: 2 },
+  changeBtn: { color: c.accent, fontSize: 13, fontWeight: "700" },
 });
 
 function GenderSelector({
@@ -243,6 +248,8 @@ function GenderSelector({
   selected: string;
   onSelect: (v: string) => void;
 }) {
+  const { colors } = useAppTheme();
+  const gst = useMemo(() => createGstStyles(colors), [colors]);
   return (
     <View style={{ flexDirection: "row", gap: 10 }}>
       {GENDERS.map((g) => {
@@ -257,7 +264,7 @@ function GenderSelector({
             <Ionicons
               name={g.icon}
               size={22}
-              color={active ? "#16a34a" : "#94a3b8"}
+              color={active ? colors.accent : colors.textMuted}
             />
             <Text style={[gst.label, active && gst.labelActive]}>
               {g.value}
@@ -269,24 +276,26 @@ function GenderSelector({
   );
 }
 
-const gst = StyleSheet.create({
+const createGstStyles = (c: ThemeColors) => StyleSheet.create({
   btn: {
     flex: 1,
     alignItems: "center",
     paddingVertical: 12,
     borderRadius: 12,
     borderWidth: 1.5,
-    borderColor: "#e2e8f0",
-    backgroundColor: "#fff",
+    borderColor: c.border,
+    backgroundColor: c.card,
     gap: 6,
   },
-  btnActive: { borderColor: "#16a34a", backgroundColor: "#f0fdf4" },
-  label: { fontSize: 13, fontWeight: "600", color: "#64748b" },
-  labelActive: { color: "#16a34a", fontWeight: "700" },
+  btnActive: { borderColor: c.accent, backgroundColor: c.accentSoft },
+  label: { fontSize: 13, fontWeight: "600", color: c.textSecondary },
+  labelActive: { color: c.accent, fontWeight: "700" },
 });
 
 export default function CompleteProfileScreen() {
-const [uid, setUid] = useState<string | null>(null);
+  const { colors, resolvedScheme } = useAppTheme();
+  const s = useMemo(() => createStyles(colors), [colors]);
+  const [uid, setUid] = useState<string | null>(null);
   const [role, setRole] = useState("");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -513,20 +522,20 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
   if (loading)
     return (
       <View style={s.loader}>
-        <ActivityIndicator size="large" color="#16a34a" />
+        <ActivityIndicator size="large" color={colors.accent} />
       </View>
     );
 
   if (pendingApproval) {
     return (
       <View style={s.pendingRoot}>
-        <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+        <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
         <View style={s.pendingHeader}>
           <TouchableOpacity
             onPress={() => router.replace("/login" as any)}
             style={s.backBtn}
           >
-            <Ionicons name="arrow-back" size={18} color="#0f172a" />
+            <Ionicons name="arrow-back" size={18} color={colors.text} />
           </TouchableOpacity>
           <Text style={s.pendingHeaderTitle}>Staff Verification</Text>
           <View style={{ width: 36 }} />
@@ -563,7 +572,7 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
               ].map((item) => (
                 <View key={item.label} style={s.pendingIconItem}>
                   <View style={s.pendingIconCircle}>
-                    <Ionicons name={item.iconName} size={24} color="#16a34a" />
+                    <Ionicons name={item.iconName} size={24} color={colors.accent} />
                   </View>
                   <Text style={s.pendingIconLabel}>{item.label}</Text>
                 </View>
@@ -602,18 +611,18 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1 }}
+      style={{ flex: 1, backgroundColor: colors.bg }}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
       keyboardVerticalOffset={0}
     >
-      <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+      <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
       <View style={s.root}>
         <View style={s.header}>
 <TouchableOpacity
             onPress={() => fromRoleSelect ? router.replace("/select-role" as any) : router.replace("/login" as any)}
             style={s.backBtn}
           >
-            <Ionicons name="arrow-back" size={18} color="#0f172a" />
+            <Ionicons name="arrow-back" size={18} color={colors.text} />
           </TouchableOpacity>
           <Text style={s.headerTitle}>Complete Your Profile</Text>
           <View style={{ width: 36 }} />
@@ -638,7 +647,7 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
               <Ionicons
                 name={roleIconMap[role] || "person-outline"}
                 size={24}
-                color="#16a34a"
+                color={colors.accent}
               />
             </View>
             <View style={{ flex: 1 }}>
@@ -658,13 +667,13 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
             <Ionicons
               name="call-outline"
               size={16}
-              color="#94a3b8"
+              color={colors.textMuted}
               style={s.inputIcon}
             />
             <TextInput
               style={s.input}
               placeholder="+91 9876543210"
-              placeholderTextColor="#9ca3af"
+              placeholderTextColor={colors.textMuted}
               value={phone}
               onChangeText={setPhone}
               keyboardType="phone-pad"
@@ -695,13 +704,13 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
                 <Ionicons
                   name="id-card-outline"
                   size={16}
-                  color="#94a3b8"
+                  color={colors.textMuted}
                   style={s.inputIcon}
                 />
                 <TextInput
                   style={s.input}
                   placeholder="Enter Roll Number"
-                  placeholderTextColor="#9ca3af"
+                  placeholderTextColor={colors.textMuted}
                   value={rollNumber}
                   onChangeText={setRollNumber}
                 />
@@ -731,13 +740,13 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
                 <Ionicons
                   name="card-outline"
                   size={16}
-                  color="#94a3b8"
+                  color={colors.textMuted}
                   style={s.inputIcon}
                 />
                 <TextInput
                   style={s.input}
                   placeholder="Enter ID e.g. T-2024-001"
-                  placeholderTextColor="#9ca3af"
+                  placeholderTextColor={colors.textMuted}
                   value={teacherId}
                   onChangeText={setTeacherId}
                 />
@@ -759,13 +768,13 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
                 <Ionicons
                   name="card-outline"
                   size={16}
-                  color="#94a3b8"
+                  color={colors.textMuted}
                   style={s.inputIcon}
                 />
                 <TextInput
                   style={s.input}
                   placeholder="Enter ID number"
-                  placeholderTextColor="#9ca3af"
+                  placeholderTextColor={colors.textMuted}
                   value={employeeId}
                   onChangeText={setEmployeeId}
                   autoCapitalize="characters"
@@ -784,13 +793,13 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
                 <Ionicons
                   name="briefcase-outline"
                   size={16}
-                  color="#94a3b8"
+                  color={colors.textMuted}
                   style={s.inputIcon}
                 />
                 <TextInput
                   style={s.input}
                   placeholder="e.g. 5"
-                  placeholderTextColor="#9ca3af"
+                  placeholderTextColor={colors.textMuted}
                   value={experience}
                   onChangeText={setExperience}
                   keyboardType="number-pad"
@@ -865,14 +874,14 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
   );
 }
 
-const s = StyleSheet.create({
+const createStyles = (c: ThemeColors) => StyleSheet.create({
   loader: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#fff",
+    backgroundColor: c.bg,
   },
-  root: { flex: 1, backgroundColor: "#ffffff" },
+  root: { flex: 1, backgroundColor: c.bg },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -880,105 +889,105 @@ const s = StyleSheet.create({
     paddingTop: 56,
     paddingHorizontal: 20,
     paddingBottom: 16,
-    backgroundColor: "#ffffff",
+    backgroundColor: c.headerBg,
     borderBottomWidth: 1,
-    borderBottomColor: "#f1f5f9",
+    borderBottomColor: c.border,
   },
   backBtn: {
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: "#f1f5f9",
+    backgroundColor: c.surfaceAlt,
     alignItems: "center",
     justifyContent: "center",
   },
-  backIcon: { fontSize: 18, fontWeight: "700", color: "#0f172a" },
-  headerTitle: { fontSize: 16, fontWeight: "700", color: "#0f172a" },
+  backIcon: { fontSize: 18, fontWeight: "700", color: c.text },
+  headerTitle: { fontSize: 16, fontWeight: "700", color: c.text },
   container: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 60 },
   rejectionBanner: {
-    backgroundColor: "#fef2f2",
+    backgroundColor: c.dangerSoft,
     borderLeftWidth: 4,
-    borderLeftColor: "#dc2626",
+    borderLeftColor: c.danger,
     borderRadius: 10,
     padding: 16,
     marginBottom: 20,
   },
   rejectionTitle: {
-    color: "#dc2626",
+    color: c.danger,
     fontWeight: "700",
     fontSize: 14,
     marginBottom: 4,
   },
   rejectionMsg: {
-    color: "#7f1d1d",
+    color: c.dangerText,
     fontSize: 13,
     lineHeight: 20,
     marginBottom: 4,
   },
-  rejectionHint: { color: "#b91c1c", fontSize: 12 },
+  rejectionHint: { color: c.danger, fontSize: 12 },
   roleHeader: {
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
     marginBottom: 20,
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.accentSoft,
     padding: 14,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#bbf7d0",
+    borderColor: c.accentBorder,
   },
   roleIconCircle: {
     width: 48,
     height: 48,
     borderRadius: 12,
-    backgroundColor: "#dcfce7",
+    backgroundColor: c.accentBorder,
     alignItems: "center",
     justifyContent: "center",
   },
   roleLabelSmall: {
     fontSize: 10,
     fontWeight: "700",
-    color: "#16a34a",
+    color: c.accent,
     letterSpacing: 0.5,
     marginBottom: 2,
   },
-  roleTitleText: { fontSize: 15, fontWeight: "700", color: "#0f172a" },
-  roleSubtitleText: { fontSize: 12, color: "#64748b", marginTop: 2 },
+  roleTitleText: { fontSize: 15, fontWeight: "700", color: c.text },
+  roleSubtitleText: { fontSize: 12, color: c.textSecondary, marginTop: 2 },
   label: {
     fontSize: 13,
     fontWeight: "600",
-    color: "#374151",
+    color: c.text,
     marginBottom: 8,
     marginTop: 16,
   },
   inputWrap: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#ffffff",
+    backgroundColor: c.inputBg,
     borderRadius: 12,
     borderWidth: 1.5,
-    borderColor: "#e2e8f0",
+    borderColor: c.inputBorder,
     paddingHorizontal: 14,
   },
   inputIcon: { marginRight: 10 },
-  input: { flex: 1, fontSize: 15, color: "#0f172a", paddingVertical: 14 },
+  input: { flex: 1, fontSize: 15, color: c.text, paddingVertical: 14 },
   uploadRow: { flexDirection: "row", gap: 12 },
   errorBox: {
-    backgroundColor: "#fef2f2",
+    backgroundColor: c.dangerSoft,
     borderRadius: 10,
     padding: 12,
     marginTop: 16,
     borderWidth: 1,
-    borderColor: "#fecaca",
+    borderColor: c.dangerBorder,
   },
   errorText: {
-    color: "#dc2626",
+    color: c.danger,
     fontSize: 13,
     textAlign: "center",
     fontWeight: "500",
   },
   saveBtn: {
-    backgroundColor: "#16a34a",
+    backgroundColor: c.accent,
     borderRadius: 12,
     paddingVertical: 15,
     alignItems: "center",
@@ -987,16 +996,16 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   btnDisabled: { opacity: 0.55 },
-  saveBtnText: { color: "#fff", fontSize: 15, fontWeight: "700" },
+  saveBtnText: { color: c.white, fontSize: 15, fontWeight: "700" },
   footer: {
     textAlign: "center",
     fontSize: 11,
-    color: "#94a3b8",
+    color: c.textMuted,
     fontWeight: "600",
     letterSpacing: 1.5,
     marginTop: 28,
   },
-  pendingRoot: { flex: 1, backgroundColor: "#ffffff" },
+  pendingRoot: { flex: 1, backgroundColor: c.bg },
   pendingHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -1005,38 +1014,38 @@ const s = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: "#f1f5f9",
+    borderBottomColor: c.border,
   },
-  pendingHeaderTitle: { fontSize: 16, fontWeight: "700", color: "#0f172a" },
+  pendingHeaderTitle: { fontSize: 16, fontWeight: "700", color: c.text },
   pendingScroll: { paddingHorizontal: 24, paddingTop: 32, paddingBottom: 60 },
   pendingCard: {
-    backgroundColor: "#f8fafc",
+    backgroundColor: c.surfaceAlt,
     borderRadius: 20,
     padding: 32,
     alignItems: "center",
     borderWidth: 1.5,
-    borderColor: "#e2e8f0",
+    borderColor: c.border,
     marginBottom: 24,
   },
   pendingBadge: {
-    backgroundColor: "#fef3c7",
+    backgroundColor: c.warningSoft,
     borderRadius: 20,
     paddingHorizontal: 14,
     paddingVertical: 6,
     marginBottom: 24,
     borderWidth: 1,
-    borderColor: "#fde68a",
+    borderColor: c.warningBorder,
   },
   pendingBadgeText: {
     fontSize: 11,
     fontWeight: "700",
-    color: "#d97706",
+    color: c.warningText,
     letterSpacing: 0.8,
   },
   pendingTitle: {
     fontSize: 26,
     fontWeight: "800",
-    color: "#0f172a",
+    color: c.text,
     textAlign: "center",
     lineHeight: 34,
     marginBottom: 14,
@@ -1044,7 +1053,7 @@ const s = StyleSheet.create({
   },
   pendingDesc: {
     fontSize: 14,
-    color: "#64748b",
+    color: c.textSecondary,
     textAlign: "center",
     lineHeight: 22,
     marginBottom: 32,
@@ -1055,30 +1064,30 @@ const s = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 14,
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.accentSoft,
     borderWidth: 1.5,
-    borderColor: "#bbf7d0",
+    borderColor: c.accentBorder,
     alignItems: "center",
     justifyContent: "center",
   },
   pendingIconLabel: {
     fontSize: 10,
     fontWeight: "700",
-    color: "#64748b",
+    color: c.textSecondary,
     letterSpacing: 0.5,
   },
   backToLoginBtn: {
-    backgroundColor: "#16a34a",
+    backgroundColor: c.accent,
     borderRadius: 12,
     paddingVertical: 15,
     alignItems: "center",
     marginBottom: 20,
   },
-  backToLoginText: { color: "#fff", fontSize: 15, fontWeight: "700" },
+  backToLoginText: { color: c.white, fontSize: 15, fontWeight: "700" },
   pendingFooter: {
     textAlign: "center",
     fontSize: 11,
-    color: "#94a3b8",
+    color: c.textMuted,
     fontWeight: "600",
     letterSpacing: 1.5,
   },

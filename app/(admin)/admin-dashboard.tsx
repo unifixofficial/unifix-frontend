@@ -1,5 +1,6 @@
 import { useLoadingStore } from "@/store/loadingStore";
 import { Ionicons } from "@expo/vector-icons";
+import { ThemeColors, useAppTheme } from "@/theme";
 import { getValidAccessToken, getAccessToken } from '@/utils/secureAuth';
 import * as Notifications from "expo-notifications";
 import { useRouter } from "expo-router";
@@ -34,6 +35,8 @@ const TABS: { key: TabName; label: string; icon: string; activeIcon: string }[] 
 ];
 
 export default memo(function AdminDashboard() {
+  const { colors, resolvedScheme } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
 const [activeTab, setActiveTab] = useState<TabName>(
   () => (useLoadingStore.getState().getActiveTab("admin", "home") as TabName)
@@ -366,7 +369,7 @@ return (
           onConfirm={dashAlertConfig.onConfirm ?? (() => setDashAlertVisible(false))}
           onCancel={dashAlertConfig.variant === "confirm" ? () => setDashAlertVisible(false) : undefined}
         />
-        <StatusBar barStyle="dark-content" backgroundColor="#f0fdf4" />
+        <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
 
         <View style={styles.screenContainer}>
           <View style={{ flex: 1, display: activeTab === "home" ? "flex" : "none" }}>
@@ -432,7 +435,7 @@ return (
                   <Ionicons
                     name={(isActive ? tab.activeIcon : tab.icon) as any}
                     size={20}
-                    color={isActive ? "#16a34a" : "#94a3b8"}
+                    color={isActive ? colors.accent : colors.textMuted}
                   />
                   {showBadge && (
                     <View style={styles.tabBadge}>
@@ -449,29 +452,29 @@ return (
   );
 });
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#f0fdf4" },
+const createStyles = (c: ThemeColors) => StyleSheet.create({
+  root: { flex: 1, backgroundColor: c.bg },
   screenContainer: { flex: 1 },
   tabBar: {
     flexDirection: "row",
-    backgroundColor: "#ffffff",
+    backgroundColor: c.card,
     borderTopWidth: 1,
-    borderTopColor: "#f1f5f9",
+    borderTopColor: c.border,
     paddingBottom: 20,
     paddingTop: 8,
-    shadowColor: "#000",
+    shadowColor: c.shadowColor,
     shadowOpacity: 0.06,
     shadowRadius: 10,
     elevation: 10,
   },
   tabItem: { flex: 1, alignItems: "center", gap: 4 },
   tabIconWrap: { width: 44, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", position: "relative" },
-  tabIconWrapActive: { backgroundColor: "#f0fdf4" },
+  tabIconWrapActive: { backgroundColor: c.accentSoft },
   tabBadge: {
     position: "absolute",
     top: -2,
     right: -2,
-    backgroundColor: "#ef4444",
+    backgroundColor: c.danger,
     borderRadius: 8,
     minWidth: 16,
     height: 16,
@@ -479,9 +482,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 3,
     borderWidth: 1.5,
-    borderColor: "#ffffff",
+    borderColor: c.card,
   },
-  tabBadgeText: { fontSize: 9, fontWeight: "800", color: "#ffffff" },
-  tabLabel: { fontSize: 11, fontWeight: "600", color: "#94a3b8" },
-  tabLabelActive: { color: "#16a34a", fontWeight: "700" },
+  tabBadgeText: { fontSize: 9, fontWeight: "800", color: c.textOnAccent },
+  tabLabel: { fontSize: 11, fontWeight: "600", color: c.textMuted },
+  tabLabelActive: { color: c.accent, fontWeight: "700" },
 });

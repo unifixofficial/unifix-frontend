@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAppTheme, ThemeColors } from '@/theme';
 import { getValidAccessToken } from '@/utils/secureAuth';
 import { uploadPhotoViaBackend } from '@/services/photoUpload';
 import { useMasterData, resolveRoom as resolveRoomFromMaster } from "../../../hooks/useMasterData";
@@ -38,6 +39,8 @@ export default memo(function ReportSection({
 }: ReportSectionProps) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [reportCategory, setReportCategory] = useState("");
   const [reportSubIssue, setReportSubIssue] = useState("");
@@ -203,7 +206,7 @@ const freshToken = await getValidAccessToken();
               <View style={[styles.header, { paddingTop: insets.top }]}>
           <View style={styles.headerRow}>
             <TouchableOpacity onPress={onBackToHome} style={styles.backButton}>
-              <Ionicons name="arrow-back" size={18} color="#0f172a" />
+              <Ionicons name="arrow-back" size={18} color={colors.text} />
             </TouchableOpacity>
             <Text style={styles.headerTitle}>Report Issue</Text>
             <View style={{ width: 36 }} />
@@ -226,7 +229,7 @@ const freshToken = await getValidAccessToken();
           style={styles.categoryScroll}
         >
           {masterLoading ? (
-            <Text style={{ color: "#94a3b8", fontSize: 13, paddingVertical: 10 }}>Loading…</Text>
+            <Text style={{ color: colors.textMuted, fontSize: 13, paddingVertical: 10 }}>Loading…</Text>
           ) : (
             (masterData?.categories ?? []).map((cat) => {
               const active = reportCategory === cat.name.toLowerCase();
@@ -243,7 +246,7 @@ const freshToken = await getValidAccessToken();
                   <Ionicons
                     name={cat.iconName as keyof typeof Ionicons.glyphMap}
                     size={15}
-                    color={active ? "#ffffff" : "#374151"}
+                    color={active ? colors.white : colors.text}
                   />
                   <Text style={[styles.categoryText, active && styles.categoryTextActive]}>
                     {cat.name}
@@ -259,7 +262,7 @@ const freshToken = await getValidAccessToken();
             <Ionicons
               name="information-circle-outline"
               size={14}
-              color="#1d4ed8"
+              color={colors.infoText}
               style={{ marginRight: 6, marginTop: 1 }}
             />
             <Text style={styles.washroomNoteText}>
@@ -316,13 +319,13 @@ const freshToken = await getValidAccessToken();
           <Ionicons
             name="location-outline"
             size={16}
-            color={reportResolvedRoom ? "#16a34a" : "#9ca3af"}
+            color={reportResolvedRoom ? colors.accent : colors.textMuted}
             style={styles.roomInputIcon}
           />
           <TextInput
             style={styles.roomInput}
             placeholder="Enter room number e.g. 214"
-            placeholderTextColor="#9ca3af"
+            placeholderTextColor={colors.textMuted}
             value={reportRoomInput}
             onChangeText={handleReportRoomInput}
             autoCapitalize="characters"
@@ -334,7 +337,7 @@ const freshToken = await getValidAccessToken();
             <Ionicons
               name="checkmark-circle"
               size={14}
-              color="#16a34a"
+              color={colors.accent}
               style={{ marginRight: 5 }}
             />
             <Text style={styles.resolvedRoomText}>
@@ -348,7 +351,7 @@ const freshToken = await getValidAccessToken();
             <Ionicons
               name="alert-circle-outline"
               size={13}
-              color="#dc2626"
+              color={colors.danger}
               style={{ marginRight: 5 }}
             />
             <Text style={styles.errorText}>{reportRoomError}</Text>
@@ -359,7 +362,7 @@ const freshToken = await getValidAccessToken();
         <TextInput
           style={styles.descriptionInput}
           placeholder="Describe the issue in detail..."
-          placeholderTextColor="#9ca3af"
+          placeholderTextColor={colors.textMuted}
           value={reportDescription}
           onChangeText={setReportDescription}
           multiline
@@ -376,7 +379,7 @@ const freshToken = await getValidAccessToken();
           {reportPhoto ? (
             <View style={styles.photoPreview}>
               <View style={styles.photoPreviewIcon}>
-                <Ionicons name="image-outline" size={22} color="#16a34a" />
+                <Ionicons name="image-outline" size={22} color={colors.accent} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.photoPreviewName} numberOfLines={1}>
@@ -389,7 +392,7 @@ const freshToken = await getValidAccessToken();
           ) : (
             <View style={styles.photoPlaceholder}>
               <View style={styles.photoPlaceholderIcon}>
-                <Ionicons name="camera-outline" size={22} color="#64748b" />
+                <Ionicons name="camera-outline" size={22} color={colors.textSecondary} />
               </View>
               <Text style={styles.photoPlaceholderText}>
                 Upload photo or take a picture
@@ -403,7 +406,7 @@ const freshToken = await getValidAccessToken();
             <Ionicons
               name="alert-circle-outline"
               size={15}
-              color="#dc2626"
+              color={colors.danger}
               style={{ marginRight: 6 }}
             />
             <Text style={[styles.errorText, { flex: 1 }]}>{reportError}</Text>
@@ -423,7 +426,7 @@ const freshToken = await getValidAccessToken();
             <View
               style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
             >
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color={colors.white} />
               <Text style={styles.submitButtonText}>
                 {reportUploadingPhoto ? "Uploading photo..." : "Submitting..."}
               </Text>
@@ -433,7 +436,7 @@ const freshToken = await getValidAccessToken();
               style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
             >
               <Text style={styles.submitButtonText}>Submit Report</Text>
-              <Ionicons name="arrow-forward" size={16} color="#fff" />
+              <Ionicons name="arrow-forward" size={16} color={colors.white} />
             </View>
           )}
         </TouchableOpacity>
@@ -451,14 +454,16 @@ const freshToken = await getValidAccessToken();
   );
 });
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#ffffff" },
+const createStyles = (c: ThemeColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: c.bg },
   header: {
-    backgroundColor: "#e8f5e9",
+    backgroundColor: c.accentSoft,
     marginHorizontal: -20,
     paddingBottom: 20,
     paddingHorizontal: 20,
     marginBottom: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: c.accentBorder,
   },
     headerRow: {
       flexDirection: "row",
@@ -470,27 +475,29 @@ const styles = StyleSheet.create({
       width: 32,
       height: 32,
       borderRadius: 8,
-      backgroundColor: "rgba(255,255,255,0.7)",
+      backgroundColor: c.card,
       alignItems: "center",
       justifyContent: "center",
+      borderWidth: 1,
+      borderColor: c.border,
     },
-    headerTitle: { fontSize: 16, fontWeight: "700", color: "#0f172a" },
+    headerTitle: { fontSize: 16, fontWeight: "700", color: c.text },
     progressContainer: { flexDirection: "row", gap: 6, marginBottom: 16 },
     progressDot: { width: 32, height: 5, borderRadius: 3 },
-    progressDotActive: { backgroundColor: "#16a34a" },
-    progressDotInactive: { backgroundColor: "#a7d7a9" },
+    progressDotActive: { backgroundColor: c.accent },
+    progressDotInactive: { backgroundColor: c.accentBorder },
     mainTitle: {
       fontSize: 24,
       fontWeight: "800",
-      color: "#0f172a",
+      color: c.text,
       marginBottom: 6,
       letterSpacing: -0.3,
     },
-    subText: { fontSize: 13, color: "#4b5563", lineHeight: 20 },
+    subText: { fontSize: 13, color: c.textSecondary, lineHeight: 20 },
     sectionLabel: {
       fontSize: 11,
       fontWeight: "700",
-      color: "#16a34a",
+      color: c.accent,
       letterSpacing: 1,
       marginBottom: 12,
       marginTop: 4,
@@ -503,28 +510,28 @@ const styles = StyleSheet.create({
       paddingVertical: 10,
       paddingHorizontal: 16,
       borderRadius: 24,
-      backgroundColor: "#ffffff",
+      backgroundColor: c.card,
       borderWidth: 1.5,
-      borderColor: "#e2e8f0",
+      borderColor: c.border,
       marginRight: 10,
     },
-    categoryBtnActive: { backgroundColor: "#16a34a", borderColor: "#16a34a" },
-    categoryText: { fontSize: 13, fontWeight: "600", color: "#374151" },
-    categoryTextActive: { color: "#ffffff" },
+    categoryBtnActive: { backgroundColor: c.accent, borderColor: c.accent },
+    categoryText: { fontSize: 13, fontWeight: "600", color: c.text },
+    categoryTextActive: { color: c.white },
     washroomNote: {
       flexDirection: "row",
       alignItems: "flex-start",
-      backgroundColor: "#eff6ff",
+      backgroundColor: c.infoSoft,
       borderRadius: 10,
       padding: 12,
       marginTop: 8,
       marginBottom: 4,
       borderWidth: 1,
-      borderColor: "#bfdbfe",
+      borderColor: c.infoBorder,
     },
     washroomNoteText: {
       fontSize: 12,
-      color: "#1d4ed8",
+      color: c.infoText,
       lineHeight: 18,
       fontWeight: "500",
       flex: 1,
@@ -533,98 +540,98 @@ const styles = StyleSheet.create({
     subIssuesTitle: {
       fontSize: 13,
       fontWeight: "600",
-      color: "#374151",
+      color: c.text,
       marginBottom: 8,
       marginTop: 18,
     },
     subIssueBtn: {
-      backgroundColor: "#f8fafc",
+      backgroundColor: c.surfaceAlt,
       borderRadius: 20,
       paddingHorizontal: 14,
       paddingVertical: 8,
       marginRight: 8,
       borderWidth: 1.5,
-      borderColor: "#e2e8f0",
+      borderColor: c.border,
     },
-    subIssueBtnActive: { backgroundColor: "#f0fdf4", borderColor: "#16a34a" },
-    subIssueText: { fontSize: 13, color: "#374151", fontWeight: "500" },
-    subIssueTextActive: { color: "#16a34a", fontWeight: "700" },
+    subIssueBtnActive: { backgroundColor: c.accentSoft, borderColor: c.accent },
+    subIssueText: { fontSize: 13, color: c.text, fontWeight: "500" },
+    subIssueTextActive: { color: c.accent, fontWeight: "700" },
     locationTitle: {
       fontSize: 13,
       fontWeight: "600",
-      color: "#374151",
+      color: c.text,
       marginBottom: 8,
       marginTop: 18,
     },
     roomInputContainer: {
       flexDirection: "row",
       alignItems: "center",
-      backgroundColor: "#ffffff",
+      backgroundColor: c.inputBg,
       borderRadius: 10,
       borderWidth: 1.5,
-      borderColor: "#e2e8f0",
+      borderColor: c.inputBorder,
       paddingHorizontal: 12,
     },
     roomInputContainerValid: {
-      borderColor: "#16a34a",
-      backgroundColor: "#f0fdf4",
+      borderColor: c.accent,
+      backgroundColor: c.accentSoft,
     },
-    roomInputContainerError: { borderColor: "#ef4444" },
+    roomInputContainerError: { borderColor: c.danger },
     roomInputIcon: { marginRight: 8 },
-    roomInput: { flex: 1, fontSize: 14, color: "#0f172a", paddingVertical: 13 },
+    roomInput: { flex: 1, fontSize: 14, color: c.text, paddingVertical: 13 },
     resolvedRoomContainer: {
       flexDirection: "row",
       alignItems: "center",
-      backgroundColor: "#f0fdf4",
+      backgroundColor: c.accentSoft,
       borderRadius: 8,
       padding: 10,
       marginTop: 6,
       borderWidth: 1,
-      borderColor: "#bbf7d0",
+      borderColor: c.accentBorder,
     },
-    resolvedRoomText: { fontSize: 13, color: "#16a34a", fontWeight: "600" },
+    resolvedRoomText: { fontSize: 13, color: c.accent, fontWeight: "600" },
     errorContainer: {
       flexDirection: "row",
       alignItems: "center",
-      backgroundColor: "#fef2f2",
+      backgroundColor: c.dangerSoft,
       borderRadius: 8,
       padding: 10,
       marginTop: 6,
       borderWidth: 1,
-      borderColor: "#fecaca",
+      borderColor: c.dangerBorder,
     },
-    errorText: { fontSize: 12, color: "#dc2626" },
+    errorText: { fontSize: 12, color: c.danger },
     descriptionTitle: {
       fontSize: 13,
       fontWeight: "600",
-      color: "#374151",
+      color: c.text,
       marginBottom: 8,
       marginTop: 18,
     },
     descriptionInput: {
-      backgroundColor: "#ffffff",
+      backgroundColor: c.inputBg,
       borderRadius: 10,
       paddingHorizontal: 14,
       paddingVertical: 13,
       fontSize: 14,
-      color: "#0f172a",
+      color: c.text,
       borderWidth: 1.5,
-      borderColor: "#e2e8f0",
+      borderColor: c.inputBorder,
       height: 110,
       textAlignVertical: "top",
     },
     photoTitle: {
       fontSize: 13,
       fontWeight: "600",
-      color: "#374151",
+      color: c.text,
       marginBottom: 8,
       marginTop: 18,
     },
     photoButton: {
-      backgroundColor: "#ffffff",
+      backgroundColor: c.inputBg,
       borderRadius: 10,
       borderWidth: 1.5,
-      borderColor: "#e2e8f0",
+      borderColor: c.inputBorder,
       borderStyle: "dashed",
       paddingVertical: 28,
       paddingHorizontal: 20,
@@ -641,30 +648,30 @@ const styles = StyleSheet.create({
       width: 44,
       height: 44,
       borderRadius: 10,
-      backgroundColor: "#f0fdf4",
+      backgroundColor: c.accentSoft,
       alignItems: "center",
       justifyContent: "center",
     },
     photoPreviewName: {
       fontSize: 13,
       fontWeight: "600",
-      color: "#0f172a",
+      color: c.text,
       flex: 1,
     },
-    photoPreviewStatus: { fontSize: 12, color: "#16a34a", marginTop: 2 },
-    photoPreviewChange: { color: "#16a34a", fontSize: 13, fontWeight: "700" },
+    photoPreviewStatus: { fontSize: 12, color: c.accent, marginTop: 2 },
+    photoPreviewChange: { color: c.accent, fontSize: 13, fontWeight: "700" },
     photoPlaceholder: { alignItems: "center", gap: 10 },
     photoPlaceholderIcon: {
       width: 44,
       height: 44,
       borderRadius: 22,
-      backgroundColor: "#f1f5f9",
+      backgroundColor: c.surfaceAlt,
       alignItems: "center",
       justifyContent: "center",
     },
-    photoPlaceholderText: { fontSize: 13, color: "#94a3b8", fontWeight: "500" },
+    photoPlaceholderText: { fontSize: 13, color: c.textMuted, fontWeight: "500" },
     submitButton: {
-      backgroundColor: "#16a34a",
+      backgroundColor: c.accent,
       borderRadius: 12,
       paddingVertical: 16,
       alignItems: "center",
@@ -674,11 +681,11 @@ const styles = StyleSheet.create({
       marginTop: 28,
     },
     submitButtonDisabled: { opacity: 0.55 },
-    submitButtonText: { color: "#fff", fontSize: 15, fontWeight: "700" },
+    submitButtonText: { color: c.white, fontSize: 15, fontWeight: "700" },
     footerText: {
       textAlign: "center",
       fontSize: 12,
-      color: "#94a3b8",
+      color: c.textMuted,
       marginTop: 14,
     },
   });

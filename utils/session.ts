@@ -73,6 +73,7 @@ export function clearUserSession(options: { resetDatabase?: boolean } = {}): Pro
     // Per-uid profile caches (e.g. `user_<uid>` written by the staff dashboard)
     try {
       mmkvClearByPrefix('user_');
+      mmkvClearByPrefix('erp_');
     } catch {}
 
     // Persisted + in-memory loading/data/tab state

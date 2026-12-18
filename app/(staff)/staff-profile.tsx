@@ -1,7 +1,7 @@
 import { uploadPhotoViaBackend } from '@/services/photoUpload';
 import { router } from "expo-router";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ConfirmModal from "@/components/ConfirmModal";
 import {
   ActivityIndicator,
@@ -25,6 +25,8 @@ import { getValidAccessToken } from '@/utils/secureAuth';
 import { loadUserCache } from '@/utils/cache';
 import { logoutSession } from '@/utils/session';
 
+import { ThemeColors, useAppTheme } from '@/theme';
+import { SettingsRow } from '@/components/ui';
 import { authAPI } from "../../services/api";
 import { getStaffComplaintsFromDb, syncStaffComplaints } from "../../sync/syncManager";
 
@@ -72,6 +74,9 @@ type ProfileScreen =
   | "legal";
 export default function StaffProfileScreen({ onProfileUpdate }: { onProfileUpdate?: () => void }) {
   const insets = useSafeAreaInsets();
+  const { mode, colors } = useAppTheme();
+  const s = useMemo(() => createStyles(colors), [colors]);
+  const appearanceLabel = mode === "light" ? "Light" : mode === "dark" ? "Dark" : "System Default";
 
   const [staffData, setStaffData] = useState<StaffData | null>(null);
   const [completedCount, setCompletedCount] = useState(0);
@@ -389,9 +394,9 @@ const renderProfileMain = () => (
         {[
           {
             icon: "person-outline" as keyof typeof Ionicons.glyphMap,
-            bg: "#f8fafc",
+            bg: colors.surfaceMuted,
             label: "Personal Information",
-            color: "#0f172a",
+            color: colors.text,
             onPress: () => {
               setEditName(staffData?.fullName || "");
               setEditPhone(staffData?.phone || "");
@@ -402,23 +407,23 @@ const renderProfileMain = () => (
           },
       {
             icon: "settings-outline" as keyof typeof Ionicons.glyphMap,
-            bg: "#f8fafc",
+            bg: colors.surfaceMuted,
             label: "Settings",
-            color: "#0f172a",
+            color: colors.text,
             onPress: () => navigateTo("settings"),
           },
           {
             icon: "information-circle-outline" as keyof typeof Ionicons.glyphMap,
-            bg: "#f0f9ff",
+            bg: colors.infoSoft,
             label: "Legal",
-            color: "#0f172a",
+            color: colors.text,
             onPress: () => navigateTo("legal"),
           },
 {
             icon: "log-out-outline" as keyof typeof Ionicons.glyphMap,
-            bg: "#fef2f2",
+            bg: colors.dangerSoft,
             label: isLoggingOut ? "Logging out..." : "Log Out",
-            color: "#dc2626",
+            color: colors.danger,
             onPress: () => { if (!isLoggingOut) setLogoutModalVisible(true); },
           },
         ].map((item, index, arr) => (
@@ -431,11 +436,11 @@ const renderProfileMain = () => (
               <Ionicons
                 name={item.icon}
                 size={18}
-                color={item.color === "#dc2626" ? "#dc2626" : "#374151"}
+                color={item.color === colors.danger ? colors.danger : colors.textSecondary}
               />
             </View>
             <Text style={[s.settingLabel, { color: item.color }]}>{item.label}</Text>
-            <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
+            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
           </TouchableOpacity>
         ))}
       </View>
@@ -454,7 +459,7 @@ const renderProfileMain = () => (
       >
         <View style={s.subPageHeader}>
          <TouchableOpacity style={s.backBtn} onPress={goBack}>
-          <Ionicons name="arrow-back" size={18} color="#0f172a" />
+          <Ionicons name="arrow-back" size={18} color={colors.text} />
         </TouchableOpacity>
         <Text style={s.subPageTitle}>Personal Information</Text>
         </View>
@@ -467,7 +472,7 @@ const renderProfileMain = () => (
               value={editName}
               onChangeText={setEditName}
               placeholder="Full name"
-              placeholderTextColor="#9ca3af"
+              placeholderTextColor={colors.textMuted}
               autoCapitalize="words"
             />
           </View>
@@ -478,7 +483,7 @@ const renderProfileMain = () => (
               value={editPhone}
               onChangeText={setEditPhone}
               placeholder="10-digit phone"
-              placeholderTextColor="#9ca3af"
+              placeholderTextColor={colors.textMuted}
               keyboardType="phone-pad"
               maxLength={10}
             />
@@ -551,7 +556,7 @@ const renderProfileMain = () => (
               resizeMode="contain"
             />
             <View style={s.privacyNote}>
-              <Ionicons name="lock-closed-outline" size={16} color="#64748b" />
+              <Ionicons name="lock-closed-outline" size={16} color={colors.textSecondary} />
               <Text style={s.privacyNoteText}>
                 Your ID card is only visible to you and Admin.
               </Text>
@@ -561,7 +566,7 @@ const renderProfileMain = () => (
         <View style={s.formCard}>
           <Text style={s.formSectionLabel}>ACCOUNT PRIVACY</Text>
           <View style={s.privacyNote}>
-            <Ionicons name="shield-checkmark-outline" size={16} color="#64748b" />
+            <Ionicons name="shield-checkmark-outline" size={16} color={colors.textSecondary} />
             <Text style={s.privacyNoteText}>
               Your personal data is securely stored and accessible only to Admin.
             </Text>
@@ -583,7 +588,7 @@ const renderProfileMain = () => (
       >
         <View style={s.subPageHeader}>
         <TouchableOpacity style={s.backBtn} onPress={goBack}>
-          <Ionicons name="arrow-back" size={18} color="#0f172a" />
+          <Ionicons name="arrow-back" size={18} color={colors.text} />
         </TouchableOpacity>
         <Text style={s.subPageTitle}>Change Password</Text>
         </View>
@@ -597,14 +602,14 @@ const renderProfileMain = () => (
                 value={currentPassword}
                 onChangeText={setCurrentPassword}
                 placeholder="Current password"
-                placeholderTextColor="#9ca3af"
+                placeholderTextColor={colors.textMuted}
                 secureTextEntry={!showCurrentPw}
               />
               <TouchableOpacity onPress={() => setShowCurrentPw(!showCurrentPw)}>
                 <Ionicons
                   name={showCurrentPw ? "eye-off-outline" : "eye-outline"}
                   size={18}
-                  color="#94a3b8"
+                  color={colors.textMuted}
                 />
               </TouchableOpacity>
             </View>
@@ -617,14 +622,14 @@ const renderProfileMain = () => (
                 value={newPassword}
                 onChangeText={setNewPassword}
                 placeholder="New password"
-                placeholderTextColor="#9ca3af"
+                placeholderTextColor={colors.textMuted}
                 secureTextEntry={!showNewPw}
               />
               <TouchableOpacity onPress={() => setShowNewPw(!showNewPw)}>
                 <Ionicons
                   name={showNewPw ? "eye-off-outline" : "eye-outline"}
                   size={18}
-                  color="#94a3b8"
+                  color={colors.textMuted}
                 />
               </TouchableOpacity>
             </View>
@@ -637,14 +642,14 @@ const renderProfileMain = () => (
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
                 placeholder="Confirm password"
-                placeholderTextColor="#9ca3af"
+                placeholderTextColor={colors.textMuted}
                 secureTextEntry={!showConfirmPw}
               />
               <TouchableOpacity onPress={() => setShowConfirmPw(!showConfirmPw)}>
                 <Ionicons
                   name={showConfirmPw ? "eye-off-outline" : "eye-outline"}
                   size={18}
-                  color="#94a3b8"
+                  color={colors.textMuted}
                 />
               </TouchableOpacity>
             </View>
@@ -663,9 +668,9 @@ const renderProfileMain = () => (
                 <Ionicons
                   name={r.ok ? "checkmark-circle" : "ellipse-outline"}
                   size={14}
-                  color={r.ok ? "#16a34a" : "#94a3b8"}
+                  color={r.ok ? colors.accent : colors.textMuted}
                 />
-                <Text style={[s.pwRuleText, { color: r.ok ? "#16a34a" : "#94a3b8" }]}>
+                <Text style={[s.pwRuleText, { color: r.ok ? colors.accent : colors.textMuted }]}>
                   {r.rule}
                 </Text>
               </View>
@@ -706,7 +711,7 @@ const renderProfileMain = () => (
       >
         <View style={s.subPageHeader}>
           <TouchableOpacity style={s.backBtn} onPress={goBack}>
-          <Ionicons name="arrow-back" size={18} color="#0f172a" />
+          <Ionicons name="arrow-back" size={18} color={colors.text} />
         </TouchableOpacity>
         <Text style={s.subPageTitle}>Report Security Issue</Text>
         </View>
@@ -746,7 +751,7 @@ const renderProfileMain = () => (
               value={securityDescription}
               onChangeText={setSecurityDescription}
               placeholder="Describe the security issue..."
-              placeholderTextColor="#9ca3af"
+              placeholderTextColor={colors.textMuted}
               multiline
               numberOfLines={5}
             />
@@ -783,14 +788,29 @@ const renderSettings = () => (
       showsVerticalScrollIndicator={false}
     >
       <View style={s.subPageHeader}>
-        <TouchableOpacity style={s.backBtn} onPress={goBack}>
-          <Ionicons name="arrow-back" size={18} color="#0f172a" />
+        <TouchableOpacity style={[s.backBtn, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]} onPress={goBack}>
+          <Ionicons name="arrow-back" size={18} color={colors.text} />
         </TouchableOpacity>
-        <Text style={s.subPageTitle}>Settings</Text>
+        <Text style={[s.subPageTitle, { color: colors.text }]}>Settings</Text>
       </View>
 
       <View style={s.sectionBlock}>
-        <Text style={s.sectionBlockTitle}>ACCOUNT</Text>
+        <Text style={[s.sectionBlockTitle, { color: colors.textSecondary }]}>APPEARANCE</Text>
+        <View style={{ backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.border, overflow: "hidden" }}>
+          <SettingsRow
+            icon="color-palette-outline"
+            iconColor={colors.accent}
+            label="Appearance"
+            subtitle="Applies across all UniFiX screens"
+            valueText={appearanceLabel}
+            onPress={() => router.push("/settings/appearance" as any)}
+            showDivider={false}
+          />
+        </View>
+      </View>
+
+      <View style={s.sectionBlock}>
+        <Text style={[s.sectionBlockTitle, { color: colors.textSecondary }]}>ACCOUNT</Text>
         <TouchableOpacity
           style={s.securityRow}
           activeOpacity={0.85}
@@ -803,11 +823,11 @@ const renderSettings = () => (
             navigateTo("changePassword");
           }}
         >
-          <View style={[s.settingIcon, { backgroundColor: "#f0fdf4" }]}>
-            <Ionicons name="lock-closed-outline" size={18} color="#16a34a" />
+          <View style={[s.settingIcon, { backgroundColor: colors.accentSoft }]}>
+            <Ionicons name="lock-closed-outline" size={18} color={colors.accent} />
           </View>
           <Text style={s.securityRowLabel}>Change Password</Text>
-          <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
+          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
         </TouchableOpacity>
         <View style={s.securityDivider} />
         <TouchableOpacity
@@ -815,11 +835,11 @@ const renderSettings = () => (
           activeOpacity={0.85}
           onPress={handleLogoutAllDevices}
         >
-          <View style={[s.settingIcon, { backgroundColor: "#f0fdf4" }]}>
-            <Ionicons name="phone-portrait-outline" size={18} color="#16a34a" />
+          <View style={[s.settingIcon, { backgroundColor: colors.accentSoft }]}>
+            <Ionicons name="phone-portrait-outline" size={18} color={colors.accent} />
           </View>
           <Text style={s.securityRowLabel}>Logout from All Devices</Text>
-          <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
+          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
         </TouchableOpacity>
         <View style={s.securityDivider} />
         <TouchableOpacity
@@ -833,11 +853,11 @@ const renderSettings = () => (
             navigateTo("reportSecurity");
           }}
         >
-          <View style={[s.settingIcon, { backgroundColor: "#fff7ed" }]}>
-            <Ionicons name="shield-outline" size={18} color="#d97706" />
+          <View style={[s.settingIcon, { backgroundColor: colors.warningSoft }]}>
+            <Ionicons name="shield-outline" size={18} color={colors.warning} />
           </View>
           <Text style={s.securityRowLabel}>Report Security Issue</Text>
-          <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
+          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
         </TouchableOpacity>
         <View style={s.securityDivider} />
         <TouchableOpacity
@@ -845,11 +865,11 @@ const renderSettings = () => (
           activeOpacity={0.85}
           onPress={handleDeleteAccount}
         >
-          <View style={[s.settingIcon, { backgroundColor: "#fef2f2" }]}>
-            <Ionicons name="trash-outline" size={18} color="#dc2626" />
+          <View style={[s.settingIcon, { backgroundColor: colors.dangerSoft }]}>
+            <Ionicons name="trash-outline" size={18} color={colors.danger} />
           </View>
-          <Text style={[s.securityRowLabel, { color: "#dc2626" }]}>Delete Account</Text>
-          <Ionicons name="chevron-forward" size={16} color="#dc2626" />
+          <Text style={[s.securityRowLabel, { color: colors.danger }]}>Delete Account</Text>
+          <Ionicons name="chevron-forward" size={16} color={colors.danger} />
         </TouchableOpacity>
       </View>
     </ScrollView>
@@ -863,7 +883,7 @@ const renderLegal = () => (
     >
       <View style={s.subPageHeader}>
         <TouchableOpacity style={s.backBtn} onPress={goBack}>
-          <Ionicons name="arrow-back" size={18} color="#0f172a" />
+          <Ionicons name="arrow-back" size={18} color={colors.text} />
         </TouchableOpacity>
         <Text style={s.subPageTitle}>Legal</Text>
       </View>
@@ -879,19 +899,19 @@ const renderLegal = () => (
         onPress={() => router.push({ pathname: "/legal/terms-and-conditions", params: { type: item.type } } as any)}
         >
           <View style={s.menuCardLeft}>
-            <View style={[s.settingIcon, { backgroundColor: "#f0f9ff" }]}>
-              <Ionicons name={item.icon as any} size={18} color="#0ea5e9" />
+            <View style={[s.settingIcon, { backgroundColor: colors.infoSoft }]}>
+              <Ionicons name={item.icon as any} size={18} color={colors.info} />
             </View>
             <Text style={s.settingLabel}>{item.label}</Text>
           </View>
-          <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
+          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
         </TouchableOpacity>
       ))}
     </ScrollView>
   );
 
 return (
-    <View style={{ flex: 1, backgroundColor: "#f8fafc" }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
 <ConfirmModal
         visible={logoutModalVisible}
         title="Log Out"
@@ -984,7 +1004,7 @@ return (
   );
 }
 
-const s = StyleSheet.create({
+const createStyles = (c: ThemeColors) => StyleSheet.create({
   tabScroll: { flex: 1 },
   tabContainer: { paddingHorizontal: 16 },
 subHeader: {
@@ -994,38 +1014,38 @@ subHeader: {
     paddingBottom: 16,
     paddingHorizontal: 4,
     borderBottomWidth: 1,
-    borderBottomColor: "#f1f5f9",
+    borderBottomColor: c.divider,
     marginBottom: 16,
   },
-  subHeaderTitle: { fontSize: 18, fontWeight: "800", color: "#0f172a" },
+  subHeaderTitle: { fontSize: 18, fontWeight: "800", color: c.text },
   profileCard: {
-    backgroundColor: "#ffffff",
+    backgroundColor: c.card,
     borderRadius: 16,
     padding: 24,
     alignItems: "center",
     marginBottom: 14,
     borderWidth: 1.5,
-    borderColor: "#f1f5f9",
+    borderColor: c.border,
   },
   profileAvatarBtn: { position: "relative", marginBottom: 12 },
   profileAvatar: {
     width: 86,
     height: 86,
     borderRadius: 43,
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.accentSoft,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 2,
-    borderColor: "#16a34a",
+    borderColor: c.accent,
   },
   profileAvatarImg: {
     width: 86,
     height: 86,
     borderRadius: 43,
     borderWidth: 2,
-    borderColor: "#16a34a",
+    borderColor: c.accent,
   },
-  profileAvatarText: { fontSize: 34, fontWeight: "800", color: "#16a34a" },
+  profileAvatarText: { fontSize: 34, fontWeight: "800", color: c.accent },
   profileCameraBtn: {
     position: "absolute",
     bottom: 0,
@@ -1033,84 +1053,84 @@ subHeader: {
     width: 28,
     height: 28,
     borderRadius: 8,
-    backgroundColor: "#16a34a",
+    backgroundColor: c.accent,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 2,
-    borderColor: "#fff",
+    borderColor: c.card,
   },
   profileName: {
     fontSize: 20,
     fontWeight: "800",
-    color: "#0f172a",
+    color: c.text,
     marginBottom: 6,
   },
   profileRoleBadge: {
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.accentSoft,
     borderRadius: 20,
     paddingHorizontal: 14,
     paddingVertical: 5,
     borderWidth: 1.5,
-    borderColor: "#bbf7d0",
+    borderColor: c.accentBorder,
     marginBottom: 4,
   },
   profileRoleBadgeText: {
     fontSize: 11,
     fontWeight: "700",
-    color: "#16a34a",
+    color: c.accent,
     letterSpacing: 0.5,
   },
-  profileHint: { fontSize: 12, color: "#94a3b8", marginBottom: 10 },
+  profileHint: { fontSize: 12, color: c.textMuted, marginBottom: 10 },
   idBadge: {
-    backgroundColor: "#f8fafc",
+    backgroundColor: c.surfaceMuted,
     borderRadius: 20,
     paddingHorizontal: 14,
     paddingVertical: 5,
     borderWidth: 1.5,
-    borderColor: "#e2e8f0",
+    borderColor: c.border,
     marginBottom: 14,
   },
-  idBadgeText: { fontSize: 12, fontWeight: "600", color: "#374151" },
+  idBadgeText: { fontSize: 12, fontWeight: "600", color: c.textSecondary },
   profilePerfBox: {
     width: "100%",
-    backgroundColor: "#f8fafc",
+    backgroundColor: c.surfaceMuted,
     borderRadius: 12,
     padding: 14,
     borderWidth: 1,
-    borderColor: "#e2e8f0",
+    borderColor: c.border,
   },
   profilePerfLabel: {
     fontSize: 10,
     fontWeight: "700",
-    color: "#94a3b8",
+    color: c.textMuted,
     letterSpacing: 0.5,
     marginBottom: 4,
   },
   profilePerfScore: {
     fontSize: 20,
     fontWeight: "800",
-    color: "#0f172a",
+    color: c.text,
     marginBottom: 2,
   },
   profilePerfSub: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#0f172a",
+    color: c.text,
     marginBottom: 2,
   },
-  profilePerfDesc: { fontSize: 12, color: "#64748b", marginBottom: 8 },
-progressBarWrap: { height: 5, backgroundColor: "#e2e8f0", borderRadius: 3 },
+  profilePerfDesc: { fontSize: 12, color: c.textSecondary, marginBottom: 8 },
+progressBarWrap: { height: 5, backgroundColor: c.border, borderRadius: 3 },
   progressBarFill: {
     height: "100%",
-    backgroundColor: "#16a34a",
+    backgroundColor: c.accent,
     borderRadius: 3,
   },
   settingsList: {
-    backgroundColor: "#ffffff",
+    backgroundColor: c.card,
     borderRadius: 14,
     overflow: "hidden",
     borderWidth: 1.5,
-    borderColor: "#f1f5f9",
+    borderColor: c.border,
     marginBottom: 20,
   },
   settingRow: {
@@ -1118,7 +1138,7 @@ progressBarWrap: { height: 5, backgroundColor: "#e2e8f0", borderRadius: 3 },
     alignItems: "center",
     padding: 16,
     borderBottomWidth: 1,
-    borderBottomColor: "#f8fafc",
+    borderBottomColor: c.divider,
     gap: 14,
   },
   settingIcon: {
@@ -1128,7 +1148,7 @@ progressBarWrap: { height: 5, backgroundColor: "#e2e8f0", borderRadius: 3 },
     alignItems: "center",
     justifyContent: "center",
   },
-  settingLabel: { fontSize: 14, fontWeight: "600", color: "#0f172a", flex: 1 },
+  settingLabel: { fontSize: 14, fontWeight: "600", color: c.text, flex: 1 },
 subPageHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -1139,25 +1159,25 @@ subPageHeader: {
     width: 38,
     height: 38,
     borderRadius: 10,
-    backgroundColor: "#f8fafc",
+    backgroundColor: c.surfaceMuted,
     borderWidth: 1.5,
-    borderColor: "#e2e8f0",
+    borderColor: c.border,
     alignItems: "center",
     justifyContent: "center",
   },
-  subPageTitle: { fontSize: 18, fontWeight: "800", color: "#0f172a" },
+  subPageTitle: { fontSize: 18, fontWeight: "800", color: c.text },
   formCard: {
-    backgroundColor: "#ffffff",
+    backgroundColor: c.card,
     borderRadius: 14,
     padding: 18,
     marginBottom: 16,
     borderWidth: 1.5,
-    borderColor: "#f1f5f9",
+    borderColor: c.border,
   },
   formSectionLabel: {
     fontSize: 11,
     fontWeight: "700",
-    color: "#94a3b8",
+    color: c.textMuted,
     letterSpacing: 0.8,
     marginBottom: 16,
   },
@@ -1165,34 +1185,34 @@ subPageHeader: {
   formLabel: {
     fontSize: 12,
     fontWeight: "700",
-    color: "#374151",
+    color: c.textSecondary,
     marginBottom: 7,
   },
   formInput: {
-    backgroundColor: "#f8fafc",
+    backgroundColor: c.inputBg,
     borderRadius: 10,
     padding: 13,
     fontSize: 14,
-    color: "#0f172a",
+    color: c.text,
     borderWidth: 1.5,
-    borderColor: "#e2e8f0",
+    borderColor: c.border,
   },
   formInputReadOnly: {
-    backgroundColor: "#f8fafc",
+    backgroundColor: c.surfaceMuted,
     borderRadius: 10,
     padding: 13,
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1.5,
-    borderColor: "#e2e8f0",
+    borderColor: c.border,
     gap: 8,
   },
-  formInputReadOnlyText: { fontSize: 14, color: "#64748b", flex: 1 },
+  formInputReadOnlyText: { fontSize: 14, color: c.textSecondary, flex: 1 },
   readOnlyTag: {
     fontSize: 10,
     fontWeight: "700",
-    color: "#94a3b8",
-    backgroundColor: "#f1f5f9",
+    color: c.textMuted,
+    backgroundColor: c.card,
     borderRadius: 5,
     paddingHorizontal: 7,
     paddingVertical: 2,
@@ -1200,59 +1220,59 @@ subPageHeader: {
   },
   formError: {
     fontSize: 13,
-    color: "#dc2626",
+    color: c.danger,
     fontWeight: "600",
     marginBottom: 10,
     textAlign: "center",
   },
   formSuccess: {
     fontSize: 13,
-    color: "#16a34a",
+    color: c.accent,
     fontWeight: "600",
     marginBottom: 10,
     textAlign: "center",
   },
   saveBtn: {
-    backgroundColor: "#16a34a",
+    backgroundColor: c.accent,
     borderRadius: 12,
     paddingVertical: 14,
     alignItems: "center",
     marginTop: 4,
   },
-  saveBtnText: { color: "#fff", fontSize: 15, fontWeight: "700" },
+  saveBtnText: { color: c.textOnAccent, fontSize: 15, fontWeight: "700" },
   idCardPreview: {
     width: "100%",
     height: 200,
     borderRadius: 10,
-    backgroundColor: "#f8fafc",
+    backgroundColor: c.surfaceMuted,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: "#e2e8f0",
+    borderColor: c.border,
   },
   privacyNote: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 10,
-    backgroundColor: "#f8fafc",
+    backgroundColor: c.surfaceMuted,
     borderRadius: 10,
     padding: 12,
     borderWidth: 1,
-    borderColor: "#e2e8f0",
+    borderColor: c.border,
     marginTop: 4,
   },
-  privacyNoteText: { flex: 1, fontSize: 13, color: "#64748b", lineHeight: 20 },
+  privacyNoteText: { flex: 1, fontSize: 13, color: c.textSecondary, lineHeight: 20 },
   pwInputWrap: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#f8fafc",
+    backgroundColor: c.inputBg,
     borderRadius: 10,
     borderWidth: 1.5,
-    borderColor: "#e2e8f0",
+    borderColor: c.border,
     paddingRight: 12,
   },
-  pwInput: { flex: 1, padding: 13, fontSize: 14, color: "#0f172a" },
+  pwInput: { flex: 1, padding: 13, fontSize: 14, color: c.text },
   pwRules: {
-    backgroundColor: "#f8fafc",
+    backgroundColor: c.surfaceMuted,
     borderRadius: 10,
     padding: 14,
     marginBottom: 14,
@@ -1265,13 +1285,13 @@ subPageHeader: {
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: "#f8fafc",
+    backgroundColor: c.surfaceMuted,
     borderWidth: 1.5,
-    borderColor: "#e2e8f0",
+    borderColor: c.border,
   },
-  issueTypeChipActive: { backgroundColor: "#f0fdf4", borderColor: "#16a34a" },
-  issueTypeChipText: { fontSize: 13, fontWeight: "600", color: "#64748b" },
-  issueTypeChipTextActive: { color: "#16a34a", fontWeight: "700" },
+  issueTypeChipActive: { backgroundColor: c.accentSoft, borderColor: c.accent },
+  issueTypeChipText: { fontSize: 13, fontWeight: "600", color: c.textSecondary },
+  issueTypeChipTextActive: { color: c.accent, fontWeight: "700" },
   toast: {
     position: "absolute",
     top: 60,
@@ -1284,34 +1304,34 @@ subPageHeader: {
     paddingVertical: 14,
     borderRadius: 14,
     zIndex: 9999,
-    shadowColor: "#000",
+    shadowColor: c.shadowColor,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.12,
     shadowRadius: 12,
     elevation: 10,
   },
-  toastSuccess: { backgroundColor: "#0f172a" },
-  toastError: { backgroundColor: "#dc2626" },
-  toastInfo: { backgroundColor: "#1e40af" },
+  toastSuccess: { backgroundColor: c.primary },
+  toastError: { backgroundColor: c.danger },
+  toastInfo: { backgroundColor: c.info },
 toastText: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#ffffff",
+    color: c.textOnAccent,
     flex: 1,
     lineHeight: 20,
   },
   sectionBlock: {
-    backgroundColor: "#ffffff",
+    backgroundColor: c.card,
     borderRadius: 14,
     padding: 8,
     marginBottom: 16,
     borderWidth: 1.5,
-    borderColor: "#f1f5f9",
+    borderColor: c.border,
   },
   sectionBlockTitle: {
     fontSize: 11,
     fontWeight: "700",
-    color: "#94a3b8",
+    color: c.textMuted,
     letterSpacing: 0.8,
     paddingHorizontal: 8,
     paddingTop: 8,
@@ -1328,15 +1348,15 @@ toastText: {
     flex: 1,
     fontSize: 14,
     fontWeight: "600",
-    color: "#0f172a",
+    color: c.text,
   },
 securityDivider: {
     height: 1,
-    backgroundColor: "#f8fafc",
+    backgroundColor: c.divider,
     marginHorizontal: 8,
   },
   legalRow: {
-    backgroundColor: "#ffffff",
+    backgroundColor: c.card,
     borderRadius: 14,
     padding: 16,
     flexDirection: "row",
@@ -1344,7 +1364,7 @@ securityDivider: {
     justifyContent: "space-between",
     marginBottom: 12,
     borderWidth: 1.5,
-    borderColor: "#f1f5f9",
+    borderColor: c.border,
   },
   menuCardLeft: {
     flexDirection: "row",

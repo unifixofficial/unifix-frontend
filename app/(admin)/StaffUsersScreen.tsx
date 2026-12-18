@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons"
 import { useRouter } from "expo-router"
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { useAppTheme, ThemeColors } from "@/theme"
 import { ActivityIndicator, FlatList, Image, Modal, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native"
 import { getValidAccessToken } from "@/utils/secureAuth"
 
@@ -14,6 +15,10 @@ const ROLE_BG: Record<string, string> = { student: "#eff6ff", teacher: "#f5f3ff"
 
 export default function StaffUsersScreen() {
   const router = useRouter()
+  const { colors, resolvedScheme } = useAppTheme()
+  const s = useMemo(() => createStyles(colors), [colors])
+  const roleColor: Record<string, string> = { student: colors.info, teacher: colors.purple, staff: colors.warning }
+  const roleBg: Record<string, string> = { student: colors.infoSoft, teacher: colors.purpleSoft, staff: colors.warningSoft }
   const [users, setUsers] = useState<any[]>([])
   const [tab, setTab] = useState<"student" | "teacher" | "staff">("student")
   const [loading, setLoading] = useState(true)
@@ -49,10 +54,10 @@ return (
           </ScrollView>
         </View>
       </Modal>
-      <StatusBar barStyle="dark-content" backgroundColor="#f8fafc" />
+      <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
-          <Ionicons name="arrow-back" size={22} color="#1a3c2e" />
+          <Ionicons name="arrow-back" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={s.title}>Staff & Users</Text>
       </View>
@@ -61,8 +66,8 @@ return (
         {(["student", "teacher", "staff"] as const).map(t => (
           <TouchableOpacity key={t} style={[s.tab, tab === t && s.tabActive]} onPress={() => setTab(t)}>
             <Text style={[s.tabText, tab === t && s.tabTextActive]}>{t.charAt(0).toUpperCase() + t.slice(1)}</Text>
-            <View style={[s.tabBadge, { backgroundColor: tab === t ? "#16a34a" : "#f1f5f9" }]}>
-              <Text style={[s.tabBadgeText, { color: tab === t ? "#fff" : "#64748b" }]}>
+            <View style={[s.tabBadge, { backgroundColor: tab === t ? colors.accent : colors.surfaceAlt }]}>
+              <Text style={[s.tabBadgeText, { color: tab === t ? colors.white : colors.textSecondary }]}>
                 {users.filter(x => x.role === t).length}
               </Text>
             </View>
@@ -70,13 +75,13 @@ return (
         ))}
       </View>
 
-      {loading ? <ActivityIndicator color="#16a34a" style={{ marginTop: 40 }} /> : (
+      {loading ? <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} /> : (
         <FlatList
           data={visible}
           keyExtractor={i => i.id}
           contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await fetchUsers(true); setRefreshing(false) }} colors={["#16a34a"]} />}
-          ListEmptyComponent={<View style={s.empty}><Ionicons name="people-outline" size={40} color="#cbd5e1" /><Text style={s.emptyText}>No {tab}s found</Text></View>}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await fetchUsers(true); setRefreshing(false) }} colors={[colors.accent]} tintColor={colors.accent} />}
+          ListEmptyComponent={<View style={s.empty}><Ionicons name="people-outline" size={40} color={colors.textTertiary} /><Text style={s.emptyText}>No {tab}s found</Text></View>}
     renderItem={({ item }) => {
             const isExpanded = expanded === item.id
             return (
@@ -94,10 +99,10 @@ return (
                     {item.department && <Text style={s.sub}>{item.department}</Text>}
                   </View>
                   <View style={{ alignItems: "flex-end", gap: 6 }}>
-                    <View style={[s.roleBadge, { backgroundColor: ROLE_BG[item.role] }]}>
-                      <Text style={[s.roleText, { color: ROLE_COLOR[item.role] }]}>{item.role}</Text>
+                    <View style={[s.roleBadge, { backgroundColor: roleBg[item.role] ?? colors.surfaceAlt }]}>
+                      <Text style={[s.roleText, { color: roleColor[item.role] ?? colors.textSecondary }]}>{item.role}</Text>
                     </View>
-                    <Ionicons name={isExpanded ? "chevron-up" : "chevron-down"} size={14} color="#94a3b8" />
+                    <Ionicons name={isExpanded ? "chevron-up" : "chevron-down"} size={14} color={colors.textMuted} />
                   </View>
                 </View>
 
@@ -107,22 +112,22 @@ return (
                     <View style={s.divider} />
 
                     <View style={s.detailRow}>
-                      <Ionicons name="call-outline" size={14} color="#64748b" />
+                      <Ionicons name="call-outline" size={14} color={colors.textSecondary} />
                       <Text style={s.detailText}>{item.phone || "No phone"}</Text>
                     </View>
                     <View style={s.detailRow}>
-                      <Ionicons name="transgender-outline" size={14} color="#64748b" />
+                      <Ionicons name="transgender-outline" size={14} color={colors.textSecondary} />
                       <Text style={s.detailText}>Gender: {item.gender || "—"}</Text>
                     </View>
 
                     {/* Student fields */}
                     {item.role === "student" && <>
                       <View style={s.detailRow}>
-                        <Ionicons name="card-outline" size={14} color="#64748b" />
+                        <Ionicons name="card-outline" size={14} color={colors.textSecondary} />
                         <Text style={s.detailText}>Roll No: {item.rollNumber || "—"}</Text>
                       </View>
                       <View style={s.detailRow}>
-                        <Ionicons name="school-outline" size={14} color="#64748b" />
+                        <Ionicons name="school-outline" size={14} color={colors.textSecondary} />
                         <Text style={s.detailText}>Branch: {item.branch || "—"} | Year: {item.year || "—"}</Text>
                       </View>
                     </>}
@@ -130,11 +135,11 @@ return (
                     {/* Teacher fields */}
                     {item.role === "teacher" && <>
                       <View style={s.detailRow}>
-                        <Ionicons name="business-outline" size={14} color="#64748b" />
+                        <Ionicons name="business-outline" size={14} color={colors.textSecondary} />
                         <Text style={s.detailText}>Dept: {item.department || "—"}</Text>
                       </View>
                       <View style={s.detailRow}>
-                        <Ionicons name="ribbon-outline" size={14} color="#64748b" />
+                        <Ionicons name="ribbon-outline" size={14} color={colors.textSecondary} />
                         <Text style={s.detailText}>Designation: {item.designation || "—"}</Text>
                       </View>
                     </>}
@@ -142,22 +147,22 @@ return (
                     {/* Staff fields */}
                     {item.role === "staff" && <>
                       <View style={s.detailRow}>
-                        <Ionicons name="construct-outline" size={14} color="#64748b" />
+                        <Ionicons name="construct-outline" size={14} color={colors.textSecondary} />
                         <Text style={s.detailText}>Category: {item.category || item.department || "—"}</Text>
                       </View>
                       <View style={s.detailRow}>
-                        <Ionicons name="id-card-outline" size={14} color="#64748b" />
+                        <Ionicons name="id-card-outline" size={14} color={colors.textSecondary} />
                         <Text style={s.detailText}>Employee ID: {item.employeeId || "—"}</Text>
                       </View>
                       <View style={s.detailRow}>
-                        <Ionicons name="star-outline" size={14} color="#64748b" />
+                        <Ionicons name="star-outline" size={14} color={colors.textSecondary} />
                         <Text style={s.detailText}>Experience: {item.experience || "—"}</Text>
                       </View>
                       <View style={s.detailRow}>
-                        <Ionicons name="checkmark-circle-outline" size={14} color="#64748b" />
+                        <Ionicons name="checkmark-circle-outline" size={14} color={colors.textSecondary} />
                         <Text style={[s.detailText, {
-                          color: item.verificationStatus === "approved" ? "#16a34a"
-                            : item.verificationStatus === "rejected" ? "#ef4444" : "#f59e0b"
+                          color: item.verificationStatus === "approved" ? colors.accent
+                            : item.verificationStatus === "rejected" ? colors.danger : colors.warning
                         }]}>
                           Status: {item.verificationStatus || "—"}
                         </Text>
@@ -165,7 +170,7 @@ return (
                     </>}
 
               <View style={s.detailRow}>
-                      <Ionicons name="time-outline" size={14} color="#64748b" />
+                      <Ionicons name="time-outline" size={14} color={colors.textSecondary} />
                       <Text style={s.detailText}>
                         Joined: {item.createdAt?._seconds
                           ? new Date(item.createdAt._seconds * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
@@ -200,30 +205,30 @@ return (
   )
 }
 
-const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#f8fafc" },
-  header: { flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 52, paddingHorizontal: 16, paddingBottom: 16, backgroundColor: "#f8fafc" },
-  backBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: "#f1f5f9", alignItems: "center", justifyContent: "center" },
-  title: { fontSize: 18, fontWeight: "800", color: "#1a3c2e" },
+const createStyles = (c: ThemeColors) => StyleSheet.create({
+  root: { flex: 1, backgroundColor: c.bg },
+  header: { flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 52, paddingHorizontal: 16, paddingBottom: 16, backgroundColor: c.bg },
+  backBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: c.surfaceAlt, alignItems: "center", justifyContent: "center" },
+  title: { fontSize: 18, fontWeight: "800", color: c.text },
   tabs: { flexDirection: "row", paddingHorizontal: 16, gap: 8, marginBottom: 4 },
-  tab: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 20, backgroundColor: "#f1f5f9" },
-  tabActive: { backgroundColor: "#1a3c2e" },
-  tabText: { fontSize: 13, fontWeight: "600", color: "#64748b" },
-  tabTextActive: { color: "#ffffff" },
+  tab: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 20, backgroundColor: c.surfaceAlt },
+  tabActive: { backgroundColor: c.accent },
+  tabText: { fontSize: 13, fontWeight: "600", color: c.textSecondary },
+  tabTextActive: { color: c.white },
   tabBadge: { borderRadius: 10, paddingHorizontal: 6, paddingVertical: 1 },
   tabBadgeText: { fontSize: 11, fontWeight: "700" },
-  card: { backgroundColor: "#fff", borderRadius: 16, padding: 14, flexDirection: "column", shadowColor: "#000", shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 }, 
-  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: "#1a3c2e", alignItems: "center", justifyContent: "center" },
-  avatarText: { fontSize: 18, fontWeight: "800", color: "#fff" },
-  name: { fontSize: 14, fontWeight: "700", color: "#1a3c2e" },
-  sub: { fontSize: 12, color: "#64748b", marginTop: 1 },
+  card: { backgroundColor: c.card, borderRadius: 16, padding: 14, flexDirection: "column", borderWidth: 1, borderColor: c.border, shadowColor: c.shadow, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 },
+  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.accentSoft, alignItems: "center", justifyContent: "center" },
+  avatarText: { fontSize: 18, fontWeight: "800", color: c.accent },
+  name: { fontSize: 14, fontWeight: "700", color: c.text },
+  sub: { fontSize: 12, color: c.textSecondary, marginTop: 1 },
   roleBadge: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
   roleText: { fontSize: 11, fontWeight: "700", textTransform: "capitalize" },
-empty: { alignItems: "center", paddingTop: 60, gap: 12 },
-  emptyText: { fontSize: 14, fontWeight: "600", color: "#94a3b8" },
- topRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  empty: { alignItems: "center", paddingTop: 60, gap: 12 },
+  emptyText: { fontSize: 14, fontWeight: "600", color: c.textMuted },
+  topRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   detailBox: { marginTop: 4 },
-  idLabel: { fontSize: 11, fontWeight: "700", color: "#64748b", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 },
+  idLabel: { fontSize: 11, fontWeight: "700", color: c.textSecondary, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 },
   idThumb: { width: "100%", height: 160, borderRadius: 10 },
   tapHint: { flexDirection: "row", alignItems: "center", gap: 4, position: "absolute", bottom: 6, right: 6, backgroundColor: "rgba(0,0,0,0.45)", borderRadius: 6, paddingHorizontal: 6, paddingVertical: 3 },
   tapHintText: { fontSize: 10, color: "#fff", fontWeight: "600" },
@@ -231,7 +236,7 @@ empty: { alignItems: "center", paddingTop: 60, gap: 12 },
   zoomClose: { position: "absolute", top: 52, right: 20, zIndex: 10, padding: 8 },
   zoomScroll: { flex: 1, justifyContent: "center", alignItems: "center" },
   zoomImage: { width: 380, height: 600 },
-  divider: { height: 1, backgroundColor: "#f1f5f9", marginBottom: 10, marginTop: 4 },
+  divider: { height: 1, backgroundColor: c.dividerLight, marginBottom: 10, marginTop: 4 },
   detailRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 7 },
-  detailText: { fontSize: 13, color: "#374151", flex: 1 },
+  detailText: { fontSize: 13, color: c.text, flex: 1 },
 })

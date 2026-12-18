@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useAppTheme, ThemeColors } from "@/theme";
 import {
   ActivityIndicator,
   KeyboardAvoidingView, Platform,
@@ -15,6 +16,8 @@ export default function ResetPasswordScreen() {
   const params = useLocalSearchParams();
   const email = (params.email as string) || "";
   const otp = (params.otp as string) || "";
+  const { colors, resolvedScheme } = useAppTheme();
+  const s = useMemo(() => createStyles(colors), [colors]);
 
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -49,12 +52,12 @@ export default function ResetPasswordScreen() {
   ];
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={0}>
-      <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={0}>
+      <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
       <ScrollView contentContainerStyle={s.outer} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={s.header}>
           <TouchableOpacity onPress={() => router.replace("/login")} style={s.backBtn}>
-            <Ionicons name="arrow-back" size={18} color="#0f172a" />
+            <Ionicons name="arrow-back" size={18} color={colors.text} />
           </TouchableOpacity>
           <Text style={s.headerTitle}>UniFiX</Text>
           <View style={{ width: 36 }} />
@@ -62,7 +65,7 @@ export default function ResetPasswordScreen() {
 
         <View style={s.heroSection}>
           <View style={s.iconWrap}>
-            <Ionicons name="lock-open-outline" size={28} color="#16a34a" />
+            <Ionicons name="lock-open-outline" size={28} color={colors.accent} />
           </View>
           <Text style={s.title}>Create New Password</Text>
           <Text style={s.subtitle}>Enter a new password for your account</Text>
@@ -71,57 +74,57 @@ export default function ResetPasswordScreen() {
 
         <Text style={s.label}>New Password</Text>
         <View style={s.inputWrap}>
-          <Ionicons name="lock-closed-outline" size={17} color="#9ca3af" style={s.inputIcon} />
+          <Ionicons name="lock-closed-outline" size={17} color={colors.textMuted} style={s.inputIcon} />
           <TextInput
             style={s.input}
             placeholder="Enter new password"
-            placeholderTextColor="#9ca3af"
+            placeholderTextColor={colors.textMuted}
             value={newPassword}
             onChangeText={setNewPassword}
             secureTextEntry={!showNew}
             editable={!loading}
           />
           <TouchableOpacity onPress={() => setShowNew(!showNew)} style={s.eyeBtn}>
-            <Ionicons name={showNew ? "eye-off-outline" : "eye-outline"} size={18} color="#9ca3af" />
+            <Ionicons name={showNew ? "eye-off-outline" : "eye-outline"} size={18} color={colors.textMuted} />
           </TouchableOpacity>
         </View>
 
         <Text style={s.label}>Confirm Password</Text>
         <View style={s.inputWrap}>
-          <Ionicons name="lock-closed-outline" size={17} color="#9ca3af" style={s.inputIcon} />
+          <Ionicons name="lock-closed-outline" size={17} color={colors.textMuted} style={s.inputIcon} />
           <TextInput
             style={s.input}
             placeholder="Confirm new password"
-            placeholderTextColor="#9ca3af"
+            placeholderTextColor={colors.textMuted}
             value={confirmPassword}
             onChangeText={setConfirmPassword}
             secureTextEntry={!showConfirm}
             editable={!loading}
           />
           <TouchableOpacity onPress={() => setShowConfirm(!showConfirm)} style={s.eyeBtn}>
-            <Ionicons name={showConfirm ? "eye-off-outline" : "eye-outline"} size={18} color="#9ca3af" />
+            <Ionicons name={showConfirm ? "eye-off-outline" : "eye-outline"} size={18} color={colors.textMuted} />
           </TouchableOpacity>
         </View>
 
         <View style={s.rulesBox}>
           {rules.map((r) => (
             <View key={r.label} style={s.ruleRow}>
-              <Ionicons name={r.ok ? "checkmark-circle" : "ellipse-outline"} size={14} color={r.ok ? "#16a34a" : "#94a3b8"} />
-              <Text style={[s.ruleText, { color: r.ok ? "#16a34a" : "#94a3b8" }]}>{r.label}</Text>
+              <Ionicons name={r.ok ? "checkmark-circle" : "ellipse-outline"} size={14} color={r.ok ? colors.accent : colors.textMuted} />
+              <Text style={[s.ruleText, { color: r.ok ? colors.accent : colors.textMuted }]}>{r.label}</Text>
             </View>
           ))}
         </View>
 
         {error ? (
           <View style={s.errorBox}>
-            <Ionicons name="alert-circle-outline" size={15} color="#dc2626" style={{ marginRight: 6 }} />
+            <Ionicons name="alert-circle-outline" size={15} color={colors.danger} style={{ marginRight: 6 }} />
             <Text style={s.errorText}>{error}</Text>
           </View>
         ) : null}
 
         {success ? (
           <View style={s.successBox}>
-            <Ionicons name="checkmark-circle-outline" size={15} color="#16a34a" style={{ marginRight: 6 }} />
+            <Ionicons name="checkmark-circle-outline" size={15} color={colors.accent} style={{ marginRight: 6 }} />
             <Text style={s.successText}>{success}</Text>
           </View>
         ) : null}
@@ -133,12 +136,12 @@ export default function ResetPasswordScreen() {
           activeOpacity={0.85}
         >
           {loading
-            ? <ActivityIndicator color="#fff" />
+            ? <ActivityIndicator color={colors.white} />
             : <Text style={s.resetBtnText}>Reset Password</Text>}
         </TouchableOpacity>
 
         <TouchableOpacity style={s.backRow} onPress={() => router.replace("/login")}>
-          <Ionicons name="arrow-back-outline" size={13} color="#64748b" style={{ marginRight: 4 }} />
+          <Ionicons name="arrow-back-outline" size={13} color={colors.textSecondary} style={{ marginRight: 4 }} />
           <Text style={s.backText}>Back to login</Text>
         </TouchableOpacity>
       </ScrollView>
@@ -146,31 +149,31 @@ export default function ResetPasswordScreen() {
   );
 }
 
-const s = StyleSheet.create({
-  outer: { flexGrow: 1, backgroundColor: "#ffffff", paddingHorizontal: 20, paddingBottom: 48 },
+const createStyles = (c: ThemeColors) => StyleSheet.create({
+  outer: { flexGrow: 1, backgroundColor: c.bg, paddingHorizontal: 20, paddingBottom: 48 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 56, paddingBottom: 4 },
-  backBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: "#f1f5f9", alignItems: "center", justifyContent: "center" },
-  headerTitle: { fontSize: 16, fontWeight: "700", color: "#0f172a" },
+  backBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: c.surfaceAlt, alignItems: "center", justifyContent: "center" },
+  headerTitle: { fontSize: 16, fontWeight: "700", color: c.text },
   heroSection: { alignItems: "center", paddingTop: 28, paddingBottom: 32 },
-  iconWrap: { width: 72, height: 72, borderRadius: 36, backgroundColor: "#f0fdf4", borderWidth: 1.5, borderColor: "#bbf7d0", alignItems: "center", justifyContent: "center", marginBottom: 20 },
-  title: { fontSize: 26, fontWeight: "800", color: "#0f172a", marginBottom: 8, letterSpacing: -0.3 },
-  subtitle: { fontSize: 14, color: "#64748b", textAlign: "center", marginBottom: 4 },
-  emailText: { fontSize: 14, fontWeight: "700", color: "#0f172a", textAlign: "center" },
-  label: { fontSize: 13, fontWeight: "600", color: "#374151", marginBottom: 8, marginTop: 16 },
-  inputWrap: { flexDirection: "row", alignItems: "center", backgroundColor: "#ffffff", borderRadius: 12, borderWidth: 1.5, borderColor: "#e2e8f0", paddingHorizontal: 14 },
+  iconWrap: { width: 72, height: 72, borderRadius: 36, backgroundColor: c.accentSoft, borderWidth: 1.5, borderColor: c.accentBorder, alignItems: "center", justifyContent: "center", marginBottom: 20 },
+  title: { fontSize: 26, fontWeight: "800", color: c.text, marginBottom: 8, letterSpacing: -0.3 },
+  subtitle: { fontSize: 14, color: c.textSecondary, textAlign: "center", marginBottom: 4 },
+  emailText: { fontSize: 14, fontWeight: "700", color: c.text, textAlign: "center" },
+  label: { fontSize: 13, fontWeight: "600", color: c.text, marginBottom: 8, marginTop: 16 },
+  inputWrap: { flexDirection: "row", alignItems: "center", backgroundColor: c.inputBg, borderRadius: 12, borderWidth: 1.5, borderColor: c.inputBorder, paddingHorizontal: 14 },
   inputIcon: { marginRight: 10 },
-  input: { flex: 1, fontSize: 15, color: "#0f172a", paddingVertical: 14 },
+  input: { flex: 1, fontSize: 15, color: c.text, paddingVertical: 14 },
   eyeBtn: { padding: 6 },
-  rulesBox: { backgroundColor: "#f8fafc", borderRadius: 10, padding: 14, marginTop: 14, gap: 8 },
+  rulesBox: { backgroundColor: c.surfaceAlt, borderRadius: 10, padding: 14, marginTop: 14, gap: 8 },
   ruleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   ruleText: { fontSize: 13, fontWeight: "500" },
-  errorBox: { flexDirection: "row", alignItems: "center", backgroundColor: "#fef2f2", borderRadius: 10, padding: 12, marginTop: 14, borderWidth: 1, borderColor: "#fecaca" },
-  errorText: { color: "#dc2626", fontSize: 13, fontWeight: "500", flex: 1 },
-  successBox: { flexDirection: "row", alignItems: "center", backgroundColor: "#f0fdf4", borderRadius: 10, padding: 12, marginTop: 14, borderWidth: 1, borderColor: "#bbf7d0" },
-  successText: { color: "#16a34a", fontSize: 13, fontWeight: "500", flex: 1 },
-  resetBtn: { backgroundColor: "#16a34a", borderRadius: 12, paddingVertical: 15, alignItems: "center", marginTop: 24 },
+  errorBox: { flexDirection: "row", alignItems: "center", backgroundColor: c.dangerSoft, borderRadius: 10, padding: 12, marginTop: 14, borderWidth: 1, borderColor: c.dangerBorder },
+  errorText: { color: c.danger, fontSize: 13, fontWeight: "500", flex: 1 },
+  successBox: { flexDirection: "row", alignItems: "center", backgroundColor: c.accentSoft, borderRadius: 10, padding: 12, marginTop: 14, borderWidth: 1, borderColor: c.accentBorder },
+  successText: { color: c.accent, fontSize: 13, fontWeight: "500", flex: 1 },
+  resetBtn: { backgroundColor: c.accent, borderRadius: 12, paddingVertical: 15, alignItems: "center", marginTop: 24 },
   btnDisabled: { opacity: 0.55 },
-  resetBtnText: { color: "#fff", fontSize: 15, fontWeight: "700" },
+  resetBtnText: { color: c.white, fontSize: 15, fontWeight: "700" },
   backRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: 18 },
-  backText: { fontSize: 13, color: "#64748b", fontWeight: "500" },
+  backText: { fontSize: 13, color: c.textSecondary, fontWeight: "500" },
 });

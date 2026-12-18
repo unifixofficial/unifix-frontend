@@ -12,24 +12,9 @@ import {
   TouchableOpacity,
   View
 } from "react-native";
+import { ThemeColors, useAppTheme } from "@/theme";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
-
-const STATUS_COLORS: Record<string, string> = {
-  pending: "#f59e0b",
-  assigned: "#3b82f6",
-  in_progress: "#8b5cf6",
-  completed: "#16a34a",
-  rejected: "#ef4444",
-};
-
-const STATUS_BG: Record<string, string> = {
-  pending: "#fffbeb",
-  assigned: "#eff6ff",
-  in_progress: "#f5f3ff",
-  completed: "#f0fdf4",
-  rejected: "#fef2f2",
-};
 
 const CATEGORY_ICONS: Record<string, string> = {
   Electrical: "flash",
@@ -76,6 +61,22 @@ export default memo(function AdminHomeScreen({
   onRefresh,
   getAdminToken,
 }: HomeScreenProps) {
+  const { colors, resolvedScheme, isDark } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
+  const STATUS_COLORS = useMemo<Record<string, string>>(() => ({
+    pending: colors.warning,
+    assigned: colors.info,
+    in_progress: colors.purple,
+    completed: colors.accent,
+    rejected: colors.danger,
+  }), [colors]);
+  const STATUS_BG = useMemo<Record<string, string>>(() => ({
+    pending: colors.warningSoft,
+    assigned: colors.infoSoft,
+    in_progress: colors.purpleSoft,
+    completed: colors.accentSoft,
+    rejected: colors.dangerSoft,
+  }), [colors]);
   const router = useRouter();
   const getHour = useCallback(() => new Date().getHours(), []);
   const greeting = useMemo(() => {
@@ -110,12 +111,12 @@ export default memo(function AdminHomeScreen({
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="dark-content" backgroundColor="#f0fdf4" />
+      <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
 
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           {adminData?.photoUrl ? (
-            <Image source={{ uri: adminData.photoUrl }} style={[styles.avatarSmall, { borderWidth: 1.5, borderColor: "#4ade80" }]} />
+            <Image source={{ uri: adminData.photoUrl }} style={[styles.avatarSmall, { borderWidth: 1.5, borderColor: colors.accent }]} />
           ) : (
             <View style={styles.avatarSmall}>
               <Text style={styles.avatarSmallText}>{adminData?.fullName?.[0]?.toUpperCase() ?? "A"}</Text>
@@ -127,7 +128,7 @@ export default memo(function AdminHomeScreen({
           </View>
         </View>
         <TouchableOpacity style={styles.bellBtn} activeOpacity={0.7}>
-          <Ionicons name="notifications-outline" size={22} color="#1a3c2e" />
+          <Ionicons name="notifications-outline" size={22} color={colors.text} />
         </TouchableOpacity>
       </View>
 
@@ -139,8 +140,8 @@ export default memo(function AdminHomeScreen({
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            colors={["#16a34a"]}
-            tintColor="#16a34a"
+            colors={[colors.accent]}
+            tintColor={colors.accent}
           />
         }
       >
@@ -156,7 +157,7 @@ export default memo(function AdminHomeScreen({
             <View style={styles.totalValueRow}>
               <Text style={styles.totalValue}>{totalComplaints}</Text>
               <View style={styles.trendBadge}>
-                <Ionicons name="trending-up" size={12} color="#16a34a" />
+                <Ionicons name="trending-up" size={12} color={colors.accent} />
                 <Text style={styles.trendText}>Active</Text>
               </View>
             </View>
@@ -169,13 +170,13 @@ export default memo(function AdminHomeScreen({
         </View>
 
         <View style={styles.statsRow}>
-          <View style={[styles.statCard, { borderTopColor: "#f59e0b" }]}>
-            <Ionicons name="time-outline" size={20} color="#f59e0b" />
+          <View style={[styles.statCard, { borderTopColor: colors.warning }]}>
+            <Ionicons name="time-outline" size={20} color={colors.warning} />
             <Text style={styles.statValue}>{pendingCount}</Text>
             <Text style={styles.statLabel}>Pending</Text>
           </View>
-          <View style={[styles.statCard, { borderTopColor: "#3b82f6" }]}>
-            <Ionicons name="construct-outline" size={20} color="#3b82f6" />
+          <View style={[styles.statCard, { borderTopColor: colors.info }]}>
+            <Ionicons name="construct-outline" size={20} color={colors.info} />
             <Text style={styles.statValue}>{inProgressCount}</Text>
             <Text style={styles.statLabel}>Under Repair</Text>
           </View>
@@ -186,7 +187,7 @@ export default memo(function AdminHomeScreen({
             <View style={styles.criticalLeft}>
               <Text style={styles.criticalLabel}>CRITICAL PRIORITY</Text>
               <View style={styles.criticalCountRow}>
-                <Ionicons name="alert-circle" size={22} color="#dc2626" />
+                <Ionicons name="alert-circle" size={22} color={colors.danger} />
                 <Text style={styles.criticalCount}>{String(flaggedCount).padStart(2, "0")}</Text>
               </View>
             </View>
@@ -202,7 +203,7 @@ export default memo(function AdminHomeScreen({
             <Text style={styles.monthlyValue}>{monthlyResolved}</Text>
           </View>
           <View style={styles.monthlyCheck}>
-            <Ionicons name="checkmark" size={22} color="#ffffff" />
+            <Ionicons name="checkmark" size={22} color={colors.textOnAccent} />
           </View>
         </View>
 
@@ -213,12 +214,12 @@ export default memo(function AdminHomeScreen({
     onPress={() => router.push("/(admin)/MaintenanceScreen" as any)}
   >
     <View style={styles.pendingStaffLeft}>
-      <Ionicons name="person-add-outline" size={18} color="#f59e0b" />
+      <Ionicons name="person-add-outline" size={18} color={colors.warning} />
       <Text style={styles.pendingStaffText}>
         {pendingStaff.length} Staff Pending Approval
       </Text>
     </View>
-    <Ionicons name="chevron-forward" size={18} color="#64748b" />
+    <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
   </TouchableOpacity>
 )}
 
@@ -226,11 +227,11 @@ export default memo(function AdminHomeScreen({
           <Text style={styles.mgmtTitle}>Management</Text>
           <View style={styles.mgmtGrid}>
             {[
-              { label: "Maintenance", icon: "construct", color: "#3b82f6", bg: "#eff6ff", route: "/(admin)/MaintenanceScreen" },
-              { label: "Staff & Users", icon: "people", color: "#8b5cf6", bg: "#f5f3ff", route: "/(admin)/StaffUsersScreen" },
-              { label: "ID Cards", icon: "card", color: "#f59e0b", bg: "#fffbeb", route: "/(admin)/IdCardsScreen" },
-              { label: "Deletions", icon: "trash", color: "#ef4444", bg: "#fef2f2", route: "/(admin)/DeletionsScreen" },
-              { label: "Security", icon: "shield-checkmark", color: "#16a34a", bg: "#f0fdf4", route: "/(admin)/SecurityScreen" },
+              { label: "Maintenance", icon: "construct", color: colors.info, bg: colors.infoSoft, route: "/(admin)/MaintenanceScreen" },
+              { label: "Staff & Users", icon: "people", color: colors.purple, bg: colors.purpleSoft, route: "/(admin)/StaffUsersScreen" },
+              { label: "ID Cards", icon: "card", color: colors.warning, bg: colors.warningSoft, route: "/(admin)/IdCardsScreen" },
+              { label: "Deletions", icon: "trash", color: colors.danger, bg: colors.dangerSoft, route: "/(admin)/DeletionsScreen" },
+              { label: "Security", icon: "shield-checkmark", color: colors.accent, bg: colors.accentSoft, route: "/(admin)/SecurityScreen" },
             ].map((item) => (
               <TouchableOpacity
                 key={item.label}
@@ -257,8 +258,8 @@ export default memo(function AdminHomeScreen({
 
           {recentActivity.map((item) => {
             const isFlagged = item.flagged && ["pending", "assigned", "in_progress"].includes(item.status);
-            const statusColor = STATUS_COLORS[item.status] || "#64748b";
-            const statusBg = STATUS_BG[item.status] || "#f8fafc";
+            const statusColor = STATUS_COLORS[item.status] || colors.textSecondary;
+            const statusBg = STATUS_BG[item.status] || colors.surfaceMuted;
             return (
               <View key={item.id} style={[styles.activityCard, isFlagged && styles.activityCardFlagged]}>
                 <View style={[styles.activityIcon, { backgroundColor: statusBg }]}>
@@ -287,14 +288,14 @@ export default memo(function AdminHomeScreen({
       </ScrollView>
 
       <TouchableOpacity style={styles.fab} onPress={onNavigateToComplaints} activeOpacity={0.85}>
-        <Ionicons name="add" size={28} color="#ffffff" />
+        <Ionicons name="add" size={28} color={colors.textOnAccent} />
       </TouchableOpacity>
     </View>
   );
 });
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#f0fdf4" },
+const createStyles = (c: ThemeColors, isDark: boolean) => StyleSheet.create({
+  root: { flex: 1, backgroundColor: c.bg },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -302,72 +303,76 @@ const styles = StyleSheet.create({
     paddingTop: 52,
     paddingHorizontal: 20,
     paddingBottom: 12,
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.bg,
   },
   headerLeft: { flexDirection: "row", alignItems: "center", gap: 10 },
   avatarSmall: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: "#1a3c2e",
+    backgroundColor: c.primary,
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarSmallText: { fontSize: 16, fontWeight: "800", color: "#ffffff" },
-  appName: { fontSize: 15, fontWeight: "800", color: "#1a3c2e" },
- appSubtitle: { fontSize: 11, color: "#4ade80", fontWeight: "600" },
-  bellBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: "#ffffff", alignItems: "center", justifyContent: "center", shadowColor: "#000", shadowOpacity: 0.05, shadowRadius: 6, elevation: 2 },
+  avatarSmallText: { fontSize: 16, fontWeight: "800", color: c.textOnAccent },
+  appName: { fontSize: 15, fontWeight: "800", color: c.text },
+ appSubtitle: { fontSize: 11, color: c.accent, fontWeight: "600" },
+  bellBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: c.card, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center", shadowColor: c.shadowColor, shadowOpacity: 0.05, shadowRadius: 6, elevation: 2 },
   scroll: { flex: 1 },
   greetingSection: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 20 },
-  greetingText: { fontSize: 26, fontWeight: "800", color: "#1a3c2e", marginBottom: 4 },
-  greetingSubtitle: { fontSize: 13, color: "#4b7a5c", lineHeight: 18 },
+  greetingText: { fontSize: 26, fontWeight: "800", color: c.text, marginBottom: 4 },
+  greetingSubtitle: { fontSize: 13, color: c.textSecondary, lineHeight: 18 },
   totalCard: {
     marginHorizontal: 20,
-    backgroundColor: "#ffffff",
+    backgroundColor: c.card,
     borderRadius: 18,
     padding: 20,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 14,
-    shadowColor: "#000",
+    borderWidth: 1,
+    borderColor: c.border,
+    shadowColor: c.shadowColor,
     shadowOpacity: 0.06,
     shadowRadius: 10,
     elevation: 3,
   },
-  totalLabel: { fontSize: 11, fontWeight: "700", color: "#64748b", letterSpacing: 0.8, textTransform: "uppercase" },
+  totalLabel: { fontSize: 11, fontWeight: "700", color: c.textSecondary, letterSpacing: 0.8, textTransform: "uppercase" },
   totalValueRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 6 },
-  totalValue: { fontSize: 36, fontWeight: "800", color: "#1a3c2e" },
+  totalValue: { fontSize: 36, fontWeight: "800", color: c.text },
   trendBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 3,
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.accentSoft,
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 4,
   },
-  trendText: { fontSize: 11, fontWeight: "700", color: "#16a34a" },
+  trendText: { fontSize: 11, fontWeight: "700", color: c.accent },
   miniBarChart: { flexDirection: "row", alignItems: "flex-end", gap: 4, height: 32 },
-  miniBar: { width: 8, backgroundColor: "#16a34a", borderRadius: 3 },
+  miniBar: { width: 8, backgroundColor: c.accent, borderRadius: 3 },
   statsRow: { flexDirection: "row", gap: 14, marginHorizontal: 20, marginBottom: 14 },
   statCard: {
     flex: 1,
-    backgroundColor: "#ffffff",
+    backgroundColor: c.card,
     borderRadius: 16,
     padding: 16,
     alignItems: "flex-start",
     borderTopWidth: 3,
-    shadowColor: "#000",
+    borderWidth: 1,
+    borderColor: c.border,
+    shadowColor: c.shadowColor,
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
   },
-  statValue: { fontSize: 28, fontWeight: "800", color: "#1a3c2e", marginTop: 8, marginBottom: 2 },
-  statLabel: { fontSize: 12, color: "#64748b", fontWeight: "600" },
+  statValue: { fontSize: 28, fontWeight: "800", color: c.text, marginTop: 8, marginBottom: 2 },
+  statLabel: { fontSize: 12, color: c.textSecondary, fontWeight: "600" },
   criticalCard: {
     marginHorizontal: 20,
-    backgroundColor: "#fef2f2",
+    backgroundColor: c.dangerSoft,
     borderRadius: 18,
     padding: 18,
     flexDirection: "row",
@@ -375,42 +380,44 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: 14,
     borderWidth: 1.5,
-    borderColor: "#fecaca",
+    borderColor: c.dangerBorder,
   },
   criticalLeft: {},
-  criticalLabel: { fontSize: 10, fontWeight: "800", color: "#dc2626", letterSpacing: 1, textTransform: "uppercase" },
+  criticalLabel: { fontSize: 10, fontWeight: "800", color: c.danger, letterSpacing: 1, textTransform: "uppercase" },
   criticalCountRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
-  criticalCount: { fontSize: 30, fontWeight: "800", color: "#dc2626" },
+  criticalCount: { fontSize: 30, fontWeight: "800", color: c.danger },
   viewFlagsBtn: {
-    backgroundColor: "#dc2626",
+    backgroundColor: c.danger,
     borderRadius: 12,
     paddingHorizontal: 18,
     paddingVertical: 10,
   },
-  viewFlagsBtnText: { fontSize: 13, fontWeight: "700", color: "#ffffff" },
+  viewFlagsBtnText: { fontSize: 13, fontWeight: "700", color: c.textOnAccent },
   monthlyCard: {
     marginHorizontal: 20,
-    backgroundColor: "#1a3c2e",
+    backgroundColor: isDark ? c.card : "#1a3c2e",
     borderRadius: 18,
     padding: 20,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: 14,
+    borderWidth: isDark ? 1 : 0,
+    borderColor: c.border,
   },
-  monthlyLabel: { fontSize: 12, color: "#4ade80", fontWeight: "600", marginBottom: 4 },
-  monthlyValue: { fontSize: 36, fontWeight: "800", color: "#ffffff" },
+  monthlyLabel: { fontSize: 12, color: isDark ? c.accent : "#4ade80", fontWeight: "600", marginBottom: 4 },
+  monthlyValue: { fontSize: 36, fontWeight: "800", color: isDark ? c.text : "#ffffff" },
   monthlyCheck: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: isDark ? c.accentSoft : "rgba(255,255,255,0.15)",
     alignItems: "center",
     justifyContent: "center",
   },
   pendingStaffCard: {
     marginHorizontal: 20,
-    backgroundColor: "#fffbeb",
+    backgroundColor: c.warningSoft,
     borderRadius: 14,
     padding: 14,
     flexDirection: "row",
@@ -418,30 +425,32 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: 20,
     borderWidth: 1,
-    borderColor: "#fde68a",
+    borderColor: c.warningBorder,
   },
   pendingStaffLeft: { flexDirection: "row", alignItems: "center", gap: 10 },
-  pendingStaffText: { fontSize: 13, fontWeight: "600", color: "#92400e" },
+  pendingStaffText: { fontSize: 13, fontWeight: "600", color: c.warning },
   recentSection: { paddingHorizontal: 20 },
   recentHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 14 },
-  recentTitle: { fontSize: 17, fontWeight: "800", color: "#1a3c2e" },
-  viewAllText: { fontSize: 13, fontWeight: "700", color: "#16a34a" },
+  recentTitle: { fontSize: 17, fontWeight: "800", color: c.text },
+  viewAllText: { fontSize: 13, fontWeight: "700", color: c.accent },
   activityCard: {
-    backgroundColor: "#ffffff",
+    backgroundColor: c.card,
     borderRadius: 16,
     padding: 14,
     flexDirection: "row",
     alignItems: "center",
     marginBottom: 10,
     gap: 12,
-    shadowColor: "#000",
+    borderWidth: 1,
+    borderColor: c.border,
+    shadowColor: c.shadowColor,
     shadowOpacity: 0.04,
     shadowRadius: 6,
     elevation: 2,
     borderLeftWidth: 3,
-    borderLeftColor: "transparent",
+    borderLeftColor: c.border,
   },
-  activityCardFlagged: { borderLeftColor: "#ef4444" },
+  activityCardFlagged: { borderLeftColor: c.danger },
   activityIcon: {
     width: 42,
     height: 42,
@@ -450,29 +459,31 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   activityContent: { flex: 1 },
-  activityTitle: { fontSize: 13, fontWeight: "700", color: "#1a3c2e", marginBottom: 2 },
-  activityLocation: { fontSize: 12, color: "#64748b" },
+  activityTitle: { fontSize: 13, fontWeight: "700", color: c.text, marginBottom: 2 },
+  activityLocation: { fontSize: 12, color: c.textSecondary },
   activityRight: { alignItems: "flex-end", gap: 4 },
   activityStatusBadge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
   activityStatusText: { fontSize: 11, fontWeight: "700", textTransform: "capitalize" },
-  activityTime: { fontSize: 11, color: "#94a3b8" },
+  activityTime: { fontSize: 11, color: c.textMuted },
  mgmtSection: { paddingHorizontal: 20, marginBottom: 20 },
-  mgmtTitle: { fontSize: 17, fontWeight: "800", color: "#1a3c2e", marginBottom: 14 },
+  mgmtTitle: { fontSize: 17, fontWeight: "800", color: c.text, marginBottom: 14 },
   mgmtGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   mgmtCard: {
     width: (SCREEN_WIDTH - 40 - 12 * 2) / 3,
-    backgroundColor: "#ffffff",
+    backgroundColor: c.card,
     borderRadius: 16,
     padding: 14,
     alignItems: "center",
     gap: 10,
-    shadowColor: "#000",
+    borderWidth: 1,
+    borderColor: c.border,
+    shadowColor: c.shadowColor,
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
   },
   mgmtIconWrap: { width: 48, height: 48, borderRadius: 14, alignItems: "center", justifyContent: "center" },
-  mgmtLabel: { fontSize: 11, fontWeight: "700", color: "#1a3c2e", textAlign: "center" },
+  mgmtLabel: { fontSize: 11, fontWeight: "700", color: c.text, textAlign: "center" },
   fab: {
     position: "absolute",
     bottom: 90,
@@ -480,10 +491,10 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: "#16a34a",
+    backgroundColor: c.accent,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#16a34a",
+    shadowColor: c.accent,
     shadowOpacity: 0.4,
     shadowRadius: 10,
     elevation: 8,

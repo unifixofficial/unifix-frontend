@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useAppTheme } from "@/theme";
 
 type ModalVariant = "confirm" | "success" | "error" | "info";
 
@@ -47,6 +48,7 @@ export default function ConfirmModal({
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
+  const { colors } = useAppTheme();
   const backdropOpacity = useRef(new Animated.Value(0)).current;
   const scale = useRef(new Animated.Value(0.92)).current;
   const cardOpacity = useRef(new Animated.Value(0)).current;
@@ -78,12 +80,12 @@ export default function ConfirmModal({
 
   const confirmColor =
     variant === "error" || destructive
-      ? "#dc2626"
+      ? colors.danger
       : variant === "success"
-      ? "#16a34a"
+      ? colors.success
       : variant === "info"
-      ? "#0ea5e9"
-      : "#16a34a";
+      ? colors.info
+      : colors.accent;
 
   return (
     <Modal
@@ -96,11 +98,11 @@ export default function ConfirmModal({
       accessibilityViewIsModal
     >
       <Pressable style={styles.backdrop} onPress={handleBackdropPress}>
-        <Animated.View style={[styles.backdropFill, { opacity: backdropOpacity }]} />
+        <Animated.View style={[styles.backdropFill, { opacity: backdropOpacity, backgroundColor: colors.backdrop }]} />
       </Pressable>
 
       <View style={styles.centeredView} pointerEvents="box-none">
-        <Animated.View style={[styles.card, { opacity: cardOpacity, transform: [{ scale }] }]}>
+        <Animated.View style={[styles.card, { opacity: cardOpacity, transform: [{ scale }], backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}>
 {showIcon && (
             <View style={styles.iconWrap}>
               <View style={[styles.iconCircle, { backgroundColor: config.color + "18" }]}>
@@ -109,12 +111,12 @@ export default function ConfirmModal({
             </View>
           )}
 
-          <Text style={[styles.title, !showIcon && { paddingTop: 28 }]} accessibilityRole="header">
+          <Text style={[styles.title, { color: colors.text }, !showIcon && { paddingTop: 28 }]} accessibilityRole="header">
             {title}
           </Text>
-          <Text style={styles.message}>{message}</Text>
+          <Text style={[styles.message, { color: colors.textSecondary }]}>{message}</Text>
 
-          <View style={styles.divider} />
+          <View style={[styles.divider, { backgroundColor: colors.dividerLight }]} />
 
           <View style={styles.actions}>
             {!isSingleButton && (
@@ -127,9 +129,9 @@ export default function ConfirmModal({
                   accessibilityRole="button"
                   disabled={loading}
                 >
-                  <Text style={styles.cancelText}>{cancelText}</Text>
+                  <Text style={[styles.cancelText, { color: colors.textSecondary }]}>{cancelText}</Text>
                 </TouchableOpacity>
-                <View style={styles.actionDivider} />
+                <View style={[styles.actionDivider, { backgroundColor: colors.dividerLight }]} />
               </>
             )}
             <TouchableOpacity

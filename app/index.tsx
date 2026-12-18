@@ -4,8 +4,10 @@ import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Animated, StyleSheet, Text, View } from "react-native";
 import { authAPI } from "../services/api";
+import { useAppTheme } from "@/theme";
 
 function UnifixSplash() {
+  const { colors } = useAppTheme();
   const opacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -17,15 +19,15 @@ function UnifixSplash() {
   }, []);
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <Animated.Image
         source={require("../assets/1.png")}
         style={[styles.logo, { opacity }]}
         resizeMode="contain"
       />
       <View style={styles.footer}>
-        <Animated.Text style={[styles.from, { opacity }]}>from</Animated.Text>
-        <Animated.Text style={[styles.name, { opacity }]}>VCET</Animated.Text>
+        <Animated.Text style={[styles.from, { color: colors.textMuted, opacity }]}>from</Animated.Text>
+        <Animated.Text style={[styles.name, { color: colors.accent, opacity }]}>VCET</Animated.Text>
       </View>
     </View>
   );

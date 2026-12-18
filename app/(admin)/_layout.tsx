@@ -1,8 +1,10 @@
 import { Stack } from "expo-router";
+import { useAppTheme } from "@/theme";
 
 export default function AdminLayout() {
+  const { colors } = useAppTheme();
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Screen name="admin-dashboard" />
       <Stack.Screen name="AdminComplaintsScreen" />
       <Stack.Screen name="AdminHistoryScreen" />

@@ -1,7 +1,8 @@
 import { uploadPhotoViaBackend } from '@/services/photoUpload';
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
-import React, { memo, useCallback, useState } from "react";
+import React, { memo, useCallback, useMemo, useState } from "react";
+import { ThemeColors, useAppTheme } from "@/theme";
 import AttachmentPickerModal from "@/components/AttachmentPickerModal";
 
 import {
@@ -142,6 +143,8 @@ export default memo(function LostFoundSection({
   formatAgo,
 }: LostFoundSectionProps) {
   const insets = useSafeAreaInsets();
+  const { colors } = useAppTheme();
+  const s = useMemo(() => createStyles(colors), [colors]);
   const [handoverItem, setHandoverItem] = useState<LostItem | null>(null);
   const [handedToName, setHandedToName] = useState("");
   const [handoverLoading, setHandoverLoading] = useState(false);
@@ -449,18 +452,18 @@ await lostFoundAPI.postItem({
           style={s.addBtn}
           onPress={() => setShowPostSheet(true)}
         >
-          <Ionicons name="add" size={20} color="#fff" />
+          <Ionicons name="add" size={20} color={colors.white} />
         </TouchableOpacity>
       </View>
       {lfOffline && (
         <View
           style={{
-            backgroundColor: "#f59e0b",
+            backgroundColor: colors.warning,
             padding: 8,
             alignItems: "center",
           }}
         >
-          <Text style={{ color: "#fff", fontSize: 12, fontWeight: "600" }}>
+          <Text style={{ color: colors.white, fontSize: 12, fontWeight: "600" }}>
             {"You're offline, showing cached data"}
           </Text>
         </View>
@@ -501,7 +504,8 @@ await lostFoundAPI.postItem({
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            colors={["#16a34a"]}
+            colors={[colors.accent]}
+            tintColor={colors.accent}
           />
         }
       >
@@ -509,76 +513,76 @@ await lostFoundAPI.postItem({
           lfActiveTab === "claims" ? (
             <>
               <View style={[s.lfCard, { opacity: 0.6, padding: 16 }]}>
-                <View style={{ height: 20, width: "30%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 10 }} />
-                <View style={{ height: 13, width: "50%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 14 }} />
-                <View style={{ height: 13, width: "55%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 10 }} />
-                <View style={{ height: 13, width: "45%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 8 }} />
-                <View style={{ height: 13, width: "40%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 10 }} />
-                <View style={{ height: 11, width: "35%", backgroundColor: "#f1f5f9", borderRadius: 6 }} />
+                <View style={{ height: 20, width: "30%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 10 }} />
+                <View style={{ height: 13, width: "50%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 14 }} />
+                <View style={{ height: 13, width: "55%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 10 }} />
+                <View style={{ height: 13, width: "45%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 8 }} />
+                <View style={{ height: 13, width: "40%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 10 }} />
+                <View style={{ height: 11, width: "35%", backgroundColor: colors.surfaceAlt, borderRadius: 6 }} />
               </View>
               <View style={[s.lfCard, { opacity: 0.6, padding: 16 }]}>
-                <View style={{ height: 20, width: "30%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 10 }} />
-                <View style={{ height: 13, width: "50%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 14 }} />
-                <View style={{ height: 13, width: "55%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 10 }} />
-                <View style={{ height: 13, width: "45%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 8 }} />
-                <View style={{ height: 13, width: "40%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 10 }} />
-                <View style={{ height: 11, width: "35%", backgroundColor: "#f1f5f9", borderRadius: 6 }} />
+                <View style={{ height: 20, width: "30%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 10 }} />
+                <View style={{ height: 13, width: "50%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 14 }} />
+                <View style={{ height: 13, width: "55%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 10 }} />
+                <View style={{ height: 13, width: "45%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 8 }} />
+                <View style={{ height: 13, width: "40%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 10 }} />
+                <View style={{ height: 11, width: "35%", backgroundColor: colors.surfaceAlt, borderRadius: 6 }} />
               </View>
             </>
           ) : (
             <>
               <View style={[s.lfCard, { opacity: 0.6, padding: 16 }]}>
                 <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 12 }}>
-                  <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: "#f1f5f9", marginRight: 10 }} />
+                  <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surfaceAlt, marginRight: 10 }} />
                   <View style={{ flex: 1 }}>
-                    <View style={{ height: 14, width: "40%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 6 }} />
-                    <View style={{ height: 11, width: "30%", backgroundColor: "#f1f5f9", borderRadius: 6 }} />
+                    <View style={{ height: 14, width: "40%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 6 }} />
+                    <View style={{ height: 11, width: "30%", backgroundColor: colors.surfaceAlt, borderRadius: 6 }} />
                   </View>
-                  <View style={{ height: 22, width: 60, backgroundColor: "#f1f5f9", borderRadius: 8 }} />
+                  <View style={{ height: 22, width: 60, backgroundColor: colors.surfaceAlt, borderRadius: 8 }} />
                 </View>
-                <View style={{ height: 160, width: "100%", backgroundColor: "#f1f5f9", borderRadius: 12, marginBottom: 12 }} />
-                <View style={{ height: 16, width: "60%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 8 }} />
-                <View style={{ height: 20, width: "30%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 10 }} />
-                <View style={{ height: 13, width: "45%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 8 }} />
-                <View style={{ height: 13, width: "40%", backgroundColor: "#f1f5f9", borderRadius: 6 }} />
+                <View style={{ height: 160, width: "100%", backgroundColor: colors.surfaceAlt, borderRadius: 12, marginBottom: 12 }} />
+                <View style={{ height: 16, width: "60%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 8 }} />
+                <View style={{ height: 20, width: "30%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 10 }} />
+                <View style={{ height: 13, width: "45%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 8 }} />
+                <View style={{ height: 13, width: "40%", backgroundColor: colors.surfaceAlt, borderRadius: 6 }} />
               </View>
               <View style={[s.lfCard, { opacity: 0.6, padding: 16 }]}>
                 <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 12 }}>
-                  <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: "#f1f5f9", marginRight: 10 }} />
+                  <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surfaceAlt, marginRight: 10 }} />
                   <View style={{ flex: 1 }}>
-                    <View style={{ height: 14, width: "40%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 6 }} />
-                    <View style={{ height: 11, width: "30%", backgroundColor: "#f1f5f9", borderRadius: 6 }} />
+                    <View style={{ height: 14, width: "40%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 6 }} />
+                    <View style={{ height: 11, width: "30%", backgroundColor: colors.surfaceAlt, borderRadius: 6 }} />
                   </View>
-                  <View style={{ height: 22, width: 60, backgroundColor: "#f1f5f9", borderRadius: 8 }} />
+                  <View style={{ height: 22, width: 60, backgroundColor: colors.surfaceAlt, borderRadius: 8 }} />
                 </View>
-                <View style={{ height: 160, width: "100%", backgroundColor: "#f1f5f9", borderRadius: 12, marginBottom: 12 }} />
-                <View style={{ height: 16, width: "60%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 8 }} />
-                <View style={{ height: 20, width: "30%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 10 }} />
-                <View style={{ height: 13, width: "45%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 8 }} />
-                <View style={{ height: 13, width: "40%", backgroundColor: "#f1f5f9", borderRadius: 6 }} />
+                <View style={{ height: 160, width: "100%", backgroundColor: colors.surfaceAlt, borderRadius: 12, marginBottom: 12 }} />
+                <View style={{ height: 16, width: "60%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 8 }} />
+                <View style={{ height: 20, width: "30%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 10 }} />
+                <View style={{ height: 13, width: "45%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 8 }} />
+                <View style={{ height: 13, width: "40%", backgroundColor: colors.surfaceAlt, borderRadius: 6 }} />
               </View>
             </>
           )
         ) : lfActiveTab === "lostreports" &&
           (lfLoading ? (
             <View style={s.emptyState}>
-              <ActivityIndicator size="large" color="#16a34a" />
+              <ActivityIndicator size="large" color={colors.accent} />
             </View>
           ) : userLostReports.length === 0 ? (
             <View style={s.emptyState}>
               <View
                 style={[
                   s.emptyIconWrap,
-                  { backgroundColor: "#f0fdf4", borderColor: "#bbf7d0" },
+                  { backgroundColor: colors.accentSoft, borderColor: colors.accentBorder },
                 ]}
               >
-                <Ionicons name="cube-outline" size={40} color="#16a34a" />
+                <Ionicons name="cube-outline" size={40} color={colors.accent} />
               </View>
               <Text style={s.emptyStateTitle}>
                 {"You haven't reported any lost items"}
               </Text>
               <TouchableOpacity
-                style={[s.actionBtn, { backgroundColor: "#16a34a" }]}
+                style={[s.actionBtn, { backgroundColor: colors.accent }]}
                 onPress={() => setShowPostLostModal(true)}
               >
                 <Text style={s.actionBtnText}>+ Post Lost Report</Text>
@@ -612,7 +616,7 @@ await lostFoundAPI.postItem({
                       style={[
                         s.foundBadge,
                         item.status === "found" && {
-                          backgroundColor: "#2563eb",
+                          backgroundColor: colors.info,
                         },
                       ]}
                     >
@@ -636,7 +640,7 @@ await lostFoundAPI.postItem({
                       <Ionicons
                         name="search-outline"
                         size={40}
-                        color="#94a3b8"
+                        color={colors.textMuted}
                       />
                     </View>
                   )}
@@ -648,12 +652,12 @@ await lostFoundAPI.postItem({
                         {
                           alignSelf: "flex-start",
                           marginBottom: 8,
-                          backgroundColor: "#fef3c7",
-                          borderColor: "#fde68a",
+                          backgroundColor: colors.warningSoft,
+                          borderColor: colors.warningBorder,
                         },
                       ]}
                     >
-                      <Text style={[s.myPostBadgeText, { color: "#92400e" }]}>
+                      <Text style={[s.myPostBadgeText, { color: colors.warningText }]}>
                         {item.category}
                       </Text>
                     </View>
@@ -664,7 +668,7 @@ await lostFoundAPI.postItem({
                       <Ionicons
                         name="location-outline"
                         size={13}
-                        color="#374151"
+                        color={colors.textSecondary}
                       />
                       <Text style={s.lfLocText}>{item.locationLost}</Text>
                     </View>
@@ -672,12 +676,12 @@ await lostFoundAPI.postItem({
                       <Ionicons
                         name="calendar-outline"
                         size={13}
-                        color="#374151"
+                        color={colors.textSecondary}
                       />
                       <Text style={s.lfLocText}>Lost: {item.dateLost}</Text>
                     </View>
                     <View style={s.lfMetaRow}>
-                      <Ionicons name="call-outline" size={13} color="#16a34a" />
+                      <Ionicons name="call-outline" size={13} color={colors.accent} />
                       <Text style={s.lfCollectText}>{item.howToReach}</Text>
                     </View>
                     {item.isMyPost && (
@@ -706,7 +710,7 @@ await lostFoundAPI.postItem({
                             <Ionicons
                               name="checkmark-circle-outline"
                               size={16}
-                              color="#fff"
+                              color={colors.white}
                               style={{ marginRight: 6 }}
                             />
                             <Text style={s.handoverBtnText}>Mark as Found</Text>
@@ -717,7 +721,7 @@ await lostFoundAPI.postItem({
                           style={[
                             {
                               width: item.status === "found" ? "100%" : "48%",
-                              backgroundColor: "#dc2626",
+                              backgroundColor: colors.danger,
                               paddingVertical: 12,
                               borderRadius: 12,
                               flexDirection: "row",
@@ -730,18 +734,18 @@ await lostFoundAPI.postItem({
                           disabled={deletingReportId === item.id}
                         >
                           {deletingReportId === item.id ? (
-                            <ActivityIndicator size="small" color="#fff" />
+                            <ActivityIndicator size="small" color={colors.white} />
                           ) : (
                             <>
                               <Ionicons
                                 name="trash-outline"
                                 size={16}
-                                color="#fff"
+                                color={colors.white}
                                 style={{ marginRight: 6 }}
                               />
                               <Text
                                 style={{
-                                  color: "#fff",
+                                  color: colors.white,
                                   fontWeight: "700",
                                   fontSize: 15,
                                 }}
@@ -760,7 +764,7 @@ await lostFoundAPI.postItem({
                 style={[
                   s.actionBtn,
                   {
-                    backgroundColor: "#16a34a",
+                    backgroundColor: colors.accent,
                     alignSelf: "center",
                     marginTop: 8,
                   },
@@ -775,17 +779,17 @@ await lostFoundAPI.postItem({
       {!refreshing && lfActiveTab === "lost-history" &&
           (lfLoading ? (
             <View style={s.emptyState}>
-              <ActivityIndicator size="large" color="#f59e0b" />
+              <ActivityIndicator size="large" color={colors.warning} />
             </View>
           ) : lostReports.length === 0 ? (
             <View style={s.emptyState}>
               <View
                 style={[
                   s.emptyIconWrap,
-                  { backgroundColor: "#fffbeb", borderColor: "#fde68a" },
+                  { backgroundColor: colors.warningSoft, borderColor: colors.warningBorder },
                 ]}
               >
-                <Ionicons name="search-outline" size={40} color="#f59e0b" />
+                <Ionicons name="search-outline" size={40} color={colors.warning} />
               </View>
               <Text style={s.emptyStateTitle}>No lost reports yet</Text>
               <Text style={s.emptyStateSub}>
@@ -819,7 +823,7 @@ await lostFoundAPI.postItem({
                     style={[
                       s.foundBadge,
                       item.status === "found" && {
-                        backgroundColor: "#2563eb",
+                        backgroundColor: colors.info,
                       },
                     ]}
                   >
@@ -840,7 +844,7 @@ await lostFoundAPI.postItem({
                   </TouchableOpacity>
                 ) : (
                   <View style={s.lfImageEmpty}>
-                    <Ionicons name="search-outline" size={40} color="#94a3b8" />
+                    <Ionicons name="search-outline" size={40} color={colors.textMuted} />
                   </View>
                 )}
                 <View style={s.lfBody}>
@@ -851,12 +855,12 @@ await lostFoundAPI.postItem({
                       {
                         alignSelf: "flex-start",
                         marginBottom: 8,
-                        backgroundColor: "#fef3c7",
-                        borderColor: "#fde68a",
+                        backgroundColor: colors.warningSoft,
+                        borderColor: colors.warningBorder,
                       },
                     ]}
                   >
-                    <Text style={[s.myPostBadgeText, { color: "#92400e" }]}>
+                    <Text style={[s.myPostBadgeText, { color: colors.warningText }]}>
                       {item.category}
                     </Text>
                   </View>
@@ -867,7 +871,7 @@ await lostFoundAPI.postItem({
                     <Ionicons
                       name="location-outline"
                       size={13}
-                      color="#374151"
+                      color={colors.textSecondary}
                     />
                     <Text style={s.lfLocText}>{item.locationLost}</Text>
                   </View>
@@ -875,12 +879,12 @@ await lostFoundAPI.postItem({
                     <Ionicons
                       name="calendar-outline"
                       size={13}
-                      color="#374151"
+                      color={colors.textSecondary}
                     />
                     <Text style={s.lfLocText}>Lost: {item.dateLost}</Text>
                   </View>
                   <View style={s.lfMetaRow}>
-                    <Ionicons name="call-outline" size={13} color="#16a34a" />
+                    <Ionicons name="call-outline" size={13} color={colors.accent} />
                     <Text style={s.lfCollectText}>{item.howToReach}</Text>
                   </View>
                 </View>
@@ -892,7 +896,7 @@ await lostFoundAPI.postItem({
           (feedItems.length === 0 ? (
             <View style={s.emptyState}>
               <View style={s.emptyIconWrap}>
-                <Ionicons name="search-outline" size={40} color="#16a34a" />
+                <Ionicons name="search-outline" size={40} color={colors.accent} />
               </View>
               <Text style={s.emptyStateTitle}>No found items posted yet</Text>
               <TouchableOpacity
@@ -943,7 +947,7 @@ await lostFoundAPI.postItem({
                     </TouchableOpacity>
                   ) : (
                     <View style={s.lfImageEmpty}>
-                      <Ionicons name="cube-outline" size={40} color="#94a3b8" />
+                      <Ionicons name="cube-outline" size={40} color={colors.textMuted} />
                     </View>
                   )}
                   <View style={s.lfBody}>
@@ -955,7 +959,7 @@ await lostFoundAPI.postItem({
                       <Ionicons
                         name="location-outline"
                         size={13}
-                        color="#374151"
+                        color={colors.textSecondary}
                       />
                       <Text style={s.lfLocText}>
                         Room {item.roomNumber}
@@ -967,7 +971,7 @@ await lostFoundAPI.postItem({
                         <Ionicons
                           name="pin-outline"
                           size={13}
-                          color="#16a34a"
+                          color={colors.accent}
                         />
                         <Text style={s.lfCollectText}>
                           Collect from: {item.collectLocation}
@@ -979,7 +983,7 @@ await lostFoundAPI.postItem({
                         <Ionicons
                           name="checkmark-circle"
                           size={18}
-                          color="#16a34a"
+                          color={colors.accent}
                           style={{ marginRight: 8 }}
                         />
                         <Text style={s.handedText}>
@@ -1013,7 +1017,7 @@ await lostFoundAPI.postItem({
                 <Ionicons
                   name="checkmark-circle-outline"
                   size={40}
-                  color="#16a34a"
+                  color={colors.accent}
                 />
               </View>
               <Text style={s.emptyStateTitle}>No claims yet</Text>
@@ -1050,26 +1054,26 @@ await lostFoundAPI.postItem({
                   <Ionicons
                     name="checkmark-circle-outline"
                     size={20}
-                    color="#16a34a"
+                    color={colors.accent}
                   />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={s.lfTitle}>{item.itemName}</Text>
                   <Text style={s.lfDesc}>
-                    <Text style={{ color: "#94a3b8" }}>Handed by </Text>
-                    <Text style={{ fontWeight: "700", color: "#0f172a" }}>
+                    <Text style={{ color: colors.textMuted }}>Handed by </Text>
+                    <Text style={{ fontWeight: "700", color: colors.text }}>
                       {item.handedByName}
                     </Text>
                     {item.handedByRole ? (
-                      <Text style={{ color: "#64748b" }}>
+                      <Text style={{ color: colors.textSecondary }}>
                         {" "}
                         ({item.handedByRole})
                       </Text>
                     ) : null}
                   </Text>
                   <Text style={s.lfDesc}>
-                    <Text style={{ color: "#94a3b8" }}>Collected by </Text>
-                    <Text style={{ fontWeight: "700", color: "#0f172a" }}>
+                    <Text style={{ color: colors.textMuted }}>Collected by </Text>
+                    <Text style={{ fontWeight: "700", color: colors.text }}>
                       {item.handedToName}
                     </Text>
                   </Text>
@@ -1078,7 +1082,7 @@ await lostFoundAPI.postItem({
                       <Ionicons
                         name="location-outline"
                         size={12}
-                        color="#64748b"
+                        color={colors.textSecondary}
                       />
                       <Text style={s.lfLocText}>
                         Room {item.roomNumber}
@@ -1088,7 +1092,7 @@ await lostFoundAPI.postItem({
                   ) : null}
                   {item.collectLocation ? (
                     <View style={s.lfMetaRow}>
-                      <Ionicons name="pin-outline" size={12} color="#16a34a" />
+                      <Ionicons name="pin-outline" size={12} color={colors.accent} />
                       <Text style={s.lfCollectText}>
                         Handed at: {item.collectLocation}
                       </Text>
@@ -1097,7 +1101,7 @@ await lostFoundAPI.postItem({
                   <Text
                     style={{
                       fontSize: 11,
-                      color: "#94a3b8",
+                      color: colors.textMuted,
                       marginTop: 4,
                     }}
                   >
@@ -1143,7 +1147,7 @@ await lostFoundAPI.postItem({
             <TextInput
               style={s.handoverInput}
               placeholder="e.g. Shaho"
-              placeholderTextColor="#9ca3af"
+              placeholderTextColor={colors.textMuted}
               value={handedToName}
               onChangeText={(t) => {
                 setHandedToName(t);
@@ -1170,7 +1174,7 @@ await lostFoundAPI.postItem({
                 disabled={handoverLoading}
               >
                 {handoverLoading ? (
-                  <ActivityIndicator color="#fff" />
+                  <ActivityIndicator color={colors.white} />
                 ) : (
                   <Text style={s.handoverConfirmText}>Confirm</Text>
                 )}
@@ -1188,7 +1192,7 @@ await lostFoundAPI.postItem({
         onRequestClose={() => setShowPostSheet(false)}
       >
         <TouchableOpacity
-          style={{ flex: 1, backgroundColor: "rgba(15,23,42,0.5)" }}
+          style={{ flex: 1, backgroundColor: colors.modalBackdrop }}
           activeOpacity={1}
           onPress={() => setShowPostSheet(false)}
         >
@@ -1198,11 +1202,13 @@ await lostFoundAPI.postItem({
           >
             <View
               style={{
-                backgroundColor: "#fff",
+                backgroundColor: colors.modalBg,
                 borderTopLeftRadius: 24,
                 borderTopRightRadius: 24,
                 padding: 24,
                 paddingBottom: insets.bottom + 24,
+                borderTopWidth: 1,
+                borderColor: colors.border,
               }}
             >
               <View
@@ -1210,7 +1216,7 @@ await lostFoundAPI.postItem({
                   width: 36,
                   height: 4,
                   borderRadius: 2,
-                  backgroundColor: "#e2e8f0",
+                  backgroundColor: colors.border,
                   alignSelf: "center",
                   marginBottom: 20,
                 }}
@@ -1219,7 +1225,7 @@ await lostFoundAPI.postItem({
                 style={{
                   fontSize: 17,
                   fontWeight: "800",
-                  color: "#0f172a",
+                  color: colors.text,
                   marginBottom: 6,
                   textAlign: "center",
                 }}
@@ -1229,7 +1235,7 @@ await lostFoundAPI.postItem({
               <Text
                 style={{
                   fontSize: 13,
-                  color: "#64748b",
+                  color: colors.textSecondary,
                   textAlign: "center",
                   marginBottom: 24,
                 }}
@@ -1238,7 +1244,7 @@ await lostFoundAPI.postItem({
               </Text>
               <TouchableOpacity
                 style={{
-                  backgroundColor: "#f0fdf4",
+                  backgroundColor: colors.accentSoft,
                   borderRadius: 14,
                   padding: 18,
                   flexDirection: "row",
@@ -1246,7 +1252,7 @@ await lostFoundAPI.postItem({
                   gap: 14,
                   marginBottom: 12,
                   borderWidth: 1.5,
-                  borderColor: "#bbf7d0",
+                  borderColor: colors.accentBorder,
                 }}
                 onPress={() => {
                   setShowPostSheet(false);
@@ -1259,41 +1265,41 @@ await lostFoundAPI.postItem({
                     width: 44,
                     height: 44,
                     borderRadius: 12,
-                    backgroundColor: "#16a34a",
+                    backgroundColor: colors.accent,
                     alignItems: "center",
                     justifyContent: "center",
                   }}
                 >
-                  <Ionicons name="cube-outline" size={22} color="#fff" />
+                  <Ionicons name="cube-outline" size={22} color={colors.white} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text
                     style={{
                       fontSize: 15,
                       fontWeight: "700",
-                      color: "#0f172a",
+                      color: colors.text,
                     }}
                   >
                     Post Found Item
                   </Text>
                   <Text
-                    style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}
+                    style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}
                   >
                     I found something on campus
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
+                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
               </TouchableOpacity>
               <TouchableOpacity
                 style={{
-                  backgroundColor: "#fff7ed",
+                  backgroundColor: colors.warningSoft,
                   borderRadius: 14,
                   padding: 18,
                   flexDirection: "row",
                   alignItems: "center",
                   gap: 14,
                   borderWidth: 1.5,
-                  borderColor: "#fed7aa",
+                  borderColor: colors.warningBorder,
                 }}
                 onPress={() => {
                   setShowPostSheet(false);
@@ -1306,30 +1312,30 @@ await lostFoundAPI.postItem({
                     width: 44,
                     height: 44,
                     borderRadius: 12,
-                    backgroundColor: "#f97316",
+                    backgroundColor: colors.warning,
                     alignItems: "center",
                     justifyContent: "center",
                   }}
                 >
-                  <Ionicons name="search-outline" size={22} color="#fff" />
+                  <Ionicons name="search-outline" size={22} color={colors.white} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text
                     style={{
                       fontSize: 15,
                       fontWeight: "700",
-                      color: "#0f172a",
+                      color: colors.text,
                     }}
                   >
                     Post Lost Report
                   </Text>
                   <Text
-                    style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}
+                    style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}
                   >
                     I lost something on campus
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
+                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
               </TouchableOpacity>
             </View>
           </KeyboardAvoidingView>
@@ -1349,7 +1355,7 @@ await lostFoundAPI.postItem({
           style={{ flex: 1 }}
           behavior={Platform.OS === "ios" ? "padding" : "height"}
         >
-          <View style={{ flex: 1, backgroundColor: "#ffffff" }}>
+          <View style={{ flex: 1, backgroundColor: colors.bg }}>
             <View
               style={{
                 flexDirection: "row",
@@ -1358,9 +1364,9 @@ await lostFoundAPI.postItem({
                 paddingTop: insets.top + 14,
                 paddingHorizontal: 20,
                 paddingBottom: 14,
-                backgroundColor: "#ffffff",
+                backgroundColor: colors.headerBg,
                 borderBottomWidth: 1,
-                borderBottomColor: "#f1f5f9",
+                borderBottomColor: colors.border,
               }}
             >
               <TouchableOpacity
@@ -1372,15 +1378,15 @@ await lostFoundAPI.postItem({
                   width: 36,
                   height: 36,
                   borderRadius: 10,
-                  backgroundColor: "#f1f5f9",
+                  backgroundColor: colors.surfaceAlt,
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
-                <Ionicons name="arrow-back" size={18} color="#0f172a" />
+                <Ionicons name="arrow-back" size={18} color={colors.text} />
               </TouchableOpacity>
               <Text
-                style={{ fontSize: 16, fontWeight: "800", color: "#0f172a" }}
+                style={{ fontSize: 16, fontWeight: "800", color: colors.text }}
               >
                 Post Found Item
               </Text>
@@ -1398,12 +1404,12 @@ await lostFoundAPI.postItem({
             >
               <TouchableOpacity
                 style={{
-                  backgroundColor: "#f8fafc",
+                  backgroundColor: colors.inputBg,
                   borderRadius: 16,
                   overflow: "hidden",
                   minHeight: 200,
                   borderWidth: 1.5,
-                  borderColor: "#e2e8f0",
+                  borderColor: colors.inputBorder,
                   borderStyle: "dashed",
                 }}
                 onPress={handlePostFoundPickPhoto}
@@ -1422,7 +1428,7 @@ await lostFoundAPI.postItem({
                         width: 60,
                         height: 60,
                         borderRadius: 16,
-                        backgroundColor: "#f0fdf4",
+                        backgroundColor: colors.accentSoft,
                         alignItems: "center",
                         justifyContent: "center",
                         position: "relative",
@@ -1432,7 +1438,7 @@ await lostFoundAPI.postItem({
                       <Ionicons
                         name="camera-outline"
                         size={28}
-                        color="#16a34a"
+                        color={colors.accent}
                       />
                       <View
                         style={{
@@ -1442,19 +1448,19 @@ await lostFoundAPI.postItem({
                           width: 20,
                           height: 20,
                           borderRadius: 6,
-                          backgroundColor: "#16a34a",
+                          backgroundColor: colors.accent,
                           alignItems: "center",
                           justifyContent: "center",
                         }}
                       >
-                        <Ionicons name="add" size={13} color="#fff" />
+                        <Ionicons name="add" size={13} color={colors.white} />
                       </View>
                     </View>
                     <Text
                       style={{
                         fontSize: 16,
                         fontWeight: "700",
-                        color: "#0f172a",
+                        color: colors.text,
                       }}
                     >
                       Upload Image
@@ -1462,7 +1468,7 @@ await lostFoundAPI.postItem({
                     <Text
                       style={{
                         fontSize: 13,
-                        color: "#64748b",
+                        color: colors.textSecondary,
                         textAlign: "center",
                       }}
                     >
@@ -1470,7 +1476,7 @@ await lostFoundAPI.postItem({
                     </Text>
                     <View
                       style={{
-                        backgroundColor: "#16a34a",
+                        backgroundColor: colors.accent,
                         borderRadius: 10,
                         paddingVertical: 9,
                         paddingHorizontal: 22,
@@ -1479,7 +1485,7 @@ await lostFoundAPI.postItem({
                     >
                       <Text
                         style={{
-                          color: "#fff",
+                          color: colors.white,
                           fontSize: 13,
                           fontWeight: "700",
                         }}
@@ -1490,7 +1496,7 @@ await lostFoundAPI.postItem({
                     <Text
                       style={{
                         fontSize: 10,
-                        color: "#94a3b8",
+                        color: colors.textMuted,
                         fontWeight: "600",
                         letterSpacing: 0.3,
                         marginTop: 4,
@@ -1503,18 +1509,18 @@ await lostFoundAPI.postItem({
               </TouchableOpacity>
               <View
                 style={{
-                  backgroundColor: "#ffffff",
+                  backgroundColor: colors.card,
                   borderRadius: 14,
                   padding: 16,
                   borderWidth: 1.5,
-                  borderColor: "#f1f5f9",
+                  borderColor: colors.border,
                 }}
               >
                 <Text
                   style={{
                     fontSize: 15,
                     fontWeight: "800",
-                    color: "#0f172a",
+                    color: colors.text,
                     marginBottom: 14,
                     letterSpacing: -0.2,
                   }}
@@ -1525,7 +1531,7 @@ await lostFoundAPI.postItem({
                   style={{
                     fontSize: 13,
                     fontWeight: "600",
-                    color: "#374151",
+                    color: colors.text,
                     marginBottom: 8,
                     marginTop: 14,
                   }}
@@ -1534,17 +1540,17 @@ await lostFoundAPI.postItem({
                 </Text>
                 <TextInput
                   style={{
-                    backgroundColor: "#f8fafc",
+                    backgroundColor: colors.inputBg,
                     borderRadius: 12,
                     paddingHorizontal: 14,
                     paddingVertical: 13,
                     fontSize: 15,
-                    color: "#0f172a",
+                    color: colors.text,
                     borderWidth: 1.5,
-                    borderColor: "#e2e8f0",
+                    borderColor: colors.inputBorder,
                   }}
                   placeholder="e.g. Black Leather Wallet"
-                  placeholderTextColor="#9ca3af"
+                  placeholderTextColor={colors.textMuted}
                   value={postFoundItemName}
                   onChangeText={setPostFoundItemName}
                 />
@@ -1552,7 +1558,7 @@ await lostFoundAPI.postItem({
                   style={{
                     fontSize: 13,
                     fontWeight: "600",
-                    color: "#374151",
+                    color: colors.text,
                     marginBottom: 8,
                     marginTop: 14,
                   }}
@@ -1569,18 +1575,18 @@ await lostFoundAPI.postItem({
                       key={c}
                       style={[
                         {
-                          backgroundColor: "#f8fafc",
+                          backgroundColor: colors.surfaceAlt,
                           borderRadius: 20,
                           paddingHorizontal: 14,
                           paddingVertical: 8,
                           marginRight: 8,
                           borderWidth: 1.5,
-                          borderColor: "#e2e8f0",
+                          borderColor: colors.border,
                           marginBottom: 4,
                         },
                         postFoundCategory === c && {
-                          backgroundColor: "#f0fdf4",
-                          borderColor: "#16a34a",
+                          backgroundColor: colors.accentSoft,
+                          borderColor: colors.accent,
                         },
                       ]}
                       onPress={() => setPostFoundCategory(c)}
@@ -1589,11 +1595,11 @@ await lostFoundAPI.postItem({
                         style={[
                           {
                             fontSize: 13,
-                            color: "#374151",
+                            color: colors.text,
                             fontWeight: "500",
                           },
                           postFoundCategory === c && {
-                            color: "#16a34a",
+                            color: colors.accent,
                             fontWeight: "700",
                           },
                         ]}
@@ -1607,7 +1613,7 @@ await lostFoundAPI.postItem({
                   style={{
                     fontSize: 13,
                     fontWeight: "600",
-                    color: "#374151",
+                    color: colors.text,
                     marginBottom: 8,
                     marginTop: 14,
                   }}
@@ -1616,19 +1622,19 @@ await lostFoundAPI.postItem({
                 </Text>
                 <TextInput
                   style={{
-                    backgroundColor: "#f8fafc",
+                    backgroundColor: colors.inputBg,
                     borderRadius: 12,
                     paddingHorizontal: 14,
                     paddingVertical: 13,
                     fontSize: 15,
-                    color: "#0f172a",
+                    color: colors.text,
                     borderWidth: 1.5,
-                    borderColor: "#e2e8f0",
+                    borderColor: colors.inputBorder,
                     height: 80,
                     textAlignVertical: "top",
                   }}
                   placeholder="Describe color, brand, unique marks..."
-                  placeholderTextColor="#9ca3af"
+                  placeholderTextColor={colors.textMuted}
                   value={postFoundDescription}
                   onChangeText={setPostFoundDescription}
                   multiline
@@ -1637,18 +1643,18 @@ await lostFoundAPI.postItem({
               </View>
               <View
                 style={{
-                  backgroundColor: "#ffffff",
+                  backgroundColor: colors.card,
                   borderRadius: 14,
                   padding: 16,
                   borderWidth: 1.5,
-                  borderColor: "#f1f5f9",
+                  borderColor: colors.border,
                 }}
               >
                 <Text
                   style={{
                     fontSize: 15,
                     fontWeight: "800",
-                    color: "#0f172a",
+                    color: colors.text,
                     marginBottom: 14,
                     letterSpacing: -0.2,
                   }}
@@ -1659,7 +1665,7 @@ await lostFoundAPI.postItem({
                   style={{
                     fontSize: 13,
                     fontWeight: "600",
-                    color: "#374151",
+                    color: colors.text,
                     marginBottom: 8,
                     marginTop: 14,
                   }}
@@ -1671,19 +1677,19 @@ await lostFoundAPI.postItem({
                     {
                       flexDirection: "row",
                       alignItems: "center",
-                      backgroundColor: "#f8fafc",
+                      backgroundColor: colors.inputBg,
                       borderRadius: 12,
                       paddingHorizontal: 14,
                       paddingVertical: 13,
                       borderWidth: 1.5,
-                      borderColor: "#e2e8f0",
+                      borderColor: colors.inputBorder,
                     },
                     postFoundResolvedRoom
-                      ? { borderColor: "#16a34a", backgroundColor: "#f0fdf4" }
+                      ? { borderColor: colors.accent, backgroundColor: colors.accentSoft }
                       : postFoundRoomError
                         ? {
-                            borderColor: "#ef4444",
-                            backgroundColor: "#fef2f2",
+                            borderColor: colors.danger,
+                            backgroundColor: colors.dangerSoft,
                           }
                         : null,
                   ]}
@@ -1691,13 +1697,13 @@ await lostFoundAPI.postItem({
                   <Ionicons
                     name="location-outline"
                     size={16}
-                    color={postFoundResolvedRoom ? "#16a34a" : "#94a3b8"}
+                    color={postFoundResolvedRoom ? colors.accent : colors.textMuted}
                     style={{ marginRight: 8 }}
                   />
                   <TextInput
-                    style={{ flex: 1, fontSize: 15, color: "#0f172a" }}
+                    style={{ flex: 1, fontSize: 15, color: colors.text }}
                     placeholder="e.g. 319, 214, 003A"
-                    placeholderTextColor="#9ca3af"
+                    placeholderTextColor={colors.textMuted}
                     value={postFoundRoomInput}
                     onChangeText={handlePostFoundRoomInput}
                     autoCapitalize="characters"
@@ -1709,24 +1715,24 @@ await lostFoundAPI.postItem({
                     style={{
                       flexDirection: "row",
                       alignItems: "center",
-                      backgroundColor: "#f0fdf4",
+                      backgroundColor: colors.accentSoft,
                       borderRadius: 10,
                       padding: 11,
                       marginTop: 8,
                       borderWidth: 1,
-                      borderColor: "#bbf7d0",
+                      borderColor: colors.accentBorder,
                     }}
                   >
                     <Ionicons
                       name="checkmark-circle"
                       size={14}
-                      color="#16a34a"
+                      color={colors.accent}
                       style={{ marginRight: 6 }}
                     />
                     <Text
                       style={{
                         fontSize: 13,
-                        color: "#16a34a",
+                        color: colors.accent,
                         fontWeight: "600",
                       }}
                     >
@@ -1739,24 +1745,24 @@ await lostFoundAPI.postItem({
                     style={{
                       flexDirection: "row",
                       alignItems: "center",
-                      backgroundColor: "#fef2f2",
+                      backgroundColor: colors.dangerSoft,
                       borderRadius: 10,
                       padding: 10,
                       marginTop: 8,
                       borderWidth: 1,
-                      borderColor: "#fecaca",
+                      borderColor: colors.dangerBorder,
                     }}
                   >
                     <Ionicons
                       name="alert-circle-outline"
                       size={13}
-                      color="#dc2626"
+                      color={colors.danger}
                       style={{ marginRight: 5 }}
                     />
                     <Text
                       style={{
                         fontSize: 12,
-                        color: "#dc2626",
+                        color: colors.danger,
                         fontWeight: "500",
                       }}
                     >
@@ -1768,7 +1774,7 @@ await lostFoundAPI.postItem({
                   style={{
                     fontSize: 13,
                     fontWeight: "600",
-                    color: "#374151",
+                    color: colors.text,
                     marginBottom: 8,
                     marginTop: 14,
                   }}
@@ -1777,19 +1783,19 @@ await lostFoundAPI.postItem({
                 </Text>
                 <TextInput
                   style={{
-                    backgroundColor: "#f8fafc",
+                    backgroundColor: colors.inputBg,
                     borderRadius: 12,
                     paddingHorizontal: 14,
                     paddingVertical: 13,
                     fontSize: 15,
-                    color: "#0f172a",
+                    color: colors.text,
                     borderWidth: 1.5,
-                    borderColor: "#e2e8f0",
+                    borderColor: colors.inputBorder,
                     height: 80,
                     textAlignVertical: "top",
                   }}
                   placeholder="e.g., Room 214 after 2PM, or Staff Room 501"
-                  placeholderTextColor="#9ca3af"
+                  placeholderTextColor={colors.textMuted}
                   value={postFoundCollectLocation}
                   onChangeText={setPostFoundCollectLocation}
                   multiline
@@ -1801,22 +1807,22 @@ await lostFoundAPI.postItem({
                   style={{
                     flexDirection: "row",
                     alignItems: "center",
-                    backgroundColor: "#fef2f2",
+                    backgroundColor: colors.dangerSoft,
                     borderRadius: 10,
                     padding: 12,
                     borderWidth: 1,
-                    borderColor: "#fecaca",
+                    borderColor: colors.dangerBorder,
                   }}
                 >
                   <Ionicons
                     name="alert-circle-outline"
                     size={15}
-                    color="#dc2626"
+                    color={colors.danger}
                     style={{ marginRight: 6 }}
                   />
                   <Text
                     style={{
-                      color: "#dc2626",
+                      color: colors.danger,
                       fontSize: 13,
                       fontWeight: "500",
                       flex: 1,
@@ -1829,7 +1835,7 @@ await lostFoundAPI.postItem({
               <TouchableOpacity
                 style={[
                   {
-                    backgroundColor: "#16a34a",
+                    backgroundColor: colors.accent,
                     borderRadius: 12,
                     paddingVertical: 15,
                     alignItems: "center",
@@ -1848,10 +1854,10 @@ await lostFoundAPI.postItem({
                       gap: 10,
                     }}
                   >
-                    <ActivityIndicator color="#fff" />
+                    <ActivityIndicator color={colors.white} />
                     <Text
                       style={{
-                        color: "#fff",
+                        color: colors.white,
                         fontSize: 15,
                         fontWeight: "700",
                       }}
@@ -1863,7 +1869,7 @@ await lostFoundAPI.postItem({
                   </View>
                 ) : (
                   <Text
-                    style={{ color: "#fff", fontSize: 15, fontWeight: "700" }}
+                    style={{ color: colors.white, fontSize: 15, fontWeight: "700" }}
                   >
                     Submit Found Item
                   </Text>
@@ -1873,7 +1879,7 @@ await lostFoundAPI.postItem({
                 style={{
                   textAlign: "center",
                   fontSize: 11,
-                  color: "#94a3b8",
+                  color: colors.textMuted,
                   lineHeight: 18,
                   paddingHorizontal: 10,
                 }}
@@ -1898,7 +1904,7 @@ await lostFoundAPI.postItem({
           style={{ flex: 1 }}
           behavior={Platform.OS === "ios" ? "padding" : "height"}
         >
-          <View style={{ flex: 1, backgroundColor: "#ffffff" }}>
+          <View style={{ flex: 1, backgroundColor: colors.bg }}>
             <View
               style={{
                 flexDirection: "row",
@@ -1907,9 +1913,9 @@ await lostFoundAPI.postItem({
                 paddingTop: insets.top + 14,
                 paddingHorizontal: 20,
                 paddingBottom: 14,
-                backgroundColor: "#ffffff",
+                backgroundColor: colors.headerBg,
                 borderBottomWidth: 1,
-                borderBottomColor: "#f1f5f9",
+                borderBottomColor: colors.border,
               }}
             >
               <TouchableOpacity
@@ -1921,15 +1927,15 @@ await lostFoundAPI.postItem({
                   width: 36,
                   height: 36,
                   borderRadius: 10,
-                  backgroundColor: "#f1f5f9",
+                  backgroundColor: colors.surfaceAlt,
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
-                <Ionicons name="arrow-back" size={18} color="#0f172a" />
+                <Ionicons name="arrow-back" size={18} color={colors.text} />
               </TouchableOpacity>
               <Text
-                style={{ fontSize: 16, fontWeight: "800", color: "#0f172a" }}
+                style={{ fontSize: 16, fontWeight: "800", color: colors.text }}
               >
                 Post Lost Report
               </Text>
@@ -1946,12 +1952,12 @@ await lostFoundAPI.postItem({
             >
               <TouchableOpacity
                 style={{
-                  backgroundColor: "#f8fafc",
+                  backgroundColor: colors.inputBg,
                   borderRadius: 16,
                   overflow: "hidden",
                   minHeight: 200,
                   borderWidth: 1.5,
-                  borderColor: "#e2e8f0",
+                  borderColor: colors.inputBorder,
                   borderStyle: "dashed",
                 }}
                 onPress={handlePostLostPickPhoto}
@@ -1970,7 +1976,7 @@ await lostFoundAPI.postItem({
                         width: 60,
                         height: 60,
                         borderRadius: 16,
-                        backgroundColor: "#f0fdf4",
+                        backgroundColor: colors.accentSoft,
                         alignItems: "center",
                         justifyContent: "center",
                         position: "relative",
@@ -1980,7 +1986,7 @@ await lostFoundAPI.postItem({
                       <Ionicons
                         name="camera-outline"
                         size={28}
-                        color="#16a34a"
+                        color={colors.accent}
                       />
                       <View
                         style={{
@@ -1990,19 +1996,19 @@ await lostFoundAPI.postItem({
                           width: 20,
                           height: 20,
                           borderRadius: 6,
-                          backgroundColor: "#16a34a",
+                          backgroundColor: colors.accent,
                           alignItems: "center",
                           justifyContent: "center",
                         }}
                       >
-                        <Ionicons name="add" size={13} color="#fff" />
+                        <Ionicons name="add" size={13} color={colors.white} />
                       </View>
                     </View>
                     <Text
                       style={{
                         fontSize: 16,
                         fontWeight: "700",
-                        color: "#0f172a",
+                        color: colors.text,
                       }}
                     >
                       Upload Image (Optional)
@@ -2010,7 +2016,7 @@ await lostFoundAPI.postItem({
                     <Text
                       style={{
                         fontSize: 13,
-                        color: "#64748b",
+                        color: colors.textSecondary,
                         textAlign: "center",
                       }}
                     >
@@ -2018,7 +2024,7 @@ await lostFoundAPI.postItem({
                     </Text>
                     <View
                       style={{
-                        backgroundColor: "#16a34a",
+                        backgroundColor: colors.accent,
                         borderRadius: 10,
                         paddingVertical: 9,
                         paddingHorizontal: 22,
@@ -2027,7 +2033,7 @@ await lostFoundAPI.postItem({
                     >
                       <Text
                         style={{
-                          color: "#fff",
+                          color: colors.white,
                           fontSize: 13,
                           fontWeight: "700",
                         }}
@@ -2038,7 +2044,7 @@ await lostFoundAPI.postItem({
                     <Text
                       style={{
                         fontSize: 10,
-                        color: "#94a3b8",
+                        color: colors.textMuted,
                         fontWeight: "600",
                         letterSpacing: 0.3,
                         marginTop: 4,
@@ -2051,18 +2057,18 @@ await lostFoundAPI.postItem({
               </TouchableOpacity>
               <View
                 style={{
-                  backgroundColor: "#ffffff",
+                  backgroundColor: colors.card,
                   borderRadius: 14,
                   padding: 16,
                   borderWidth: 1.5,
-                  borderColor: "#f1f5f9",
+                  borderColor: colors.border,
                 }}
               >
                 <Text
                   style={{
                     fontSize: 15,
                     fontWeight: "800",
-                    color: "#0f172a",
+                    color: colors.text,
                     marginBottom: 14,
                     letterSpacing: -0.2,
                   }}
@@ -2073,7 +2079,7 @@ await lostFoundAPI.postItem({
                   style={{
                     fontSize: 13,
                     fontWeight: "600",
-                    color: "#374151",
+                    color: colors.text,
                     marginBottom: 8,
                     marginTop: 14,
                   }}
@@ -2082,17 +2088,17 @@ await lostFoundAPI.postItem({
                 </Text>
                 <TextInput
                   style={{
-                    backgroundColor: "#f8fafc",
+                    backgroundColor: colors.inputBg,
                     borderRadius: 12,
                     paddingHorizontal: 14,
                     paddingVertical: 13,
                     fontSize: 15,
-                    color: "#0f172a",
+                    color: colors.text,
                     borderWidth: 1.5,
-                    borderColor: "#e2e8f0",
+                    borderColor: colors.inputBorder,
                   }}
                   placeholder="e.g. Black iPhone 14"
-                  placeholderTextColor="#9ca3af"
+                  placeholderTextColor={colors.textMuted}
                   value={postLostItemName}
                   onChangeText={setPostLostItemName}
                 />
@@ -2100,7 +2106,7 @@ await lostFoundAPI.postItem({
                   style={{
                     fontSize: 13,
                     fontWeight: "600",
-                    color: "#374151",
+                    color: colors.text,
                     marginBottom: 8,
                     marginTop: 14,
                   }}
@@ -2117,18 +2123,18 @@ await lostFoundAPI.postItem({
                       key={c}
                       style={[
                         {
-                          backgroundColor: "#f8fafc",
+                          backgroundColor: colors.surfaceAlt,
                           borderRadius: 20,
                           paddingHorizontal: 14,
                           paddingVertical: 8,
                           marginRight: 8,
                           borderWidth: 1.5,
-                          borderColor: "#e2e8f0",
+                          borderColor: colors.border,
                           marginBottom: 4,
                         },
                         postLostCategory === c && {
-                          backgroundColor: "#f0fdf4",
-                          borderColor: "#16a34a",
+                          backgroundColor: colors.accentSoft,
+                          borderColor: colors.accent,
                         },
                       ]}
                       onPress={() => setPostLostCategory(c)}
@@ -2137,11 +2143,11 @@ await lostFoundAPI.postItem({
                         style={[
                           {
                             fontSize: 13,
-                            color: "#374151",
+                            color: colors.text,
                             fontWeight: "500",
                           },
                           postLostCategory === c && {
-                            color: "#16a34a",
+                            color: colors.accent,
                             fontWeight: "700",
                           },
                         ]}
@@ -2155,7 +2161,7 @@ await lostFoundAPI.postItem({
                   style={{
                     fontSize: 13,
                     fontWeight: "600",
-                    color: "#374151",
+                    color: colors.text,
                     marginBottom: 8,
                     marginTop: 14,
                   }}
@@ -2164,19 +2170,19 @@ await lostFoundAPI.postItem({
                 </Text>
                 <TextInput
                   style={{
-                    backgroundColor: "#f8fafc",
+                    backgroundColor: colors.inputBg,
                     borderRadius: 12,
                     paddingHorizontal: 14,
                     paddingVertical: 13,
                     fontSize: 15,
-                    color: "#0f172a",
+                    color: colors.text,
                     borderWidth: 1.5,
-                    borderColor: "#e2e8f0",
+                    borderColor: colors.inputBorder,
                     height: 80,
                     textAlignVertical: "top",
                   }}
                   placeholder="Color, brand, model, any unique marks..."
-                  placeholderTextColor="#9ca3af"
+                  placeholderTextColor={colors.textMuted}
                   value={postLostDescription}
                   onChangeText={setPostLostDescription}
                   multiline
@@ -2185,18 +2191,18 @@ await lostFoundAPI.postItem({
               </View>
               <View
                 style={{
-                  backgroundColor: "#ffffff",
+                  backgroundColor: colors.card,
                   borderRadius: 14,
                   padding: 16,
                   borderWidth: 1.5,
-                  borderColor: "#f1f5f9",
+                  borderColor: colors.border,
                 }}
               >
                 <Text
                   style={{
                     fontSize: 15,
                     fontWeight: "800",
-                    color: "#0f172a",
+                    color: colors.text,
                     marginBottom: 14,
                     letterSpacing: -0.2,
                   }}
@@ -2207,7 +2213,7 @@ await lostFoundAPI.postItem({
                   style={{
                     fontSize: 13,
                     fontWeight: "600",
-                    color: "#374151",
+                    color: colors.text,
                     marginBottom: 8,
                     marginTop: 14,
                   }}
@@ -2219,19 +2225,19 @@ await lostFoundAPI.postItem({
                     {
                       flexDirection: "row",
                       alignItems: "center",
-                      backgroundColor: "#f8fafc",
+                      backgroundColor: colors.inputBg,
                       borderRadius: 12,
                       paddingHorizontal: 14,
                       paddingVertical: 13,
                       borderWidth: 1.5,
-                      borderColor: "#e2e8f0",
+                      borderColor: colors.inputBorder,
                     },
                     postLostResolvedRoom
-                      ? { borderColor: "#16a34a", backgroundColor: "#f0fdf4" }
+                      ? { borderColor: colors.accent, backgroundColor: colors.accentSoft }
                       : postLostRoomError
                         ? {
-                            borderColor: "#dc2626",
-                            backgroundColor: "#fef2f2",
+                            borderColor: colors.danger,
+                            backgroundColor: colors.dangerSoft,
                           }
                         : null,
                   ]}
@@ -2239,13 +2245,13 @@ await lostFoundAPI.postItem({
                   <Ionicons
                     name="location-outline"
                     size={16}
-                    color={postLostResolvedRoom ? "#16a34a" : "#94a3b8"}
+                    color={postLostResolvedRoom ? colors.accent : colors.textMuted}
                     style={{ marginRight: 8 }}
                   />
                   <TextInput
-                    style={{ flex: 1, fontSize: 15, color: "#0f172a" }}
+                    style={{ flex: 1, fontSize: 15, color: colors.text }}
                     placeholder="e.g. 319, 214, 003A"
-                    placeholderTextColor="#9ca3af"
+                    placeholderTextColor={colors.textMuted}
                     value={postLostRoomInput}
                     onChangeText={handlePostLostRoomInput}
                     autoCapitalize="characters"
@@ -2257,24 +2263,24 @@ await lostFoundAPI.postItem({
                     style={{
                       flexDirection: "row",
                       alignItems: "center",
-                      backgroundColor: "#f0fdf4",
+                      backgroundColor: colors.accentSoft,
                       borderRadius: 10,
                       padding: 11,
                       marginTop: 8,
                       borderWidth: 1,
-                      borderColor: "#bbf7d0",
+                      borderColor: colors.accentBorder,
                     }}
                   >
                     <Ionicons
                       name="checkmark-circle"
                       size={14}
-                      color="#16a34a"
+                      color={colors.accent}
                       style={{ marginRight: 6 }}
                     />
                     <Text
                       style={{
                         fontSize: 13,
-                        color: "#16a34a",
+                        color: colors.accent,
                         fontWeight: "600",
                       }}
                     >
@@ -2287,24 +2293,24 @@ await lostFoundAPI.postItem({
                     style={{
                       flexDirection: "row",
                       alignItems: "center",
-                      backgroundColor: "#fef2f2",
+                      backgroundColor: colors.dangerSoft,
                       borderRadius: 10,
                       padding: 10,
                       marginTop: 8,
                       borderWidth: 1,
-                      borderColor: "#fecaca",
+                      borderColor: colors.dangerBorder,
                     }}
                   >
                     <Ionicons
                       name="alert-circle-outline"
                       size={13}
-                      color="#dc2626"
+                      color={colors.danger}
                       style={{ marginRight: 5 }}
                     />
                     <Text
                       style={{
                         fontSize: 12,
-                        color: "#dc2626",
+                        color: colors.danger,
                         fontWeight: "500",
                       }}
                     >
@@ -2316,7 +2322,7 @@ await lostFoundAPI.postItem({
                   style={{
                     fontSize: 13,
                     fontWeight: "600",
-                    color: "#374151",
+                    color: colors.text,
                     marginBottom: 8,
                     marginTop: 14,
                   }}
@@ -2326,19 +2332,19 @@ await lostFoundAPI.postItem({
                 <TextInput
                   style={[
                     {
-                      backgroundColor: "#f8fafc",
+                      backgroundColor: colors.inputBg,
                       borderRadius: 12,
                       paddingHorizontal: 14,
                       paddingVertical: 13,
                       fontSize: 15,
-                      color: "#0f172a",
+                      color: colors.text,
                       borderWidth: 1.5,
-                      borderColor: "#e2e8f0",
+                      borderColor: colors.inputBorder,
                     },
-                    postLostDateError ? { borderColor: "#dc2626" } : null,
+                    postLostDateError ? { borderColor: colors.danger } : null,
                   ]}
                   placeholder="DD/MM/YYYY"
-                  placeholderTextColor="#9ca3af"
+                  placeholderTextColor={colors.textMuted}
                   value={postLostDateLost}
                   onChangeText={handlePostLostDateInput}
                   keyboardType="numeric"
@@ -2349,24 +2355,24 @@ await lostFoundAPI.postItem({
                     style={{
                       flexDirection: "row",
                       alignItems: "center",
-                      backgroundColor: "#fef2f2",
+                      backgroundColor: colors.dangerSoft,
                       borderRadius: 10,
                       padding: 10,
                       marginTop: 8,
                       borderWidth: 1,
-                      borderColor: "#fecaca",
+                      borderColor: colors.dangerBorder,
                     }}
                   >
                     <Ionicons
                       name="alert-circle-outline"
                       size={13}
-                      color="#dc2626"
+                      color={colors.danger}
                       style={{ marginRight: 5 }}
                     />
                     <Text
                       style={{
                         fontSize: 12,
-                        color: "#dc2626",
+                        color: colors.danger,
                         fontWeight: "500",
                       }}
                     >
@@ -2377,18 +2383,18 @@ await lostFoundAPI.postItem({
               </View>
               <View
                 style={{
-                  backgroundColor: "#ffffff",
+                  backgroundColor: colors.card,
                   borderRadius: 14,
                   padding: 16,
                   borderWidth: 1.5,
-                  borderColor: "#f1f5f9",
+                  borderColor: colors.border,
                 }}
               >
                 <Text
                   style={{
                     fontSize: 15,
                     fontWeight: "800",
-                    color: "#0f172a",
+                    color: colors.text,
                     marginBottom: 14,
                     letterSpacing: -0.2,
                   }}
@@ -2399,7 +2405,7 @@ await lostFoundAPI.postItem({
                   style={{
                     fontSize: 13,
                     fontWeight: "600",
-                    color: "#374151",
+                    color: colors.text,
                     marginBottom: 8,
                     marginTop: 14,
                   }}
@@ -2408,19 +2414,19 @@ await lostFoundAPI.postItem({
                 </Text>
                 <TextInput
                   style={{
-                    backgroundColor: "#f8fafc",
+                    backgroundColor: colors.inputBg,
                     borderRadius: 12,
                     paddingHorizontal: 14,
                     paddingVertical: 13,
                     fontSize: 15,
-                    color: "#0f172a",
+                    color: colors.text,
                     borderWidth: 1.5,
-                    borderColor: "#e2e8f0",
+                    borderColor: colors.inputBorder,
                     height: 80,
                     textAlignVertical: "top",
                   }}
                   placeholder="e.g. Call 9876543210, or find me in Classroom 319"
-                  placeholderTextColor="#9ca3af"
+                  placeholderTextColor={colors.textMuted}
                   value={postLostHowToReach}
                   onChangeText={setPostLostHowToReach}
                   multiline
@@ -2432,22 +2438,22 @@ await lostFoundAPI.postItem({
                   style={{
                     flexDirection: "row",
                     alignItems: "center",
-                    backgroundColor: "#fef2f2",
+                    backgroundColor: colors.dangerSoft,
                     borderRadius: 10,
                     padding: 12,
                     borderWidth: 1,
-                    borderColor: "#fecaca",
+                    borderColor: colors.dangerBorder,
                   }}
                 >
                   <Ionicons
                     name="alert-circle-outline"
                     size={15}
-                    color="#dc2626"
+                    color={colors.danger}
                     style={{ marginRight: 6 }}
                   />
                   <Text
                     style={{
-                      color: "#dc2626",
+                      color: colors.danger,
                       fontSize: 13,
                       fontWeight: "500",
                       flex: 1,
@@ -2460,7 +2466,7 @@ await lostFoundAPI.postItem({
               <TouchableOpacity
                 style={[
                   {
-                    backgroundColor: "#16a34a",
+                    backgroundColor: colors.accent,
                     borderRadius: 12,
                     paddingVertical: 15,
                     alignItems: "center",
@@ -2479,10 +2485,10 @@ await lostFoundAPI.postItem({
                       gap: 10,
                     }}
                   >
-                    <ActivityIndicator color="#fff" />
+                    <ActivityIndicator color={colors.white} />
                     <Text
                       style={{
-                        color: "#fff",
+                        color: colors.white,
                         fontSize: 15,
                         fontWeight: "700",
                       }}
@@ -2494,7 +2500,7 @@ await lostFoundAPI.postItem({
                   </View>
                 ) : (
                   <Text
-                    style={{ color: "#fff", fontSize: 15, fontWeight: "700" }}
+                    style={{ color: colors.white, fontSize: 15, fontWeight: "700" }}
                   >
                     Post Lost Report
                   </Text>
@@ -2520,35 +2526,35 @@ await lostFoundAPI.postItem({
   );
 });
 
-const s = StyleSheet.create({
-    fullTab: { flex: 1 },
+const createStyles = (c: ThemeColors) => StyleSheet.create({
+    fullTab: { flex: 1, backgroundColor: c.bg },
     tabHeader: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
       paddingHorizontal: 20,
       paddingVertical: 14,
-      backgroundColor: "#ffffff",
+      backgroundColor: c.headerBg,
       borderBottomWidth: 1,
-      borderBottomColor: "#f1f5f9",
+      borderBottomColor: c.border,
     },
-    tabHeaderTitle: { fontSize: 17, fontWeight: "800", color: "#0f172a" },
+    tabHeaderTitle: { fontSize: 17, fontWeight: "800", color: c.text },
     addBtn: {
       width: 32,
       height: 32,
       borderRadius: 10,
-      backgroundColor: "#16a34a",
+      backgroundColor: c.accent,
       alignItems: "center",
       justifyContent: "center",
     },
     segmentRow: {
       flexDirection: "row",
-      backgroundColor: "#f8fafc",
+      backgroundColor: c.surfaceAlt,
       margin: 16,
       borderRadius: 10,
       padding: 3,
       borderWidth: 1.5,
-      borderColor: "#e2e8f0",
+      borderColor: c.border,
     },
     segmentBtn: {
       flex: 1,
@@ -2557,54 +2563,56 @@ const s = StyleSheet.create({
       alignItems: "center",
     },
     segmentBtnActive: {
-      backgroundColor: "#ffffff",
-      shadowColor: "#000",
+      backgroundColor: c.card,
+      shadowColor: c.shadow,
       shadowOffset: { width: 0, height: 1 },
       shadowOpacity: 0.06,
       shadowRadius: 4,
       elevation: 2,
     },
-    segmentBtnText: { fontSize: 13, fontWeight: "600", color: "#94a3b8" },
-    segmentBtnTextActive: { color: "#0f172a", fontWeight: "700" },
+    segmentBtnText: { fontSize: 13, fontWeight: "600", color: c.textMuted },
+    segmentBtnTextActive: { color: c.text, fontWeight: "700" },
     tabContainer: { padding: 16, gap: 12 },
     emptyState: { alignItems: "center", paddingTop: 60, paddingBottom: 20 },
     emptyIconWrap: {
       width: 80,
       height: 80,
       borderRadius: 20,
-      backgroundColor: "#f0fdf4",
+      backgroundColor: c.accentSoft,
       alignItems: "center",
       justifyContent: "center",
       marginBottom: 12,
+      borderWidth: 1.5,
+      borderColor: c.accentBorder,
     },
     emptyStateTitle: {
       fontSize: 17,
       fontWeight: "700",
-      color: "#374151",
+      color: c.text,
       marginBottom: 6,
     },
     emptyStateSub: {
       fontSize: 13,
-      color: "#94a3b8",
+      color: c.textMuted,
       textAlign: "center",
       lineHeight: 20,
       marginBottom: 20,
     },
     actionBtn: {
-      backgroundColor: "#16a34a",
+      backgroundColor: c.accent,
       borderRadius: 10,
       paddingVertical: 12,
       paddingHorizontal: 28,
       marginTop: 8,
     },
-    actionBtnText: { color: "#fff", fontSize: 14, fontWeight: "700" },
+    actionBtnText: { color: c.white, fontSize: 14, fontWeight: "700" },
     lfCard: {
-      backgroundColor: "#ffffff",
+      backgroundColor: c.card,
       borderRadius: 14,
       overflow: "hidden",
       borderWidth: 1.5,
-      borderColor: "#f1f5f9",
-      shadowColor: "#000",
+      borderColor: c.border,
+      shadowColor: c.shadow,
       shadowOffset: { width: 0, height: 2 },
       shadowOpacity: 0.05,
       shadowRadius: 8,
@@ -2620,32 +2628,32 @@ const s = StyleSheet.create({
       width: 36,
       height: 36,
       borderRadius: 10,
-      backgroundColor: "#f0fdf4",
+      backgroundColor: c.accentSoft,
       borderWidth: 1.5,
-      borderColor: "#bbf7d0",
+      borderColor: c.accentBorder,
       alignItems: "center",
       justifyContent: "center",
     },
-    lfAvatarText: { fontSize: 14, fontWeight: "700", color: "#16a34a" },
-    lfPosterName: { fontSize: 14, fontWeight: "600", color: "#0f172a" },
-    lfPosterTime: { fontSize: 11, color: "#94a3b8", marginTop: 1 },
+    lfAvatarText: { fontSize: 14, fontWeight: "700", color: c.accent },
+    lfPosterName: { fontSize: 14, fontWeight: "600", color: c.text },
+    lfPosterTime: { fontSize: 11, color: c.textMuted, marginTop: 1 },
     myPostBadge: {
-      backgroundColor: "#f0fdf4",
+      backgroundColor: c.accentSoft,
       borderRadius: 6,
       paddingHorizontal: 7,
       paddingVertical: 3,
       borderWidth: 1,
-      borderColor: "#bbf7d0",
+      borderColor: c.accentBorder,
       marginLeft: 6,
     },
     myPostBadgeText: {
       fontSize: 9,
       fontWeight: "700",
-      color: "#16a34a",
+      color: c.accent,
       letterSpacing: 0.3,
     },
     foundBadge: {
-      backgroundColor: "#16a34a",
+      backgroundColor: c.accent,
       borderRadius: 6,
       paddingHorizontal: 8,
       paddingVertical: 3,
@@ -2654,14 +2662,14 @@ const s = StyleSheet.create({
     foundBadgeText: {
       fontSize: 9,
       fontWeight: "700",
-      color: "#fff",
+      color: c.white,
       letterSpacing: 0.3,
     },
     lfImage: { width: "100%", height: 200 },
     lfImageEmpty: {
       width: "100%",
       height: 140,
-      backgroundColor: "#f8fafc",
+      backgroundColor: c.surfaceAlt,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -2669,96 +2677,98 @@ const s = StyleSheet.create({
     lfTitle: {
       fontSize: 17,
       fontWeight: "700",
-      color: "#0f172a",
+      color: c.text,
       marginBottom: 6,
     },
-    lfDesc: { fontSize: 13, color: "#64748b", lineHeight: 20, marginBottom: 8 },
+    lfDesc: { fontSize: 13, color: c.textSecondary, lineHeight: 20, marginBottom: 8 },
     lfMetaRow: {
       flexDirection: "row",
       alignItems: "center",
       gap: 5,
       marginBottom: 4,
     },
-    lfLocText: { fontSize: 13, color: "#374151", fontWeight: "500" },
-    lfCollectText: { fontSize: 13, color: "#16a34a", fontWeight: "500" },
+    lfLocText: { fontSize: 13, color: c.text, fontWeight: "500" },
+    lfCollectText: { fontSize: 13, color: c.accent, fontWeight: "500" },
     handoverBtn: {
-      backgroundColor: "#16a34a",
+      backgroundColor: c.accent,
       borderRadius: 10,
       paddingVertical: 12,
       alignItems: "center",
       marginTop: 10,
     },
-    handoverBtnText: { color: "#fff", fontSize: 14, fontWeight: "700" },
+    handoverBtnText: { color: c.white, fontSize: 14, fontWeight: "700" },
     handedBox: {
       flexDirection: "row",
       alignItems: "center",
-      backgroundColor: "#f0fdf4",
+      backgroundColor: c.accentSoft,
       borderRadius: 10,
       padding: 12,
       marginTop: 10,
       borderWidth: 1,
-      borderColor: "#bbf7d0",
+      borderColor: c.accentBorder,
     },
-    handedText: { fontSize: 13, fontWeight: "600", color: "#16a34a" },
+    handedText: { fontSize: 13, fontWeight: "600", color: c.accent },
     modalOverlay: {
       flex: 1,
-      backgroundColor: "rgba(15,23,42,0.5)",
+      backgroundColor: c.modalBackdrop,
       justifyContent: "flex-end",
     },
     modalSheet: {
-      backgroundColor: "#fff",
+      backgroundColor: c.modalBg,
       borderTopLeftRadius: 24,
       borderTopRightRadius: 24,
       padding: 24,
+      borderTopWidth: 1,
+      borderColor: c.border,
     },
     modalHandle: {
       width: 36,
       height: 4,
       borderRadius: 2,
-      backgroundColor: "#e2e8f0",
+      backgroundColor: c.border,
       alignSelf: "center",
       marginBottom: 20,
     },
     modalIssueTitle: {
       fontSize: 18,
       fontWeight: "700",
-      color: "#0f172a",
+      color: c.text,
       marginBottom: 16,
       textAlign: "center",
     },
     handoverInput: {
-      backgroundColor: "#f8fafc",
+      backgroundColor: c.inputBg,
       borderRadius: 10,
       padding: 14,
       fontSize: 15,
-      color: "#0f172a",
+      color: c.text,
       borderWidth: 1.5,
-      borderColor: "#e2e8f0",
+      borderColor: c.inputBorder,
       marginBottom: 8,
     },
     handoverError: {
       fontSize: 13,
-      color: "#dc2626",
+      color: c.danger,
       marginBottom: 8,
       fontWeight: "500",
     },
     handoverBtnRow: { flexDirection: "row", gap: 10, marginTop: 8 },
     handoverCancelBtn: {
       flex: 1,
-      backgroundColor: "#f8fafc",
+      backgroundColor: c.surfaceAlt,
       borderRadius: 10,
       paddingVertical: 13,
       alignItems: "center",
       borderWidth: 1.5,
-      borderColor: "#e2e8f0",
+      borderColor: c.border,
     },
-    handoverCancelText: { fontSize: 14, fontWeight: "600", color: "#64748b" },
+    handoverCancelText: { fontSize: 14, fontWeight: "600", color: c.textSecondary },
     handoverConfirmBtn: {
       flex: 1,
-      backgroundColor: "#16a34a",
+      backgroundColor: c.accent,
       borderRadius: 10,
       paddingVertical: 13,
       alignItems: "center",
     },
-    handoverConfirmText: { fontSize: 14, fontWeight: "700", color: "#fff" },
+    handoverConfirmText: { fontSize: 14, fontWeight: "700", color: c.white },
   });

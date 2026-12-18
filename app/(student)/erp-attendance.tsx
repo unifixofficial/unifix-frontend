@@ -1,34 +1,42 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BackHandler,
+  ActivityIndicator,
+  FlatList,
   Platform,
   RefreshControl,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import ConfirmModal from '@/components/ConfirmModal';
 import Toast from '@/components/Toast';
+import { AttendanceProgress, computeAttendanceRecovery } from '@/components/erp/AttendanceProgress';
+import { AttendanceRecoveryCalculator } from '@/components/erp/AttendanceRecoveryCalculator';
+import { AttendanceTrendChart } from '@/components/erp/AttendanceTrendChart';
+import { ErpStateView } from '@/components/erp/ErpStateView';
+import { SemesterSelector, type TermOption } from '@/components/erp/SemesterSelector';
+import { SubjectAttendanceCalendar } from '@/components/erp/SubjectAttendanceCalendar';
+import {
+  inferSubjectType,
+  type SubjectAttendanceItem,
+  SubjectAttendanceRow,
+} from '@/components/erp/SubjectAttendanceRow';
 import ErpAttendanceSkeleton from '@/components/skeleton/ErpAttendanceSkeleton';
+import { ScreenContainer, ThemedBottomSheet } from '@/components/ui';
 import { isErpFeatureEnabled } from '@/constants/erpConfig';
-import { getAttendanceTone, useErpTheme } from '@/constants/erpTheme';
+import { useErpScreenGuard } from '@/hooks/useErpScreenGuard';
 import { erpAPI, isErpSessionExpiredError } from '@/services/api';
+import { useAppTheme } from '@/theme';
 import { loadUserCache } from '@/utils/cache';
-import { clearErpSessionId, getErpSessionId } from '@/utils/secureAuth';
-
-type SubjectAttendance = {
-  code: string;
-  name: string;
-  attended: number;
-  conducted: number;
-  percentage: number;
-};
+import {
+  clearErpLocalState,
+  loadErpResourceCache,
+  saveErpResourceCache,
+} from '@/utils/erpCache';
 
 type AttendanceData = {
   student: {
@@ -42,78 +50,67 @@ type AttendanceData = {
     conducted: number;
     percentage: number;
   };
-  subjects: SubjectAttendance[];
+  subjects: SubjectAttendanceItem[];
   lastSyncedAt: string | null;
 };
 
-function formatSyncTime(iso: string | null): string {
-  if (!iso) return '—';
+type SortKey = 'pct-asc' | 'pct-desc' | 'name';
+type FilterKey = 'all' | 'theory' | 'practical' | 'below';
+
+const SORT_LABELS: Record<SortKey, string> = {
+  'pct-asc': 'Low–High',
+  'pct-desc': 'High–Low',
+  name: 'A–Z',
+};
+
+function formatSyncLabel(iso: string | null): string {
+  if (!iso) return 'Synced recently';
   const d = new Date(iso);
-  if (isNaN(d.getTime())) return '—';
-  return d.toLocaleString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  if (isNaN(d.getTime())) return 'Synced recently';
+  return `Synced ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
 }
 
-export default function ErpAttendanceScreen() {
-  const router = useRouter();
+export default memo(function ErpAttendanceScreen() {
   const insets = useSafeAreaInsets();
-  const palette = useErpTheme();
+  const { colors } = useAppTheme();
+  const { handleBack, handleErpSessionExpired } = useErpScreenGuard();
+  const erpEnabled = isErpFeatureEnabled();
 
-  const [loading, setLoading] = useState(true);
+  const [uid] = useState(() => loadUserCache()?.uid ?? '');
+  const [attendance, setAttendance] = useState<AttendanceData | null>(() =>
+    uid ? loadErpResourceCache<AttendanceData>(uid, 'attendance')?.data ?? null : null
+  );
+  const attendanceRef = useRef<AttendanceData | null>(attendance);
+  attendanceRef.current = attendance;
+
+  const [terms, setTerms] = useState<TermOption[]>(() =>
+    uid ? loadErpResourceCache<TermOption[]>(uid, 'terms')?.data ?? [] : []
+  );
+  const [selectedTermId, setSelectedTermId] = useState<string | undefined>(undefined);
+
+  const [loading, setLoading] = useState(() => !attendance);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [attendance, setAttendance] = useState<AttendanceData | null>(null);
-  const [logoutModalVisible, setLogoutModalVisible] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState<SortKey>('pct-asc');
+  const [sortSheetOpen, setSortSheetOpen] = useState(false);
+  const [filterBy, setFilterBy] = useState<FilterKey>('all');
+
+  const [calendarSubject, setCalendarSubject] = useState<SubjectAttendanceItem | null>(null);
+  const [insightsOpen, setInsightsOpen] = useState(false);
+  const [simAttend, setSimAttend] = useState(0);
+  const [simMiss, setSimMiss] = useState(0);
+
   const [toast, setToast] = useState<{
     visible: boolean;
     message: string;
     type: 'success' | 'error' | 'warning' | 'info';
   }>({ visible: false, message: '', type: 'info' });
 
-  const erpEnabled = isErpFeatureEnabled();
-
-  useEffect(() => {
-    const cached = loadUserCache();
-    if (cached?.role && cached.role !== 'student') {
-      router.replace('/(student)/Home' as any);
-    }
-  }, [router]);
-
-  const handleBack = useCallback(() => {
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace('/(student)/Home' as any);
-    }
-    return true;
-  }, [router]);
-
-  useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', handleBack);
-    return () => sub.remove();
-  }, [handleBack]);
-
-  const handleErpExpiry = useCallback(async () => {
-    // Only clear the ERP session — never log the user out of UniFiX.
-    await clearErpSessionId();
-    setToast({
-      visible: true,
-      message: 'Your VCET ERP session expired. Please log in to ERP again.',
-      type: 'warning',
-    });
-    setTimeout(() => {
-      router.replace('/(student)/erp-login' as any);
-    }, 600);
-  }, [router]);
-
   const fetchAttendance = useCallback(
-    async (isRefresh = false) => {
+    async (isRefresh = false, targetTerm?: TermOption) => {
       if (!erpEnabled) {
         setLoading(false);
         setRefreshing(false);
@@ -121,76 +118,166 @@ export default function ErpAttendanceScreen() {
         return;
       }
 
-      if (!isRefresh) setLoading(true);
+      if (!isRefresh && !attendanceRef.current) setLoading(true);
       setError(null);
 
       try {
-        const sessionId = await getErpSessionId();
-        if (!sessionId) {
-          await handleErpExpiry();
+        if (targetTerm && !targetTerm.isCurrent) {
+          const subRes = await erpAPI.getSubjects(targetTerm.termId, isRefresh);
+          const list: any[] = Array.isArray(subRes?.subjects) ? subRes.subjects : [];
+          const normalizedSubs: SubjectAttendanceItem[] = list.map((s) => ({
+            code: s.code || '',
+            name: s.name || 'Subject',
+            faculty: s.facultyName || null,
+            type: s.category || '',
+            attended: Number(s.attended || 0),
+            conducted: Number(s.conducted || 0),
+            percentage:
+              Number(s.conducted || 0) > 0
+                ? Number(((Number(s.attended || 0) / Number(s.conducted || 0)) * 100).toFixed(2))
+                : 0,
+          }));
+          const activeList = normalizedSubs.filter((s) => s.conducted > 0);
+          const attended = activeList.reduce((acc, s) => acc + s.attended, 0);
+          const conducted = activeList.reduce((acc, s) => acc + s.conducted, 0);
+          const pct = conducted > 0 ? Number(((attended / conducted) * 100).toFixed(2)) : 0;
+          setAttendance({
+            student: attendanceRef.current?.student ?? {
+              name: null,
+              rollNumber: null,
+              department: null,
+              semester: targetTerm.name,
+            },
+            overall: { attended, conducted, percentage: pct },
+            subjects: activeList,
+            lastSyncedAt: new Date().toISOString(),
+          });
           return;
         }
 
-        const res = await erpAPI.getAttendance(isRefresh);
-        const payload: AttendanceData | null = res?.attendance ?? res?.data?.attendance ?? null;
+        const [attRes, termsRes, subjRes] = await Promise.all([
+          erpAPI.getAttendance(isRefresh),
+          erpAPI.getTerms(false).catch(() => null),
+          erpAPI.getSubjects(undefined, false).catch(() => null),
+        ]);
+
+        const payload: AttendanceData | null = attRes?.attendance ?? attRes?.data?.attendance ?? null;
         if (!payload) {
-          setError('No attendance payload was returned by VCET ERP.');
+          if (!attendanceRef.current) setError('No attendance payload was returned by VCET ERP.');
           return;
         }
-        setAttendance(payload);
+
+        // Enrich subjects with faculty & category when subjects metadata is present
+        const subMetaMap = new Map<string, any>();
+        if (Array.isArray(subjRes?.subjects)) {
+          for (const sm of subjRes.subjects) {
+            if (sm.code) subMetaMap.set(String(sm.code).toUpperCase(), sm);
+          }
+        }
+        const enrichedSubjects: SubjectAttendanceItem[] = payload.subjects.map((s) => {
+          const meta = subMetaMap.get(String(s.code || '').toUpperCase());
+          return {
+            ...s,
+            faculty: s.faculty || meta?.facultyName || null,
+            type: s.type || meta?.category || '',
+          };
+        });
+
+        const nextData: AttendanceData = { ...payload, subjects: enrichedSubjects };
+        setAttendance(nextData);
+        if (uid) saveErpResourceCache(uid, 'attendance', nextData);
+
+        if (Array.isArray(termsRes?.terms) && termsRes.terms.length > 0) {
+          setTerms(termsRes.terms);
+          const cur = termsRes.terms.find((t: TermOption) => t.isCurrent) || termsRes.terms[0];
+          if (cur) setSelectedTermId((prev) => prev || cur.termId);
+          if (uid) saveErpResourceCache(uid, 'terms', termsRes.terms);
+        }
+
+        if (isRefresh) {
+          setToast({ visible: true, message: 'Attendance updated', type: 'success' });
+        }
       } catch (err: any) {
         if (isErpSessionExpiredError(err)) {
-          await handleErpExpiry();
+          clearErpLocalState();
+          await handleErpSessionExpired(
+            err?.code === 'ERP_CREDENTIALS_CHANGED' ? 'credentials_changed' : undefined
+          );
           return;
         }
-        if (err?.code === 'ERP_INTEGRATION_DISABLED' || err?.code === 'ERP_CLIENT_NOT_CONFIGURED') {
-          setError('VCET ERP integration is not active yet. Official portal verification is pending.');
+        if (attendanceRef.current) {
+          setToast({
+            visible: true,
+            message: err?.message || 'Unable to sync fresh attendance. Showing saved data.',
+            type: 'warning',
+          });
         } else {
-          setError(err?.message || 'Unable to load attendance right now. Pull down or tap Retry.');
+          setError(err?.message || 'Unable to load attendance right now. Pull down to retry.');
         }
       } finally {
         setLoading(false);
         setRefreshing(false);
       }
     },
-    [erpEnabled, handleErpExpiry]
+    [erpEnabled, handleErpSessionExpired, uid]
   );
 
   useEffect(() => {
     fetchAttendance(false);
   }, [fetchAttendance]);
 
-  const onRefresh = useCallback(() => {
-    setRefreshing(true);
-    fetchAttendance(true);
-  }, [fetchAttendance]);
+  const handleSelectTerm = useCallback(
+    (term: TermOption) => {
+      setSelectedTermId(term.termId);
+      setToast({ visible: true, message: `Switched to ${term.name}`, type: 'info' });
+      fetchAttendance(false, term);
+    },
+    [fetchAttendance]
+  );
 
-  const handleErpLogout = useCallback(async () => {
-    if (loggingOut) return;
-    setLoggingOut(true);
-    try {
-      await erpAPI.logout();
-    } catch {
-      // Best-effort server revocation; local ERP session is always cleared.
-    } finally {
-      await clearErpSessionId();
-      setLoggingOut(false);
-      setLogoutModalVisible(false);
-      router.replace('/(student)/Home' as any);
-    }
-  }, [loggingOut, router]);
+  const filteredSubjects = useMemo(() => {
+    const raw = attendance?.subjects ?? [];
+    const q = searchQuery.trim().toLowerCase();
+    const filtered = raw.filter((s) => {
+      const okSearch =
+        !q ||
+        s.name.toLowerCase().includes(q) ||
+        s.code.toLowerCase().includes(q) ||
+        (s.faculty || '').toLowerCase().includes(q);
+      if (!okSearch) return false;
+      if (filterBy === 'below') return s.percentage < 75;
+      if (filterBy === 'theory') return inferSubjectType(s) === 'theory';
+      if (filterBy === 'practical') return inferSubjectType(s) === 'practical';
+      return true;
+    });
 
-  const overallTone = attendance
-    ? getAttendanceTone(attendance.overall.percentage, palette)
-    : null;
+    return [...filtered].sort((a, b) => {
+      if (sortBy === 'pct-asc') return a.percentage - b.percentage;
+      if (sortBy === 'pct-desc') return b.percentage - a.percentage;
+      return a.name.localeCompare(b.name);
+    });
+  }, [attendance?.subjects, filterBy, searchQuery, sortBy]);
+
+  const attendedTotal = attendance?.overall.attended ?? 0;
+  const conductedTotal = attendance?.overall.conducted ?? 0;
+  const absentTotal = Math.max(0, conductedTotal - attendedTotal);
+  const overallPct = attendance?.overall.percentage ?? 0;
+  const recovery = computeAttendanceRecovery(attendedTotal, conductedTotal);
+  const heroColor =
+    recovery.tier === 'ok'
+      ? colors.success
+      : recovery.tier === 'warn'
+      ? colors.warning
+      : colors.danger;
+  const heroBg =
+    recovery.tier === 'ok'
+      ? colors.successSoft
+      : recovery.tier === 'warn'
+      ? colors.warningSoft
+      : colors.dangerSoft;
 
   return (
-    <View style={[styles.root, { backgroundColor: palette.bg }]}>
-      <StatusBar
-        barStyle={palette.isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={palette.card}
-      />
-
+    <ScreenContainer>
       <Toast
         visible={toast.visible}
         message={toast.message}
@@ -198,586 +285,541 @@ export default function ErpAttendanceScreen() {
         onHide={() => setToast((prev) => ({ ...prev, visible: false }))}
       />
 
-      <ConfirmModal
-        visible={logoutModalVisible}
-        variant="confirm"
-        destructive
-        title="Logout from VCET ERP"
-        message="This will end your VCET ERP session only. You will stay logged in to UniFiX."
-        confirmText="ERP Logout"
-        cancelText="Cancel"
-        loading={loggingOut}
-        onCancel={() => setLogoutModalVisible(false)}
-        onConfirm={handleErpLogout}
-      />
-
-      {/* Top Navigation Bar */}
+      {/* Compact Sticky Native Header with Integrated Semester Selector */}
       <View
         style={[
-          styles.header,
+          styles.topbar,
           {
-            paddingTop: insets.top + 10,
-            backgroundColor: palette.card,
-            borderBottomColor: palette.border,
+            paddingTop: Math.max(insets.top + 8, 12),
+            backgroundColor: colors.bg,
+            borderBottomColor: scrolled ? colors.divider : 'transparent',
           },
         ]}
       >
-        <TouchableOpacity
-          style={[styles.headerBtn, { backgroundColor: palette.inputBg, borderColor: palette.border }]}
-          onPress={handleBack}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="arrow-back" size={20} color={palette.text} />
-        </TouchableOpacity>
-
-        <View style={styles.headerCenter}>
-          <Text style={[styles.headerTitle, { color: palette.text }]}>ERP Attendance</Text>
-          <Text style={[styles.headerSub, { color: palette.subtext }]}>VCET Academic Portal</Text>
+        <View style={styles.topbarLeft}>
+          <TouchableOpacity
+            onPress={handleBack}
+            style={styles.navBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+          >
+            <Ionicons name="chevron-back" size={21} color={colors.text} />
+          </TouchableOpacity>
+          <Text style={[styles.topbarTitle, { color: colors.text }]}>Attendance</Text>
         </View>
 
-        <TouchableOpacity
-          style={[
-            styles.erpLogoutBtn,
-            { backgroundColor: palette.dangerSoft, borderColor: palette.danger },
-          ]}
-          onPress={() => setLogoutModalVisible(true)}
-          accessibilityRole="button"
-          accessibilityLabel="Logout from ERP"
-        >
-          <Ionicons name="log-out-outline" size={16} color={palette.danger} />
-          <Text style={[styles.erpLogoutText, { color: palette.danger }]}>ERP Logout</Text>
-        </TouchableOpacity>
+        <View style={styles.topbarRight}>
+          <SemesterSelector
+            terms={terms}
+            selectedTermId={selectedTermId}
+            fallbackLabel={attendance?.student.semester}
+            onSelectTerm={handleSelectTerm}
+          />
+          <TouchableOpacity
+            onPress={() => {
+              setRefreshing(true);
+              const selectedTerm = terms.find((t) => t.termId === selectedTermId);
+              fetchAttendance(true, selectedTerm);
+            }}
+            style={styles.navBtn}
+            disabled={refreshing}
+            accessibilityRole="button"
+            accessibilityLabel="Sync attendance"
+          >
+            {refreshing ? (
+              <ActivityIndicator size="small" color={colors.accent} />
+            ) : (
+              <Ionicons name="refresh-outline" size={18} color={colors.text} />
+            )}
+          </TouchableOpacity>
+        </View>
       </View>
 
       {loading ? (
-        <ScrollView
-          contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.contentColumn}>
-            <ErpAttendanceSkeleton />
-          </View>
+        <ScrollView contentContainerStyle={styles.loadingWrap}>
+          <ErpAttendanceSkeleton />
         </ScrollView>
+      ) : error && !attendance ? (
+        <View style={styles.errorWrap}>
+          <ErpStateView
+            icon="alert-circle-outline"
+            title="Unable to Load Attendance"
+            message={error}
+            tone="error"
+            actionLabel="Retry"
+            onAction={() => fetchAttendance(true)}
+            secondaryLabel="Go Back"
+            onSecondaryAction={handleBack}
+          />
+        </View>
       ) : (
-        <ScrollView
-          contentContainerStyle={[
-            styles.scrollContent,
-            { paddingBottom: Math.max(insets.bottom + 28, 32) },
-          ]}
+        <FlatList
+          data={filteredSubjects}
+          keyExtractor={(item, idx) => `${item.code}-${item.name}-${idx}`}
+          onScroll={(e) => {
+            const y = e.nativeEvent.contentOffset.y;
+            if (y > 6 && !scrolled) setScrolled(true);
+            else if (y <= 6 && scrolled) setScrolled(false);
+          }}
+          scrollEventThrottle={32}
           showsVerticalScrollIndicator={false}
+          initialNumToRender={10}
+          windowSize={5}
+          removeClippedSubviews={Platform.OS === 'android'}
+          contentContainerStyle={{ paddingBottom: Math.max(insets.bottom + 28, 36) }}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={onRefresh}
-              colors={[palette.accent]}
-              tintColor={palette.accent}
+              onRefresh={() => {
+                setRefreshing(true);
+                const selectedTerm = terms.find((t) => t.termId === selectedTermId);
+                fetchAttendance(true, selectedTerm);
+              }}
+              colors={[colors.accent]}
+              tintColor={colors.accent}
             />
           }
-        >
-          <View style={styles.contentColumn}>
-            {error ? (
-              <View
-                style={[
-                  styles.stateCard,
-                  { backgroundColor: palette.card, borderColor: palette.border },
-                ]}
-              >
-                <View style={[styles.stateIconWrap, { backgroundColor: palette.dangerSoft }]}>
-                  <Ionicons name="cloud-offline-outline" size={34} color={palette.danger} />
-                </View>
-                <Text style={[styles.stateTitle, { color: palette.text }]}>
-                  Unable to Load Attendance
-                </Text>
-                <Text style={[styles.stateSub, { color: palette.subtext }]}>{error}</Text>
-                <View style={styles.stateActions}>
-                  <TouchableOpacity
-                    style={[styles.primaryBtn, { backgroundColor: palette.accent }]}
-                    onPress={() => fetchAttendance(false)}
-                  >
-                    <Text style={styles.primaryBtnText}>Retry</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[
-                      styles.secondaryBtn,
-                      { borderColor: palette.border, backgroundColor: palette.inputBg },
-                    ]}
-                    onPress={() => router.replace('/(student)/erp-login' as any)}
-                  >
-                    <Text style={[styles.secondaryBtnText, { color: palette.text }]}>
-                      ERP Login
+          ListHeaderComponent={
+            <View>
+              {/* Open Typography-Driven Hero Attendance Block */}
+              <View style={[styles.hero, { borderBottomColor: colors.divider }]}>
+                <View style={styles.heroTop}>
+                  <View>
+                    <Text style={[styles.heroLabel, { color: colors.textSecondary }]}>
+                      OVERALL ATTENDANCE
                     </Text>
+                    <Text style={[styles.heroPct, { color: heroColor }]}>
+                      {overallPct.toFixed(2)}%
+                    </Text>
+                  </View>
+                  <View style={[styles.statusTag, { backgroundColor: heroBg }]}>
+                    <Text style={[styles.statusTagText, { color: heroColor }]}>
+                      {recovery.statusLabel}
+                    </Text>
+                  </View>
+                </View>
+
+                <AttendanceProgress
+                  percentage={overallPct}
+                  attended={attendedTotal}
+                  conducted={conductedTotal}
+                />
+
+                <View style={[styles.statsRow, { borderTopColor: colors.dividerLight }]}>
+                  <View style={styles.statCol}>
+                    <Text style={[styles.statVal, { color: colors.success }]}>
+                      {attendedTotal}
+                    </Text>
+                    <Text style={[styles.statLbl, { color: colors.textSecondary }]}>Present</Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.statCol,
+                      styles.statColDivided,
+                      { borderLeftColor: colors.divider },
+                    ]}
+                  >
+                    <Text style={[styles.statVal, { color: colors.danger }]}>
+                      {absentTotal}
+                    </Text>
+                    <Text style={[styles.statLbl, { color: colors.textSecondary }]}>Absent</Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.statCol,
+                      styles.statColDivided,
+                      { borderLeftColor: colors.divider },
+                    ]}
+                  >
+                    <Text style={[styles.statVal, { color: colors.text }]}>
+                      {conductedTotal}
+                    </Text>
+                    <Text style={[styles.statLbl, { color: colors.textSecondary }]}>
+                      Total Classes
+                    </Text>
+                  </View>
+                </View>
+              </View>
+
+              {/* Subject Trends & Recovery Insights */}
+              <AttendanceTrendChart
+                subjects={attendance?.subjects ?? []}
+                onOpenInsights={() => {
+                  setSimAttend(0);
+                  setSimMiss(0);
+                  setInsightsOpen(true);
+                }}
+              />
+
+              {/* Subjects Toolbar & Filters */}
+              <View style={styles.subjectsHeader}>
+                <View style={styles.secHead}>
+                  <Text style={[styles.secTitle, { color: colors.text }]}>Subjects</Text>
+                  <Text style={[styles.countText, { color: colors.textSecondary }]}>
+                    {filteredSubjects.length} total
+                  </Text>
+                </View>
+
+                <View style={styles.toolbar}>
+                  <View
+                    style={[
+                      styles.searchWrap,
+                      { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle },
+                    ]}
+                  >
+                    <Ionicons name="search" size={15} color={colors.textTertiary} />
+                    <TextInput
+                      value={searchQuery}
+                      onChangeText={setSearchQuery}
+                      placeholder="Search name or code"
+                      placeholderTextColor={colors.textTertiary}
+                      style={[styles.searchInput, { color: colors.text }]}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                    />
+                  </View>
+
+                  <TouchableOpacity
+                    onPress={() => setSortSheetOpen(true)}
+                    style={[styles.sortBtn, { backgroundColor: colors.surfaceSubtle }]}
+                    activeOpacity={0.78}
+                  >
+                    <Text style={[styles.sortText, { color: colors.text }]}>
+                      {SORT_LABELS[sortBy]}
+                    </Text>
+                    <Ionicons name="chevron-down" size={13} color={colors.textSecondary} />
                   </TouchableOpacity>
                 </View>
-              </View>
-            ) : !attendance ? (
-              <View
-                style={[
-                  styles.stateCard,
-                  { backgroundColor: palette.card, borderColor: palette.border },
-                ]}
-              >
-                <View style={[styles.stateIconWrap, { backgroundColor: palette.accentSoft }]}>
-                  <Ionicons name="calendar-outline" size={34} color={palette.accent} />
-                </View>
-                <Text style={[styles.stateTitle, { color: palette.text }]}>
-                  No Attendance Records
-                </Text>
-                <Text style={[styles.stateSub, { color: palette.subtext }]}>
-                  Pull down to sync your latest attendance from VCET ERP.
-                </Text>
-              </View>
-            ) : (
-              <>
-                {/* Student Profile Summary Card */}
-                <View
-                  style={[
-                    styles.card,
-                    { backgroundColor: palette.card, borderColor: palette.border },
-                  ]}
+
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={[styles.filterBar, { borderBottomColor: colors.divider }]}
+                  contentContainerStyle={styles.filterContent}
                 >
-                  <View style={styles.studentTopRow}>
-                    <View style={[styles.avatarBadge, { backgroundColor: palette.accentSoft }]}>
-                      <Ionicons name="person-outline" size={22} color={palette.accent} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.studentName, { color: palette.text }]}>
-                        {attendance.student.name || 'VCET Student'}
-                      </Text>
-                      <Text style={[styles.studentMeta, { color: palette.subtext }]}>
-                        Roll No: {attendance.student.rollNumber || '—'}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.metaPillsRow}>
-                    {attendance.student.department && (
-                      <View
-                        style={[
-                          styles.metaPill,
-                          { backgroundColor: palette.inputBg, borderColor: palette.border },
-                        ]}
-                      >
-                        <Ionicons name="business-outline" size={13} color={palette.subtext} />
-                        <Text style={[styles.metaPillText, { color: palette.text }]}>
-                          {attendance.student.department}
-                        </Text>
-                      </View>
-                    )}
-                    {attendance.student.semester && (
-                      <View
-                        style={[
-                          styles.metaPill,
-                          { backgroundColor: palette.inputBg, borderColor: palette.border },
-                        ]}
-                      >
-                        <Ionicons name="layers-outline" size={13} color={palette.subtext} />
-                        <Text style={[styles.metaPillText, { color: palette.text }]}>
-                          {attendance.student.semester}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-
-                  <View style={[styles.syncRow, { borderTopColor: palette.border }]}>
-                    <Ionicons name="sync-outline" size={13} color={palette.muted} />
-                    <Text style={[styles.syncText, { color: palette.muted }]}>
-                      Last synchronized: {formatSyncTime(attendance.lastSyncedAt)}
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Overall Attendance Card */}
-                {overallTone && (
-                  <View
-                    style={[
-                      styles.card,
-                      { backgroundColor: palette.card, borderColor: palette.border },
-                    ]}
-                  >
-                    <View style={styles.overallHeader}>
-                      <View>
-                        <Text style={[styles.overallLabel, { color: palette.subtext }]}>
-                          Overall Attendance
-                        </Text>
-                        <Text style={[styles.overallPct, { color: overallTone.color }]}>
-                          {attendance.overall.percentage.toFixed(1)}%
-                        </Text>
-                      </View>
-                      <View style={[styles.statusBadge, { backgroundColor: overallTone.bg }]}>
-                        <Text style={[styles.statusBadgeText, { color: overallTone.color }]}>
-                          {overallTone.label}
-                        </Text>
-                      </View>
-                    </View>
-
-                    <View
-                      style={[styles.progressTrack, { backgroundColor: palette.progressTrack }]}
-                    >
-                      <View
-                        style={[
-                          styles.progressFill,
-                          {
-                            width: `${Math.min(100, Math.max(0, attendance.overall.percentage))}%`,
-                            backgroundColor: overallTone.color,
-                          },
-                        ]}
-                      />
-                    </View>
-
-                    <Text style={[styles.overallCountText, { color: palette.subtext }]}>
-                      {attendance.overall.attended} of {attendance.overall.conducted} lectures attended
-                    </Text>
-                  </View>
-                )}
-
-                {/* Subject-wise Attendance */}
-                <View style={styles.sectionHeader}>
-                  <Text style={[styles.sectionTitle, { color: palette.text }]}>
-                    Subject-wise Attendance
-                  </Text>
-                  <Text style={[styles.sectionCount, { color: palette.subtext }]}>
-                    {attendance.subjects.length} subjects
-                  </Text>
-                </View>
-
-                {attendance.subjects.length === 0 ? (
-                  <View
-                    style={[
-                      styles.stateCard,
-                      { backgroundColor: palette.card, borderColor: palette.border },
-                    ]}
-                  >
-                    <View style={[styles.stateIconWrap, { backgroundColor: palette.accentSoft }]}>
-                      <Ionicons name="book-outline" size={30} color={palette.accent} />
-                    </View>
-                    <Text style={[styles.stateTitle, { color: palette.text }]}>
-                      No Subject Records Yet
-                    </Text>
-                    <Text style={[styles.stateSub, { color: palette.subtext }]}>
-                      Subject-wise lecture counts are not published yet for this semester.
-                    </Text>
-                  </View>
-                ) : (
-                  attendance.subjects.map((subj, idx) => {
-                    const tone = getAttendanceTone(subj.percentage, palette);
+                  {(
+                    [
+                      { key: 'all', label: 'All' },
+                      { key: 'theory', label: 'Theory' },
+                      { key: 'practical', label: 'Practical' },
+                      { key: 'below', label: 'Below 75%' },
+                    ] as { key: FilterKey; label: string }[]
+                  ).map((tab) => {
+                    const active = filterBy === tab.key;
                     return (
-                      <View
-                        key={`${subj.code || subj.name}-${idx}`}
+                      <TouchableOpacity
+                        key={tab.key}
+                        onPress={() => setFilterBy(tab.key)}
                         style={[
-                          styles.subjectCard,
-                          { backgroundColor: palette.card, borderColor: palette.border },
+                          styles.filterTab,
+                          active && { borderBottomColor: colors.accent },
                         ]}
                       >
-                        <View style={styles.subjectTop}>
-                          <View style={{ flex: 1, paddingRight: 10 }}>
-                            <Text style={[styles.subjectName, { color: palette.text }]}>
-                              {subj.name}
-                            </Text>
-                            {!!subj.code && (
-                              <Text style={[styles.subjectCode, { color: palette.subtext }]}>
-                                {subj.code}
-                              </Text>
-                            )}
-                          </View>
-                          <View style={[styles.pctPill, { backgroundColor: tone.bg }]}>
-                            <Text style={[styles.pctPillText, { color: tone.color }]}>
-                              {subj.percentage.toFixed(1)}%
-                            </Text>
-                          </View>
-                        </View>
-
-                        <View
+                        <Text
                           style={[
-                            styles.subjectProgressTrack,
-                            { backgroundColor: palette.progressTrack },
+                            styles.filterTabText,
+                            { color: active ? colors.accent : colors.textSecondary },
                           ]}
                         >
-                          <View
-                            style={[
-                              styles.subjectProgressFill,
-                              {
-                                width: `${Math.min(100, Math.max(0, subj.percentage))}%`,
-                                backgroundColor: tone.color,
-                              },
-                            ]}
-                          />
-                        </View>
-
-                        <View style={styles.subjectStatsRow}>
-                          <Text style={[styles.subjectStat, { color: palette.subtext }]}>
-                            Attended: <Text style={{ color: palette.text, fontWeight: '700' }}>{subj.attended}</Text>
-                          </Text>
-                          <Text style={[styles.subjectStat, { color: palette.subtext }]}>
-                            Conducted: <Text style={{ color: palette.text, fontWeight: '700' }}>{subj.conducted}</Text>
-                          </Text>
-                        </View>
-                      </View>
+                          {tab.label}
+                        </Text>
+                      </TouchableOpacity>
                     );
-                  })
-                )}
-              </>
-            )}
-          </View>
-        </ScrollView>
+                  })}
+                </ScrollView>
+              </View>
+            </View>
+          }
+          ListEmptyComponent={
+            <View style={styles.emptyBox}>
+              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+                No matching subjects found.
+              </Text>
+            </View>
+          }
+          renderItem={({ item, index }) => (
+            <View style={styles.rowWrap}>
+              <SubjectAttendanceRow
+                item={item}
+                isLast={index === filteredSubjects.length - 1}
+                onPress={setCalendarSubject}
+              />
+            </View>
+          )}
+          ListFooterComponent={
+            <View style={[styles.footerUtil, { borderTopColor: colors.divider }]}>
+              <Text style={[styles.footerSyncText, { color: colors.textSecondary }]}>
+                {formatSyncLabel(attendance?.lastSyncedAt ?? null)}
+              </Text>
+              <Text style={[styles.footerSyncText, { color: colors.textTertiary }]}>
+                Tap any subject for details
+              </Text>
+            </View>
+          }
+        />
       )}
-    </View>
+
+      {/* Sort Bottom Sheet */}
+      <ThemedBottomSheet
+        visible={sortSheetOpen}
+        title="Sort Subjects"
+        onClose={() => setSortSheetOpen(false)}
+      >
+        <View style={{ gap: 8 }}>
+          {(['pct-asc', 'pct-desc', 'name'] as SortKey[]).map((key) => {
+            const active = sortBy === key;
+            return (
+              <TouchableOpacity
+                key={key}
+                onPress={() => {
+                  setSortBy(key);
+                  setSortSheetOpen(false);
+                }}
+                style={[
+                  styles.sortOption,
+                  {
+                    backgroundColor: active ? colors.accentSoftBg : colors.surfaceSubtle,
+                    borderColor: active ? colors.accentBorder : colors.borderSubtle,
+                  },
+                ]}
+              >
+                <Text style={[styles.sortOptionText, { color: colors.text }]}>
+                  {key === 'pct-asc'
+                    ? 'Attendance: Low to High'
+                    : key === 'pct-desc'
+                    ? 'Attendance: High to Low'
+                    : 'Course Name: A–Z'}
+                </Text>
+                {active && <Ionicons name="checkmark-circle" size={18} color={colors.accent} />}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </ThemedBottomSheet>
+
+      {/* Subject Calendar & Recovery Bottom Sheet */}
+      <SubjectAttendanceCalendar
+        subject={calendarSubject}
+        onClose={() => setCalendarSubject(null)}
+      />
+
+      {/* Attendance Insights & Calculator Sheet */}
+      <AttendanceRecoveryCalculator
+        visible={insightsOpen}
+        semesterLabel={
+          terms.find((t) => t.termId === selectedTermId)?.name ||
+          attendance?.student.semester ||
+          'Current Semester'
+        }
+        attended={attendedTotal}
+        conducted={conductedTotal}
+        subjects={attendance?.subjects ?? []}
+        simAttend={simAttend}
+        simMiss={simMiss}
+        onStepAttend={(d) => setSimAttend((prev) => Math.max(0, prev + d))}
+        onStepMiss={(d) => setSimMiss((prev) => Math.max(0, prev + d))}
+        onClose={() => setInsightsOpen(false)}
+      />
+    </ScreenContainer>
   );
-}
+});
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  header: {
+  topbar: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingBottom: 12,
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingBottom: 10,
     borderBottomWidth: 1,
-    gap: 10,
   },
-  headerBtn: {
-    width: 38,
-    height: 38,
+  topbarLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  navBtn: {
+    width: 34,
+    height: 34,
     borderRadius: 10,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerCenter: {
-    flex: 1,
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  headerSub: {
-    fontSize: 11,
-    marginTop: 1,
-  },
-  erpLogoutBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  erpLogoutText: {
-    fontSize: 12,
+  topbarTitle: {
+    fontSize: 16.5,
     fontWeight: '700',
+    letterSpacing: -0.3,
   },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-  },
-  contentColumn: {
-    width: '100%',
-    maxWidth: 640,
-    alignSelf: 'center',
-    gap: 14,
-  },
-  card: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 16,
-  },
-  studentTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  avatarBadge: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  studentName: {
-    fontSize: 17,
-    fontWeight: '800',
-  },
-  studentMeta: {
-    fontSize: 13,
-    marginTop: 2,
-  },
-  metaPillsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 12,
-  },
-  metaPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  metaPillText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  syncRow: {
+  topbarRight: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: 12,
-    paddingTop: 10,
-    borderTopWidth: 1,
   },
-  syncText: {
-    fontSize: 11.5,
+  loadingWrap: {
+    padding: 16,
   },
-  overallHeader: {
+  errorWrap: {
+    padding: 16,
+  },
+  hero: {
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 20,
+    borderBottomWidth: 1,
+  },
+  heroTop: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  overallLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  overallPct: {
-    fontSize: 28,
-    fontWeight: '800',
-    marginTop: 2,
-  },
-  statusBadge: {
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  statusBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  progressTrack: {
-    height: 10,
-    borderRadius: 6,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: 6,
-  },
-  overallCountText: {
-    fontSize: 12.5,
-    marginTop: 10,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  sectionCount: {
-    fontSize: 12.5,
-    fontWeight: '600',
-  },
-  subjectCard: {
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 15,
-    gap: 10,
-  },
-  subjectTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 12,
   },
-  subjectName: {
-    fontSize: 14.5,
-    fontWeight: '700',
-    lineHeight: 20,
+  heroLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 0.6,
   },
-  subjectCode: {
-    fontSize: 12,
+  heroPct: {
+    fontSize: 44,
+    fontWeight: '800',
+    letterSpacing: -1.4,
+    lineHeight: 48,
     marginTop: 2,
-    fontWeight: '500',
+    fontVariant: ['tabular-nums'],
   },
-  pctPill: {
-    borderRadius: 8,
+  statusTag: {
     paddingHorizontal: 9,
     paddingVertical: 4,
+    borderRadius: 99,
+    marginTop: 4,
   },
-  pctPillText: {
-    fontSize: 12.5,
-    fontWeight: '800',
+  statusTagText: {
+    fontSize: 11,
+    fontWeight: '600',
   },
-  subjectProgressTrack: {
-    height: 7,
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  subjectProgressFill: {
-    height: '100%',
-    borderRadius: 4,
-  },
-  subjectStatsRow: {
+  statsRow: {
     flexDirection: 'row',
+    marginTop: 20,
+    paddingTop: 16,
+    borderTopWidth: 1,
+  },
+  statCol: {
+    flex: 1,
+    gap: 2,
+  },
+  statColDivided: {
+    paddingLeft: 14,
+    borderLeftWidth: 1,
+  },
+  statVal: {
+    fontSize: 20,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+    fontVariant: ['tabular-nums'],
+  },
+  statLbl: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  subjectsHeader: {
+    paddingHorizontal: 20,
+    paddingTop: 20,
+  },
+  secHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  secTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  countText: {
+    fontSize: 11.5,
+  },
+  toolbar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 10,
+  },
+  searchWrap: {
+    flex: 1,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    minHeight: 38,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 12.5,
+    paddingVertical: 7,
+  },
+  sortBtn: {
+    borderRadius: 10,
+    paddingHorizontal: 11,
+    minHeight: 38,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  sortText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+  },
+  filterBar: {
+    borderBottomWidth: 1,
+    marginBottom: 4,
+  },
+  filterContent: {
+    gap: 16,
+  },
+  filterTab: {
+    paddingVertical: 9,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+  },
+  filterTabText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  rowWrap: {
+    paddingHorizontal: 20,
+  },
+  emptyBox: {
+    paddingVertical: 32,
+    alignItems: 'center',
+  },
+  emptyText: {
+    fontSize: 13,
+  },
+  footerUtil: {
+    marginHorizontal: 20,
+    marginTop: 14,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
   },
-  subjectStat: {
-    fontSize: 12,
+  footerSyncText: {
+    fontSize: 11.5,
   },
-  stateCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 24,
-    alignItems: 'center',
-    marginTop: 16,
-  },
-  stateIconWrap: {
-    width: 64,
-    height: 64,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 14,
-  },
-  stateTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    textAlign: 'center',
-  },
-  stateSub: {
-    fontSize: 13.5,
-    textAlign: 'center',
-    lineHeight: 20,
-    marginTop: 6,
-  },
-  stateActions: {
+  sortOption: {
     flexDirection: 'row',
-    gap: 10,
-    marginTop: 18,
-  },
-  primaryBtn: {
-    borderRadius: 10,
-    paddingHorizontal: 20,
-    paddingVertical: 11,
-  },
-  primaryBtnText: {
-    color: '#ffffff',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  secondaryBtn: {
-    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    borderRadius: 12,
     borderWidth: 1,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
   },
-  secondaryBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
+  sortOptionText: {
+    fontSize: 13.5,
+    fontWeight: '600',
   },
 });

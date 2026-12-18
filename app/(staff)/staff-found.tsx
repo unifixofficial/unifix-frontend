@@ -4,7 +4,8 @@ import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 
-import React, { memo, useCallback, useEffect, useRef, useState } from "react";
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ThemeColors, useAppTheme } from "@/theme";
 import AttachmentPickerModal from "@/components/AttachmentPickerModal";
 import {
   ActivityIndicator,
@@ -182,6 +183,8 @@ const iv = StyleSheet.create({
 
 export default memo(function StaffFoundScreen({ initialTab }: { initialTab?: "feed" | "myposts" | "claims" }) {
   const insets = useSafeAreaInsets();
+  const { colors, resolvedScheme } = useAppTheme();
+  const s = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const [staffData, setStaffData] = useState<StaffData | null>(null);
   const [staffUid, setStaffUid] = useState<string | null>(null);
@@ -456,28 +459,28 @@ return () => {};
             <Image source={{ uri: item.photoUrl }} style={s.lfImage} resizeMode="cover" />
           </TouchableOpacity>
         ) : (
-          <View style={s.lfImageEmpty}><Ionicons name="cube-outline" size={44} color="#cbd5e1" /></View>
+          <View style={s.lfImageEmpty}><Ionicons name="cube-outline" size={44} color={colors.textMuted} /></View>
         )}
         <View style={s.lfBody}>
           <Text style={s.lfTitle}>{item.itemName}</Text>
           {item.description ? <Text style={s.lfDesc}>{item.description}</Text> : null}
          <View style={s.lfMetaRow}>
-            <Ionicons name="location-outline" size={13} color="#374151" />
+            <Ionicons name="location-outline" size={13} color={colors.textSecondary} />
             <Text style={s.lfLocationText}>Room {item.roomNumber}{item.roomLabel ? ` , ${item.roomLabel}` : ""}</Text>
           </View>
           <View style={s.lfMetaRow}>
-            <Ionicons name="time-outline" size={13} color="#64748b" />
+            <Ionicons name="time-outline" size={13} color={colors.textSecondary} />
             <Text style={s.lfLocationText}>{formatDate(item.createdAt)}</Text>
           </View>
           {item.collectLocation ? (
             <View style={s.lfMetaRow}>
-              <Ionicons name="pin-outline" size={13} color="#16a34a" />
+              <Ionicons name="pin-outline" size={13} color={colors.accent} />
               <Text style={s.lfCollectText}>Collect from: {item.collectLocation}</Text>
             </View>
           ) : null}
          {isHandedOver ? (
             <View style={s.lfHandedBox}>
-              <Ionicons name="checkmark-circle" size={20} color="#16a34a" />
+              <Ionicons name="checkmark-circle" size={20} color={colors.accent} />
               <View style={{ flex: 1 }}>
                 <Text style={s.lfHandedName}>Handed to {item.handedToName}</Text>
                 <Text style={s.lfHandedDate}>{formatDate(item.handedAt)}</Text>
@@ -489,7 +492,7 @@ return () => {};
                 style={[s.lfHandoverBtn, { marginTop: 0 }]}
                 onPress={() => { setHandoverItem(item); setHandedToName(""); setHandoverError(""); }}
               >
-                <Ionicons name="checkmark-circle-outline" size={16} color="#fff" style={{ marginRight: 6 }} />
+                <Ionicons name="checkmark-circle-outline" size={16} color={colors.textOnAccent} style={{ marginRight: 6 }} />
                 <Text style={s.lfHandoverBtnText}>Mark as Handed Over</Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -498,10 +501,10 @@ return () => {};
                 disabled={deletingId === item.id}
               >
                 {deletingId === item.id ? (
-                  <ActivityIndicator size="small" color="#dc2626" />
+                  <ActivityIndicator size="small" color={colors.danger} />
                 ) : (
                   <>
-                    <Ionicons name="trash-outline" size={16} color="#dc2626" style={{ marginRight: 6 }} />
+                    <Ionicons name="trash-outline" size={16} color={colors.danger} style={{ marginRight: 6 }} />
                     <Text style={s.lfDeleteBtnText}>Delete Post</Text>
                   </>
                 )}
@@ -511,18 +514,18 @@ return () => {};
         </View>
       </View>
     );
-   }, [lostFoundTab, deletingId]);
+   }, [lostFoundTab, deletingId, s, colors]);
 
   return (
     <ScreenWrapper loading={loading} skeleton="staffFound" roleReady={!!staffUid && !!staffData}>
-      <View style={{ flex: 1, backgroundColor: "#f8fafc" }}>
-        <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.card} />
 
         <View style={s.lfPageHeader}>
           <View style={{ width: 36 }} />
           <Text style={s.lfPageTitle}>Lost & Found</Text>
           <TouchableOpacity style={s.lfPageAddBtn} onPress={() => setShowPostFoundModal(true)}>
-            <Ionicons name="add" size={22} color="#fff" />
+            <Ionicons name="add" size={22} color={colors.textOnAccent} />
           </TouchableOpacity>
         </View>
 
@@ -543,48 +546,48 @@ return () => {};
         <ScrollView
           contentContainerStyle={[s.lfContainer, { paddingBottom: bottomNavHeight + 20 }]}
           showsVerticalScrollIndicator={false}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#16a34a"]} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.accent]} tintColor={colors.accent} />}
         >
          {refreshing ? (
             <>
      {lostFoundTab === "claims" ? (
                 <>
                   <View style={[s.lfCard, { opacity: 0.6, padding: 16 }]}>
-                    <View style={{ height: 20, width: "30%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 10 }} />
-                    <View style={{ height: 13, width: "50%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 14 }} />
-                    <View style={{ height: 13, width: "55%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 10 }} />
-                    <View style={{ height: 13, width: "45%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 8 }} />
-                    <View style={{ height: 13, width: "40%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 10 }} />
-                    <View style={{ height: 11, width: "35%", backgroundColor: "#f1f5f9", borderRadius: 6 }} />
+                    <View style={{ height: 20, width: "30%", backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 10 }} />
+                    <View style={{ height: 13, width: "50%", backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 14 }} />
+                    <View style={{ height: 13, width: "55%", backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 10 }} />
+                    <View style={{ height: 13, width: "45%", backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 8 }} />
+                    <View style={{ height: 13, width: "40%", backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 10 }} />
+                    <View style={{ height: 11, width: "35%", backgroundColor: colors.surfaceMuted, borderRadius: 6 }} />
                   </View>
                   <View style={[s.lfCard, { opacity: 0.6, padding: 16 }]}>
-                    <View style={{ height: 20, width: "30%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 10 }} />
-                    <View style={{ height: 13, width: "50%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 14 }} />
-                    <View style={{ height: 13, width: "55%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 10 }} />
-                    <View style={{ height: 13, width: "45%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 8 }} />
-                    <View style={{ height: 13, width: "40%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 10 }} />
-                    <View style={{ height: 11, width: "35%", backgroundColor: "#f1f5f9", borderRadius: 6 }} />
+                    <View style={{ height: 20, width: "30%", backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 10 }} />
+                    <View style={{ height: 13, width: "50%", backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 14 }} />
+                    <View style={{ height: 13, width: "55%", backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 10 }} />
+                    <View style={{ height: 13, width: "45%", backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 8 }} />
+                    <View style={{ height: 13, width: "40%", backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 10 }} />
+                    <View style={{ height: 11, width: "35%", backgroundColor: colors.surfaceMuted, borderRadius: 6 }} />
                   </View>
                 </>
               ) : (
                 <>
                   <View style={[s.lfCard, { opacity: 0.6, padding: 16 }]}>
                     <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 12 }}>
-                      <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: "#f1f5f9", marginRight: 10 }} />
-                      <View style={{ height: 14, width: "40%", backgroundColor: "#f1f5f9", borderRadius: 6 }} />
+                      <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surfaceMuted, marginRight: 10 }} />
+                      <View style={{ height: 14, width: "40%", backgroundColor: colors.surfaceMuted, borderRadius: 6 }} />
                     </View>
-                    <View style={{ height: 160, width: "100%", backgroundColor: "#f1f5f9", borderRadius: 12, marginBottom: 12 }} />
-                    <View style={{ height: 16, width: "60%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 8 }} />
-                    <View style={{ height: 13, width: "45%", backgroundColor: "#f1f5f9", borderRadius: 6 }} />
+                    <View style={{ height: 160, width: "100%", backgroundColor: colors.surfaceMuted, borderRadius: 12, marginBottom: 12 }} />
+                    <View style={{ height: 16, width: "60%", backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 8 }} />
+                    <View style={{ height: 13, width: "45%", backgroundColor: colors.surfaceMuted, borderRadius: 6 }} />
                   </View>
                   <View style={[s.lfCard, { opacity: 0.6, padding: 16 }]}>
                     <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 12 }}>
-                      <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: "#f1f5f9", marginRight: 10 }} />
-                      <View style={{ height: 14, width: "40%", backgroundColor: "#f1f5f9", borderRadius: 6 }} />
+                      <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surfaceMuted, marginRight: 10 }} />
+                      <View style={{ height: 14, width: "40%", backgroundColor: colors.surfaceMuted, borderRadius: 6 }} />
                     </View>
-                    <View style={{ height: 160, width: "100%", backgroundColor: "#f1f5f9", borderRadius: 12, marginBottom: 12 }} />
-                    <View style={{ height: 16, width: "60%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 8 }} />
-                    <View style={{ height: 13, width: "45%", backgroundColor: "#f1f5f9", borderRadius: 6 }} />
+                    <View style={{ height: 160, width: "100%", backgroundColor: colors.surfaceMuted, borderRadius: 12, marginBottom: 12 }} />
+                    <View style={{ height: 16, width: "60%", backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 8 }} />
+                    <View style={{ height: 13, width: "45%", backgroundColor: colors.surfaceMuted, borderRadius: 6 }} />
                   </View>
                 </>
               )}
@@ -592,7 +595,7 @@ return () => {};
           ) : lostFoundTab === "feed" && (
             feedItems.length === 0 ? (
               <View style={s.lfEmptyState}>
-                <View style={s.lfEmptyIconWrap}><Ionicons name="search-outline" size={36} color="#16a34a" /></View>
+                <View style={s.lfEmptyIconWrap}><Ionicons name="search-outline" size={36} color={colors.accent} /></View>
                 <Text style={s.lfEmptyTitle}>No items posted yet</Text>
                 <TouchableOpacity style={s.lfPostBtn} onPress={() => setShowPostFoundModal(true)}>
                   <Text style={s.lfPostBtnText}>Post Found Item</Text>
@@ -604,7 +607,7 @@ return () => {};
          {!refreshing && lostFoundTab === "myposts" && (
             myPosts.length === 0 ? (
               <View style={s.lfEmptyState}>
-                <View style={s.lfEmptyIconWrap}><Ionicons name="cube-outline" size={36} color="#16a34a" /></View>
+                <View style={s.lfEmptyIconWrap}><Ionicons name="cube-outline" size={36} color={colors.accent} /></View>
                 <Text style={s.lfEmptyTitle}>No posts yet</Text>
                 <TouchableOpacity style={s.lfPostBtn} onPress={() => setShowPostFoundModal(true)}>
                   <Text style={s.lfPostBtnText}>Post Found Item</Text>
@@ -616,7 +619,7 @@ return () => {};
           {!refreshing && lostFoundTab === "claims" && (
             claimItems.length === 0 ? (
               <View style={s.lfEmptyState}>
-                <View style={s.lfEmptyIconWrap}><Ionicons name="hand-left-outline" size={36} color="#16a34a" /></View>
+                <View style={s.lfEmptyIconWrap}><Ionicons name="hand-left-outline" size={36} color={colors.accent} /></View>
                 <Text style={s.lfEmptyTitle}>No claims yet</Text>
               </View>
             ) : (
@@ -624,32 +627,32 @@ return () => {};
                 <View key={item.id} style={s.lfCard}>
                   <View style={s.lfCardHeader}>
                     <View style={[s.lfAvatar, { width: 42, height: 42, borderRadius: 12 }]}>
-                      <Ionicons name="checkmark-circle-outline" size={20} color="#16a34a" />
+                      <Ionicons name="checkmark-circle-outline" size={20} color={colors.accent} />
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={s.lfTitle}>{item.itemName}</Text>
                       <Text style={s.lfDesc}>
-                        <Text style={{ color: "#94a3b8" }}>Handed by </Text>
-                        <Text style={{ fontWeight: "700", color: "#0f172a" }}>{item.handedByName}</Text>
-                        {item.handedByRole ? <Text style={{ color: "#64748b" }}> ({item.handedByRole})</Text> : null}
+                        <Text style={{ color: colors.textMuted }}>Handed by </Text>
+                        <Text style={{ fontWeight: "700", color: colors.text }}>{item.handedByName}</Text>
+                        {item.handedByRole ? <Text style={{ color: colors.textSecondary }}> ({item.handedByRole})</Text> : null}
                       </Text>
                       <Text style={s.lfDesc}>
-                        <Text style={{ color: "#94a3b8" }}>Collected by </Text>
-                        <Text style={{ fontWeight: "700", color: "#0f172a" }}>{item.handedToName}</Text>
+                        <Text style={{ color: colors.textMuted }}>Collected by </Text>
+                        <Text style={{ fontWeight: "700", color: colors.text }}>{item.handedToName}</Text>
                       </Text>
                       {item.roomNumber ? (
                         <View style={s.lfMetaRow}>
-                          <Ionicons name="location-outline" size={12} color="#64748b" />
+                          <Ionicons name="location-outline" size={12} color={colors.textSecondary} />
                           <Text style={s.lfLocationText}>Room {item.roomNumber}{item.roomLabel ? ` , ${item.roomLabel}` : ""}</Text>
                         </View>
                       ) : null}
                       {item.collectLocation ? (
                         <View style={s.lfMetaRow}>
-                          <Ionicons name="pin-outline" size={12} color="#16a34a" />
+                          <Ionicons name="pin-outline" size={12} color={colors.accent} />
                           <Text style={s.lfCollectText}>Handed at: {item.collectLocation}</Text>
                         </View>
                       ) : null}
-                      <Text style={{ fontSize: 11, color: "#94a3b8", marginTop: 4 }}>{formatDate(item.handedAt)}</Text>
+                      <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 4 }}>{formatDate(item.handedAt)}</Text>
                     </View>
                     {item.photoUrl ? (
                       <TouchableOpacity onPress={() => setImageViewerUri(item.photoUrl!)} activeOpacity={0.9}>
@@ -672,12 +675,12 @@ return () => {};
               <TextInput
                 style={[s.sheetInput, { minHeight: 50, textAlignVertical: "auto" }]}
                 placeholder="e.g. Shaho"
-                placeholderTextColor="#9ca3af"
+                placeholderTextColor={colors.textMuted}
                 value={handedToName}
                 onChangeText={(t) => { setHandedToName(t); setHandoverError(""); }}
                 autoCapitalize="words"
               />
-              {handoverError && <Text style={{ color: "#dc2626", fontSize: 13, marginBottom: 8, fontWeight: "500" }}>{handoverError}</Text>}
+              {handoverError && <Text style={{ color: colors.danger, fontSize: 13, marginBottom: 8, fontWeight: "500" }}>{handoverError}</Text>}
               <View style={s.sheetBtnRow}>
                 <TouchableOpacity style={s.sheetCancelBtn} onPress={() => setHandoverItem(null)} disabled={handoverLoading}>
                   <Text style={s.sheetCancelText}>Cancel</Text>
@@ -692,60 +695,60 @@ return () => {};
 
         <Modal visible={showPostFoundModal} animationType="slide" onRequestClose={() => { setShowPostFoundModal(false); resetPostFoundForm(); }}>
           <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-            <View style={{ flex: 1, backgroundColor: "#ffffff" }}>
-              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: insets.top + 14, paddingHorizontal: 20, paddingBottom: 14, backgroundColor: "#ffffff", borderBottomWidth: 1, borderBottomColor: "#f1f5f9" }}>
-                <TouchableOpacity onPress={() => { setShowPostFoundModal(false); resetPostFoundForm(); }} style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: "#f1f5f9", alignItems: "center", justifyContent: "center" }}>
-                  <Ionicons name="arrow-back" size={18} color="#0f172a" />
+            <View style={{ flex: 1, backgroundColor: colors.bg }}>
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: insets.top + 14, paddingHorizontal: 20, paddingBottom: 14, backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+                <TouchableOpacity onPress={() => { setShowPostFoundModal(false); resetPostFoundForm(); }} style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: colors.surfaceMuted, alignItems: "center", justifyContent: "center" }}>
+                  <Ionicons name="arrow-back" size={18} color={colors.text} />
                 </TouchableOpacity>
-                <Text style={{ fontSize: 16, fontWeight: "800", color: "#0f172a" }}>Post Found Item</Text>
+                <Text style={{ fontSize: 16, fontWeight: "800", color: colors.text }}>Post Found Item</Text>
                 <View style={{ width: 36 }} />
               </View>
               <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 48 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-                <TouchableOpacity style={{ backgroundColor: "#f8fafc", borderRadius: 16, overflow: "hidden", minHeight: 160, borderWidth: 1.5, borderColor: "#e2e8f0", borderStyle: "dashed", alignItems: "center", justifyContent: "center" }} onPress={handlePostFoundPickPhoto} activeOpacity={0.85}>
+                <TouchableOpacity style={{ backgroundColor: colors.surfaceMuted, borderRadius: 16, overflow: "hidden", minHeight: 160, borderWidth: 1.5, borderColor: colors.border, borderStyle: "dashed", alignItems: "center", justifyContent: "center" }} onPress={handlePostFoundPickPhoto} activeOpacity={0.85}>
                   {postFoundPhoto ? (
                     <Image source={{ uri: postFoundPhoto.uri }} style={{ width: "100%", height: 220 }} resizeMode="cover" />
                   ) : (
                     <View style={{ padding: 24, alignItems: "center", gap: 8 }}>
-                      <Ionicons name="camera-outline" size={32} color="#94a3b8" />
-                      <Text style={{ fontSize: 14, color: "#64748b", fontWeight: "500" }}>Tap to add photo (optional)</Text>
+                      <Ionicons name="camera-outline" size={32} color={colors.textMuted} />
+                      <Text style={{ fontSize: 14, color: colors.textSecondary, fontWeight: "500" }}>Tap to add photo (optional)</Text>
                     </View>
                   )}
                 </TouchableOpacity>
 
-                <View style={{ backgroundColor: "#ffffff", borderRadius: 14, padding: 16, borderWidth: 1.5, borderColor: "#f1f5f9" }}>
-                  <Text style={{ fontSize: 13, fontWeight: "600", color: "#374151", marginBottom: 8 }}>Item Name</Text>
-                  <TextInput style={{ backgroundColor: "#f8fafc", borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13, fontSize: 15, color: "#0f172a", borderWidth: 1.5, borderColor: "#e2e8f0", marginBottom: 14 }} placeholder="e.g. Black Leather Wallet" placeholderTextColor="#9ca3af" value={postFoundItemName} onChangeText={setPostFoundItemName} />
-                  <Text style={{ fontSize: 13, fontWeight: "600", color: "#374151", marginBottom: 8 }}>Category</Text>
+                <View style={{ backgroundColor: colors.card, borderRadius: 14, padding: 16, borderWidth: 1.5, borderColor: colors.border }}>
+                  <Text style={{ fontSize: 13, fontWeight: "600", color: colors.textSecondary, marginBottom: 8 }}>Item Name</Text>
+                  <TextInput style={{ backgroundColor: colors.inputBg, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13, fontSize: 15, color: colors.text, borderWidth: 1.5, borderColor: colors.border, marginBottom: 14 }} placeholder="e.g. Black Leather Wallet" placeholderTextColor={colors.textMuted} value={postFoundItemName} onChangeText={setPostFoundItemName} />
+                  <Text style={{ fontSize: 13, fontWeight: "600", color: colors.textSecondary, marginBottom: 8 }}>Category</Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
                     {LF_CATEGORIES_FOUND.map((c) => (
-                      <TouchableOpacity key={c} style={[{ backgroundColor: "#f8fafc", borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, marginRight: 8, borderWidth: 1.5, borderColor: "#e2e8f0" }, postFoundCategory === c && { backgroundColor: "#f0fdf4", borderColor: "#16a34a" }]} onPress={() => setPostFoundCategory(c)}>
-                        <Text style={[{ fontSize: 13, color: "#374151", fontWeight: "500" }, postFoundCategory === c && { color: "#16a34a", fontWeight: "700" }]}>{c}</Text>
+                      <TouchableOpacity key={c} style={[{ backgroundColor: colors.surfaceMuted, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, marginRight: 8, borderWidth: 1.5, borderColor: colors.border }, postFoundCategory === c && { backgroundColor: colors.accentSoft, borderColor: colors.accent }]} onPress={() => setPostFoundCategory(c)}>
+                        <Text style={[{ fontSize: 13, color: colors.textSecondary, fontWeight: "500" }, postFoundCategory === c && { color: colors.accent, fontWeight: "700" }]}>{c}</Text>
                       </TouchableOpacity>
                     ))}
                   </ScrollView>
-                  <Text style={{ fontSize: 13, fontWeight: "600", color: "#374151", marginBottom: 8 }}>Description</Text>
-                  <TextInput style={{ backgroundColor: "#f8fafc", borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13, fontSize: 15, color: "#0f172a", borderWidth: 1.5, borderColor: "#e2e8f0", height: 80, textAlignVertical: "top" }} placeholder="Color, brand, unique marks..." placeholderTextColor="#9ca3af" value={postFoundDescription} onChangeText={setPostFoundDescription} multiline textAlignVertical="top" />
+                  <Text style={{ fontSize: 13, fontWeight: "600", color: colors.textSecondary, marginBottom: 8 }}>Description</Text>
+                  <TextInput style={{ backgroundColor: colors.inputBg, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13, fontSize: 15, color: colors.text, borderWidth: 1.5, borderColor: colors.border, height: 80, textAlignVertical: "top" }} placeholder="Color, brand, unique marks..." placeholderTextColor={colors.textMuted} value={postFoundDescription} onChangeText={setPostFoundDescription} multiline textAlignVertical="top" />
                 </View>
 
-                <View style={{ backgroundColor: "#ffffff", borderRadius: 14, padding: 16, borderWidth: 1.5, borderColor: "#f1f5f9" }}>
-                  <Text style={{ fontSize: 13, fontWeight: "600", color: "#374151", marginBottom: 8 }}>Where Found (Room Number)</Text>
-                  <View style={[{ flexDirection: "row", alignItems: "center", backgroundColor: "#f8fafc", borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13, borderWidth: 1.5, borderColor: "#e2e8f0" }, postFoundResolvedRoom ? { borderColor: "#16a34a", backgroundColor: "#f0fdf4" } : postFoundRoomError ? { borderColor: "#ef4444" } : null]}>
-                    <Ionicons name="location-outline" size={16} color={postFoundResolvedRoom ? "#16a34a" : "#94a3b8"} style={{ marginRight: 8 }} />
-                    <TextInput style={{ flex: 1, fontSize: 15, color: "#0f172a" }} placeholder="e.g. 319, 214" placeholderTextColor="#9ca3af" value={postFoundRoomInput} onChangeText={handlePostFoundRoomInput} autoCapitalize="characters" maxLength={5} />
+                <View style={{ backgroundColor: colors.card, borderRadius: 14, padding: 16, borderWidth: 1.5, borderColor: colors.border }}>
+                  <Text style={{ fontSize: 13, fontWeight: "600", color: colors.textSecondary, marginBottom: 8 }}>Where Found (Room Number)</Text>
+                  <View style={[{ flexDirection: "row", alignItems: "center", backgroundColor: colors.inputBg, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13, borderWidth: 1.5, borderColor: colors.border }, postFoundResolvedRoom ? { borderColor: colors.accent, backgroundColor: colors.accentSoft } : postFoundRoomError ? { borderColor: colors.danger } : null]}>
+                    <Ionicons name="location-outline" size={16} color={postFoundResolvedRoom ? colors.accent : colors.textMuted} style={{ marginRight: 8 }} />
+                    <TextInput style={{ flex: 1, fontSize: 15, color: colors.text }} placeholder="e.g. 319, 214" placeholderTextColor={colors.textMuted} value={postFoundRoomInput} onChangeText={handlePostFoundRoomInput} autoCapitalize="characters" maxLength={5} />
                   </View>
                   {postFoundResolvedRoom && (
-                    <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: "#f0fdf4", borderRadius: 10, padding: 10, marginTop: 8, borderWidth: 1, borderColor: "#bbf7d0" }}>
-                      <Ionicons name="checkmark-circle" size={14} color="#16a34a" style={{ marginRight: 6 }} />
-                      <Text style={{ fontSize: 13, color: "#16a34a", fontWeight: "600" }}>Room {postFoundRoomInput}, {postFoundResolvedRoom.label}</Text>
+                    <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: colors.accentSoft, borderRadius: 10, padding: 10, marginTop: 8, borderWidth: 1, borderColor: colors.accentBorder }}>
+                      <Ionicons name="checkmark-circle" size={14} color={colors.accent} style={{ marginRight: 6 }} />
+                      <Text style={{ fontSize: 13, color: colors.accent, fontWeight: "600" }}>Room {postFoundRoomInput}, {postFoundResolvedRoom.label}</Text>
                     </View>
                   )}
-                  {postFoundRoomError && <Text style={{ fontSize: 12, color: "#dc2626", marginTop: 6 }}>{postFoundRoomError}</Text>}
-                  <Text style={{ fontSize: 13, fontWeight: "600", color: "#374151", marginBottom: 8, marginTop: 14 }}>Where to Collect</Text>
-                  <TextInput style={{ backgroundColor: "#f8fafc", borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13, fontSize: 15, color: "#0f172a", borderWidth: 1.5, borderColor: "#e2e8f0", height: 80, textAlignVertical: "top" }} placeholder="e.g. Room 214 after 2PM, or Staff Room 501" placeholderTextColor="#9ca3af" value={postFoundCollectLocation} onChangeText={setPostFoundCollectLocation} multiline textAlignVertical="top" />
+                  {postFoundRoomError && <Text style={{ fontSize: 12, color: colors.danger, marginTop: 6 }}>{postFoundRoomError}</Text>}
+                  <Text style={{ fontSize: 13, fontWeight: "600", color: colors.textSecondary, marginBottom: 8, marginTop: 14 }}>Where to Collect</Text>
+                  <TextInput style={{ backgroundColor: colors.inputBg, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13, fontSize: 15, color: colors.text, borderWidth: 1.5, borderColor: colors.border, height: 80, textAlignVertical: "top" }} placeholder="e.g. Room 214 after 2PM, or Staff Room 501" placeholderTextColor={colors.textMuted} value={postFoundCollectLocation} onChangeText={setPostFoundCollectLocation} multiline textAlignVertical="top" />
                 </View>
 
-                {postFoundError && <Text style={{ color: "#dc2626", fontSize: 13, fontWeight: "500", textAlign: "center" }}>{postFoundError}</Text>}
-                <TouchableOpacity style={[{ backgroundColor: "#16a34a", borderRadius: 12, paddingVertical: 15, alignItems: "center" }, postFoundSubmitting && { opacity: 0.55 }]} onPress={handlePostFoundSubmit} disabled={postFoundSubmitting} activeOpacity={0.85}>
+                {postFoundError && <Text style={{ color: colors.danger, fontSize: 13, fontWeight: "500", textAlign: "center" }}>{postFoundError}</Text>}
+                <TouchableOpacity style={[{ backgroundColor: colors.accent, borderRadius: 12, paddingVertical: 15, alignItems: "center" }, postFoundSubmitting && { opacity: 0.55 }]} onPress={handlePostFoundSubmit} disabled={postFoundSubmitting} activeOpacity={0.85}>
                   {postFoundSubmitting ? (
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                       <ActivityIndicator color="#fff" />
@@ -772,7 +775,7 @@ return () => {};
   );
 });
 
-const s = StyleSheet.create({
+const createStyles = (c: ThemeColors) => StyleSheet.create({
   lfPageHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -780,70 +783,70 @@ const s = StyleSheet.create({
     paddingTop: 56,
     paddingHorizontal: 20,
     paddingBottom: 14,
-    backgroundColor: "#ffffff",
+    backgroundColor: c.card,
     borderBottomWidth: 1,
-    borderBottomColor: "#f1f5f9",
+    borderBottomColor: c.border,
   },
-  lfPageBackBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: "#f1f5f9", alignItems: "center", justifyContent: "center" },
-  lfPageTitle: { fontSize: 16, fontWeight: "800", color: "#0f172a" },
-  lfPageAddBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: "#16a34a", alignItems: "center", justifyContent: "center" },
-  lfSegmentRow: { flexDirection: "row", backgroundColor: "#ffffff", paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: "#f1f5f9" },
+  lfPageBackBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: c.surfaceMuted, alignItems: "center", justifyContent: "center" },
+  lfPageTitle: { fontSize: 16, fontWeight: "800", color: c.text },
+  lfPageAddBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: c.accent, alignItems: "center", justifyContent: "center" },
+  lfSegmentRow: { flexDirection: "row", backgroundColor: c.card, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: c.border },
   lfSegBtn: { flex: 1, paddingVertical: 8, alignItems: "center", borderBottomWidth: 2, borderBottomColor: "transparent" },
-  lfSegBtnActive: { borderBottomColor: "#16a34a" },
-  lfSegBtnText: { fontSize: 14, fontWeight: "600", color: "#94a3b8" },
-  lfSegBtnTextActive: { color: "#16a34a", fontWeight: "700" },
+  lfSegBtnActive: { borderBottomColor: c.accent },
+  lfSegBtnText: { fontSize: 14, fontWeight: "600", color: c.textMuted },
+  lfSegBtnTextActive: { color: c.accent, fontWeight: "700" },
   lfContainer: { padding: 14, gap: 14 },
   lfEmptyState: { alignItems: "center", paddingTop: 80 },
-  lfEmptyIconWrap: { width: 80, height: 80, borderRadius: 40, backgroundColor: "#f0fdf4", borderWidth: 1.5, borderColor: "#bbf7d0", alignItems: "center", justifyContent: "center", marginBottom: 14 },
-  lfEmptyTitle: { fontSize: 18, fontWeight: "700", color: "#0f172a", marginBottom: 6 },
-  lfPostBtn: { backgroundColor: "#16a34a", borderRadius: 10, paddingVertical: 12, paddingHorizontal: 28, marginTop: 8 },
-  lfPostBtnText: { color: "#fff", fontSize: 14, fontWeight: "700" },
-  lfCard: { backgroundColor: "#ffffff", borderRadius: 16, overflow: "hidden", borderWidth: 1.5, borderColor: "#f1f5f9", shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 },
+  lfEmptyIconWrap: { width: 80, height: 80, borderRadius: 40, backgroundColor: c.accentSoft, borderWidth: 1.5, borderColor: c.accentBorder, alignItems: "center", justifyContent: "center", marginBottom: 14 },
+  lfEmptyTitle: { fontSize: 18, fontWeight: "700", color: c.text, marginBottom: 6 },
+  lfPostBtn: { backgroundColor: c.accent, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 28, marginTop: 8 },
+  lfPostBtnText: { color: c.textOnAccent, fontSize: 14, fontWeight: "700" },
+  lfCard: { backgroundColor: c.card, borderRadius: 16, overflow: "hidden", borderWidth: 1.5, borderColor: c.border, shadowColor: c.shadowColor, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 },
   lfCardHeader: { flexDirection: "row", alignItems: "center", padding: 14, gap: 10 },
-  lfAvatar: { width: 38, height: 38, borderRadius: 10, backgroundColor: "#f0fdf4", borderWidth: 1.5, borderColor: "#bbf7d0", alignItems: "center", justifyContent: "center" },
-  lfAvatarText: { fontSize: 15, fontWeight: "700", color: "#16a34a" },
-  lfPosterName: { fontSize: 14, fontWeight: "600", color: "#0f172a" },
-  lfPosterTime: { fontSize: 11, color: "#94a3b8", marginTop: 1 },
-  lfMyPostBadge: { backgroundColor: "#f0fdf4", borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3, borderWidth: 1, borderColor: "#bbf7d0", marginLeft: 4 },
-  lfMyPostBadgeText: { fontSize: 9, fontWeight: "700", color: "#16a34a", letterSpacing: 0.3 },
-  lfFoundBadge: { backgroundColor: "#16a34a", borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, marginLeft: 4 },
-  lfFoundBadgeText: { fontSize: 9, fontWeight: "700", color: "#fff", letterSpacing: 0.3 },
+  lfAvatar: { width: 38, height: 38, borderRadius: 10, backgroundColor: c.accentSoft, borderWidth: 1.5, borderColor: c.accentBorder, alignItems: "center", justifyContent: "center" },
+  lfAvatarText: { fontSize: 15, fontWeight: "700", color: c.accent },
+  lfPosterName: { fontSize: 14, fontWeight: "600", color: c.text },
+  lfPosterTime: { fontSize: 11, color: c.textMuted, marginTop: 1 },
+  lfMyPostBadge: { backgroundColor: c.accentSoft, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3, borderWidth: 1, borderColor: c.accentBorder, marginLeft: 4 },
+  lfMyPostBadgeText: { fontSize: 9, fontWeight: "700", color: c.accent, letterSpacing: 0.3 },
+  lfFoundBadge: { backgroundColor: c.accent, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, marginLeft: 4 },
+  lfFoundBadgeText: { fontSize: 9, fontWeight: "700", color: c.textOnAccent, letterSpacing: 0.3 },
   lfImage: { width: "100%", height: 220 },
-  lfImageEmpty: { width: "100%", height: 150, backgroundColor: "#f8fafc", alignItems: "center", justifyContent: "center" },
+  lfImageEmpty: { width: "100%", height: 150, backgroundColor: c.surfaceMuted, alignItems: "center", justifyContent: "center" },
   lfBody: { padding: 14 },
-  lfTitle: { fontSize: 17, fontWeight: "700", color: "#0f172a", marginBottom: 6 },
-  lfDesc: { fontSize: 13, color: "#64748b", lineHeight: 20, marginBottom: 8 },
+  lfTitle: { fontSize: 17, fontWeight: "700", color: c.text, marginBottom: 6 },
+  lfDesc: { fontSize: 13, color: c.textSecondary, lineHeight: 20, marginBottom: 8 },
   lfMetaRow: { flexDirection: "row", alignItems: "center", gap: 5, marginBottom: 4 },
-  lfLocationText: { fontSize: 13, color: "#374151", fontWeight: "500" },
-  lfCollectText: { fontSize: 13, color: "#16a34a", fontWeight: "500" },
-  lfHandedBox: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#f0fdf4", borderRadius: 10, padding: 12, marginTop: 10, borderWidth: 1, borderColor: "#bbf7d0" },
-  lfHandedName: { fontSize: 13, fontWeight: "700", color: "#16a34a" },
-  lfHandedDate: { fontSize: 11, color: "#94a3b8", marginTop: 2 },
-  lfHandoverBtn: { backgroundColor: "#16a34a", borderRadius: 10, paddingVertical: 12, alignItems: "center", marginTop: 10, flexDirection: "row", justifyContent: "center" },
-  lfHandoverBtnText: { color: "#fff", fontSize: 14, fontWeight: "700" },
+  lfLocationText: { fontSize: 13, color: c.textSecondary, fontWeight: "500" },
+  lfCollectText: { fontSize: 13, color: c.accent, fontWeight: "500" },
+  lfHandedBox: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: c.accentSoft, borderRadius: 10, padding: 12, marginTop: 10, borderWidth: 1, borderColor: c.accentBorder },
+  lfHandedName: { fontSize: 13, fontWeight: "700", color: c.accent },
+  lfHandedDate: { fontSize: 11, color: c.textMuted, marginTop: 2 },
+  lfHandoverBtn: { backgroundColor: c.accent, borderRadius: 10, paddingVertical: 12, alignItems: "center", marginTop: 10, flexDirection: "row", justifyContent: "center" },
+  lfHandoverBtnText: { color: c.textOnAccent, fontSize: 14, fontWeight: "700" },
   lfDeleteBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#fef2f2",
+    backgroundColor: c.dangerSoft,
     borderRadius: 10,
     paddingVertical: 12,
     borderWidth: 1.5,
-    borderColor: "#fecaca",
+    borderColor: c.dangerBorder,
     minHeight: 44,
   },
-  lfDeleteBtnText: { fontSize: 14, fontWeight: "700", color: "#dc2626" },
-  sheetOverlay: { flex: 1, backgroundColor: "rgba(15,23,42,0.5)", justifyContent: "flex-end" },
-  sheet: { backgroundColor: "#fff", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24 },
-  sheetHandle: { width: 36, height: 4, borderRadius: 2, backgroundColor: "#e2e8f0", alignSelf: "center", marginBottom: 20 },
-  sheetTitle: { fontSize: 18, fontWeight: "800", color: "#0f172a", marginBottom: 4 },
-  sheetSub: { fontSize: 13, color: "#64748b", marginBottom: 16 },
-  sheetInput: { backgroundColor: "#f8fafc", borderRadius: 12, padding: 14, fontSize: 14, color: "#0f172a", borderWidth: 1.5, borderColor: "#e2e8f0", textAlignVertical: "top", minHeight: 100, marginBottom: 16 },
+  lfDeleteBtnText: { fontSize: 14, fontWeight: "700", color: c.danger },
+  sheetOverlay: { flex: 1, backgroundColor: c.overlay, justifyContent: "flex-end" },
+  sheet: { backgroundColor: c.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24 },
+  sheetHandle: { width: 36, height: 4, borderRadius: 2, backgroundColor: c.border, alignSelf: "center", marginBottom: 20 },
+  sheetTitle: { fontSize: 18, fontWeight: "800", color: c.text, marginBottom: 4 },
+  sheetSub: { fontSize: 13, color: c.textSecondary, marginBottom: 16 },
+  sheetInput: { backgroundColor: c.inputBg, borderRadius: 12, padding: 14, fontSize: 14, color: c.text, borderWidth: 1.5, borderColor: c.border, textAlignVertical: "top", minHeight: 100, marginBottom: 16 },
   sheetBtnRow: { flexDirection: "row", gap: 10 },
-  sheetCancelBtn: { flex: 1, backgroundColor: "#f8fafc", borderRadius: 10, paddingVertical: 13, alignItems: "center", borderWidth: 1.5, borderColor: "#e2e8f0" },
-  sheetCancelText: { fontSize: 14, fontWeight: "600", color: "#64748b" },
-  sheetRejectBtn: { flex: 1, backgroundColor: "#dc2626", borderRadius: 10, paddingVertical: 13, alignItems: "center" },
-  sheetRejectText: { fontSize: 14, fontWeight: "700", color: "#fff" },
-  acceptActionBtn: { backgroundColor: "#16a34a", borderRadius: 12, paddingVertical: 14, alignItems: "center" },
-  acceptActionBtnText: { color: "#fff", fontSize: 14, fontWeight: "700" },
+  sheetCancelBtn: { flex: 1, backgroundColor: c.surfaceMuted, borderRadius: 10, paddingVertical: 13, alignItems: "center", borderWidth: 1.5, borderColor: c.border },
+  sheetCancelText: { fontSize: 14, fontWeight: "600", color: c.textSecondary },
+  sheetRejectBtn: { flex: 1, backgroundColor: c.danger, borderRadius: 10, paddingVertical: 13, alignItems: "center" },
+  sheetRejectText: { fontSize: 14, fontWeight: "700", color: c.textOnAccent },
+  acceptActionBtn: { backgroundColor: c.accent, borderRadius: 12, paddingVertical: 14, alignItems: "center" },
+  acceptActionBtnText: { color: c.textOnAccent, fontSize: 14, fontWeight: "700" },
 });

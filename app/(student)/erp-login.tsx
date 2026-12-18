@@ -13,16 +13,18 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isErpFeatureEnabled } from '@/constants/erpConfig';
 import { useErpTheme } from '@/constants/erpTheme';
 import { erpAPI } from '@/services/api';
 import { loadUserCache } from '@/utils/cache';
-import { setErpSessionId } from '@/utils/secureAuth';
+import { setErpSessionId, setSavedErpCredentials, getAccessToken } from '@/utils/secureAuth';
+import { resolveUnauthorizedErpRoute } from '@/hooks/useErpScreenGuard';
 
 export default function ErpLoginScreen() {
   const router = useRouter();
+  const { reason } = useLocalSearchParams<{ reason?: string }>();
   const insets = useSafeAreaInsets();
   const palette = useErpTheme();
 
@@ -37,10 +39,34 @@ export default function ErpLoginScreen() {
   const erpEnabled = isErpFeatureEnabled();
 
   useEffect(() => {
-    const cached = loadUserCache();
-    if (cached?.role && cached.role !== 'student') {
-      router.replace('/(student)/Home' as any);
-    }
+    let active = true;
+    const enforceRole = async () => {
+      const cached = loadUserCache();
+      if (cached?.role) {
+        const redirectTarget = resolveUnauthorizedErpRoute(cached.role);
+        if (redirectTarget) {
+          router.replace(redirectTarget as any);
+        }
+        return;
+      }
+
+      const token = await getAccessToken();
+      if (!active) return;
+      if (!token) {
+        router.replace('/(auth)/login' as any);
+      } else {
+        const postTokenCache = loadUserCache();
+        const target = resolveUnauthorizedErpRoute(postTokenCache?.role);
+        if (target) {
+          router.replace(target as any);
+        }
+      }
+    };
+
+    void enforceRole();
+    return () => {
+      active = false;
+    };
   }, [router]);
 
   const handleBack = useCallback(() => {
@@ -87,8 +113,12 @@ export default function ErpLoginScreen() {
         return;
       }
       await setErpSessionId(sessionId);
+      const cachedUid = loadUserCache()?.uid;
+      if (cachedUid) {
+        await setSavedErpCredentials(cachedUid, trimmedId, password);
+      }
       setPassword('');
-      router.replace('/(student)/erp-attendance' as any);
+      router.replace('/(student)/erp-dashboard' as any);
     } catch (err: any) {
       if (err?.code === 'ERP_INTEGRATION_DISABLED' || err?.code === 'ERP_CLIENT_NOT_CONFIGURED') {
         setError('VCET ERP integration is not active yet. Official portal verification is pending.');
@@ -177,6 +207,20 @@ export default function ErpLoginScreen() {
                 <Ionicons name="information-circle-outline" size={18} color={palette.warning} />
                 <Text style={[styles.noticeText, { color: palette.text }]}>
                   VCET ERP integration is currently disabled until official portal verification is completed.
+                </Text>
+              </View>
+            )}
+
+            {erpEnabled && reason === 'credentials_changed' && (
+              <View
+                style={[
+                  styles.noticeBox,
+                  { backgroundColor: palette.warningSoft, borderColor: palette.warning },
+                ]}
+              >
+                <Ionicons name="key-outline" size={18} color={palette.warning} />
+                <Text style={[styles.noticeText, { color: palette.text }]}>
+                  Your VCET ERP credentials were rejected by the portal (your password may have changed). Saved credentials were cleared — please sign in with your updated password.
                 </Text>
               </View>
             )}
@@ -276,6 +320,10 @@ export default function ErpLoginScreen() {
                 </TouchableOpacity>
               </View>
 
+              <Text style={[styles.consentNote, { color: palette.subtext }]}>
+                By signing in, your VCET ERP credentials are encrypted on this device (Expo SecureStore) to keep you connected automatically.
+              </Text>
+
               <TouchableOpacity
                 style={[
                   styles.loginBtn,
@@ -306,7 +354,7 @@ export default function ErpLoginScreen() {
             >
               <Ionicons name="shield-checkmark-outline" size={18} color={palette.accent} />
               <Text style={[styles.privacyText, { color: palette.subtext }]}>
-                Read-only access. Your ERP password is never saved in UniFiX, databases, or device storage, and signing out of ERP keeps your UniFiX account active.
+                Read-only access. Credentials stay encrypted on this device (Expo SecureStore) solely for automatic ERP session renewal and are never saved on UniFiX servers, databases, or logs. Disconnecting ERP clears saved credentials immediately while keeping UniFiX active.
               </Text>
             </View>
           </View>
@@ -442,6 +490,11 @@ const styles = StyleSheet.create({
   },
   eyeBtn: {
     padding: 6,
+  },
+  consentNote: {
+    fontSize: 11.5,
+    lineHeight: 16,
+    marginTop: 12,
   },
   loginBtn: {
     marginTop: 20,

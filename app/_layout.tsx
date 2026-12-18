@@ -17,6 +17,7 @@ import NetInfo from "@react-native-community/netinfo";
 import NetworkBanner from "@/components/NetworkBanner";
 import { useNetworkStore } from "@/store/networkStore";
 import ConfirmModal from "@/components/ConfirmModal";
+import { AppThemeProvider, useAppTheme } from "@/theme";
 import {
   Animated,
   BackHandler,
@@ -66,7 +67,16 @@ async function savePushTokenToServer(token: string) {
   } catch {}
 }
 export default function RootLayout() {
+  return (
+    <AppThemeProvider>
+      <RootLayoutInner />
+    </AppThemeProvider>
+  );
+}
+
+function RootLayoutInner() {
   const router = useRouter();
+  const { colors } = useAppTheme();
   const currentRouteRef = useRef<string | null>(null);
   const notificationListener = useRef<Notifications.EventSubscription | null>(null);
   const responseListener = useRef<Notifications.EventSubscription | null>(null);
@@ -327,18 +337,18 @@ const onBackPress = () => {
         animationType="fade"
         statusBarTranslucent
       >
-        <View style={updateStyles.overlay}>
-          <View style={updateStyles.card}>
-            <View style={updateStyles.iconWrap}>
+        <View style={[updateStyles.overlay, { backgroundColor: colors.backdrop }]}>
+          <View style={[updateStyles.card, { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}>
+            <View style={[updateStyles.iconWrap, { backgroundColor: colors.accentSoft }]}>
               <Text style={updateStyles.iconText}>🎉</Text>
             </View>
-            <Text style={updateStyles.title}>Update Available</Text>
-            <Text style={updateStyles.desc}>
+            <Text style={[updateStyles.title, { color: colors.text }]}>Update Available</Text>
+            <Text style={[updateStyles.desc, { color: colors.textSecondary }]}>
               A new version of UniFiX is ready. Restart now to get the latest
               features and improvements.
             </Text>
             <Pressable
-              style={[updateStyles.btn, updatingApp && updateStyles.btnDisabled]}
+              style={[updateStyles.btn, { backgroundColor: colors.primary }, updatingApp && updateStyles.btnDisabled]}
               onPress={handleApplyUpdate}
               disabled={updatingApp}
             >
@@ -351,17 +361,18 @@ const onBackPress = () => {
               onPress={() => setUpdateDownloaded(false)}
               disabled={updatingApp}
             >
-              <Text style={updateStyles.laterText}>Later</Text>
+              <Text style={[updateStyles.laterText, { color: colors.textTertiary }]}>Later</Text>
             </Pressable>
           </View>
         </View>
       </Modal>
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(student)" options={{ headerShown: false }} />
         <Stack.Screen name="(staff)" options={{ headerShown: false }} />
         <Stack.Screen name="(admin)" options={{ headerShown: false }} />
+        <Stack.Screen name="settings/appearance" options={{ headerShown: false }} />
         <Stack.Screen
           name="legal/terms-and-conditions"
           options={{ headerShown: false }}

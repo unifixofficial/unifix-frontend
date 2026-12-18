@@ -3,7 +3,8 @@ import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import { getValidAccessToken } from '@/utils/secureAuth';
 import { uploadPhotoViaBackend } from '@/services/photoUpload';
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useAppTheme, ThemeColors } from "@/theme";
 import AttachmentPickerModal from "@/components/AttachmentPickerModal";
 import {
   ActivityIndicator,
@@ -89,6 +90,8 @@ async function uploadToCloudinary(
 }
 
 export default function SubmitComplaintScreen() {
+  const { colors, resolvedScheme } = useAppTheme();
+  const s = useMemo(() => createStyles(colors), [colors]);
   const params = useLocalSearchParams();
   const initCategory = (params.category as string) || "";
   const { data: masterData, loading: masterLoading } = useMasterData();
@@ -275,11 +278,11 @@ const selectedCategoryObj = masterData?.categories.find(
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1 }}
+      style={{ flex: 1, backgroundColor: colors.bg }}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
       keyboardVerticalOffset={0}
     >
-      <StatusBar barStyle="dark-content" backgroundColor="#e8f5e9" />
+      <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.accentSoft} />
       <View style={s.root}>
         <View style={s.heroSection}>
           <View style={s.header}>
@@ -287,7 +290,7 @@ const selectedCategoryObj = masterData?.categories.find(
               onPress={() => router.replace("/" as any)}
               style={s.backBtn}
             >
-              <Ionicons name="arrow-back" size={18} color="#0f172a" />
+              <Ionicons name="arrow-back" size={18} color={colors.text} />
             </TouchableOpacity>
             <Text style={s.headerTitle}>Report Issue</Text>
             <View style={{ width: 36 }} />
@@ -304,9 +307,9 @@ const selectedCategoryObj = masterData?.categories.find(
         </View>
 
 {availabilityChecked && !availabilityOpen && (
-          <View style={{ backgroundColor: "#fef2f2", borderBottomWidth: 1, borderBottomColor: "#fecaca", padding: 16 }}>
-            <Text style={{ color: "#dc2626", fontWeight: "700", fontSize: 13, marginBottom: 4 }}>Complaints Currently Closed</Text>
-            <Text style={{ color: "#b91c1c", fontSize: 12, lineHeight: 18 }}>{availabilityMessage}</Text>
+          <View style={{ backgroundColor: colors.dangerSoft, borderBottomWidth: 1, borderBottomColor: colors.dangerBorder, padding: 16 }}>
+            <Text style={{ color: colors.danger, fontWeight: "700", fontSize: 13, marginBottom: 4 }}>Complaints Currently Closed</Text>
+            <Text style={{ color: colors.dangerText, fontSize: 12, lineHeight: 18 }}>{availabilityMessage}</Text>
           </View>
         )}
         <ScrollView
@@ -323,7 +326,7 @@ const selectedCategoryObj = masterData?.categories.find(
             style={s.catScroll}
           >
             {masterLoading ? (
-              <Text style={{ color: "#94a3b8", fontSize: 13, paddingVertical: 10 }}>Loading…</Text>
+              <Text style={{ color: colors.textMuted, fontSize: 13, paddingVertical: 10 }}>Loading…</Text>
             ) : (
               categories.map((cat) => {
                 const active = selectedCategory === cat.name.toLowerCase();
@@ -340,7 +343,7 @@ const selectedCategoryObj = masterData?.categories.find(
                     <Ionicons
                       name={cat.iconName as keyof typeof Ionicons.glyphMap}
                       size={15}
-                      color={active ? "#ffffff" : "#374151"}
+                      color={active ? colors.white : colors.text}
                     />
                     <Text style={[s.catChipText, active && s.catChipTextActive]}>
                       {cat.name}
@@ -356,7 +359,7 @@ const selectedCategoryObj = masterData?.categories.find(
               <Ionicons
                 name="information-circle-outline"
                 size={14}
-                color="#1d4ed8"
+                color={colors.infoText}
                 style={{ marginRight: 6, marginTop: 1 }}
               />
               <Text style={s.washroomNoteText}>
@@ -408,13 +411,13 @@ const selectedCategoryObj = masterData?.categories.find(
             <Ionicons
               name="location-outline"
               size={16}
-              color={resolvedRoom ? "#16a34a" : "#9ca3af"}
+              color={resolvedRoom ? colors.accent : colors.textMuted}
               style={{ marginRight: 8 }}
             />
             <TextInput
               style={s.locationInput}
               placeholder="Enter room number e.g. 214"
-              placeholderTextColor="#9ca3af"
+              placeholderTextColor={colors.textMuted}
               value={roomInput}
               onChangeText={handleRoomInput}
               autoCapitalize="characters"
@@ -426,7 +429,7 @@ const selectedCategoryObj = masterData?.categories.find(
               <Ionicons
                 name="checkmark-circle"
                 size={14}
-                color="#16a34a"
+                color={colors.accent}
                 style={{ marginRight: 5 }}
               />
               <Text style={s.resolvedText}>
@@ -439,7 +442,7 @@ const selectedCategoryObj = masterData?.categories.find(
               <Ionicons
                 name="alert-circle-outline"
                 size={13}
-                color="#dc2626"
+                color={colors.danger}
                 style={{ marginRight: 5 }}
               />
               <Text style={s.roomErrorText}>{roomError}</Text>
@@ -450,7 +453,7 @@ const selectedCategoryObj = masterData?.categories.find(
           <TextInput
             style={s.textarea}
             placeholder="Describe the issue in detail..."
-            placeholderTextColor="#9ca3af"
+            placeholderTextColor={colors.textMuted}
             value={description}
             onChangeText={setDescription}
             multiline
@@ -467,7 +470,7 @@ const selectedCategoryObj = masterData?.categories.find(
             {photo ? (
               <View style={s.photoSelected}>
                 <View style={s.photoSelectedIcon}>
-                  <Ionicons name="image-outline" size={22} color="#16a34a" />
+                  <Ionicons name="image-outline" size={22} color={colors.accent} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={s.photoName} numberOfLines={1}>
@@ -480,7 +483,7 @@ const selectedCategoryObj = masterData?.categories.find(
             ) : (
               <View style={s.photoEmpty}>
                 <View style={s.cameraIconWrap}>
-                  <Ionicons name="camera-outline" size={22} color="#64748b" />
+                  <Ionicons name="camera-outline" size={22} color={colors.textSecondary} />
                 </View>
                 <Text style={s.photoEmptyText}>
                   Upload photo or take a picture
@@ -494,7 +497,7 @@ const selectedCategoryObj = masterData?.categories.find(
               <Ionicons
                 name="alert-circle-outline"
                 size={15}
-                color="#dc2626"
+                color={colors.danger}
                 style={{ marginRight: 6 }}
               />
               <Text style={s.errorText}>{error}</Text>
@@ -511,7 +514,7 @@ const selectedCategoryObj = masterData?.categories.find(
               <View
                 style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
               >
-                <ActivityIndicator color="#fff" />
+                <ActivityIndicator color={colors.white} />
                 <Text style={s.submitBtnText}>
                   {uploadingPhoto ? "Uploading photo..." : "Submitting..."}
                 </Text>
@@ -521,7 +524,7 @@ const selectedCategoryObj = masterData?.categories.find(
                 style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
               >
                 <Text style={s.submitBtnText}>Submit Report</Text>
-                <Ionicons name="arrow-forward" size={16} color="#fff" />
+                <Ionicons name="arrow-forward" size={16} color={colors.white} />
               </View>
             )}
           </TouchableOpacity>
@@ -540,13 +543,15 @@ const selectedCategoryObj = masterData?.categories.find(
     </KeyboardAvoidingView>
   );
 }
-const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#ffffff" },
+const createStyles = (c: ThemeColors) => StyleSheet.create({
+  root: { flex: 1, backgroundColor: c.bg },
   heroSection: {
-    backgroundColor: "#e8f5e9",
+    backgroundColor: c.accentSoft,
     paddingTop: 52,
     paddingBottom: 20,
     paddingHorizontal: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: c.accentBorder,
   },
   header: {
     flexDirection: "row",
@@ -558,27 +563,29 @@ const s = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 8,
-    backgroundColor: "rgba(255,255,255,0.7)",
+    backgroundColor: c.card,
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: 1,
+    borderColor: c.border,
   },
-  headerTitle: { fontSize: 16, fontWeight: "700", color: "#0f172a" },
+  headerTitle: { fontSize: 16, fontWeight: "700", color: c.text },
   progressDots: { flexDirection: "row", gap: 6, marginBottom: 16 },
-  dot: { width: 24, height: 5, borderRadius: 3, backgroundColor: "#a7d7a9" },
-  dotActive: { backgroundColor: "#16a34a", width: 32 },
+  dot: { width: 24, height: 5, borderRadius: 3, backgroundColor: c.accentBorder },
+  dotActive: { backgroundColor: c.accent, width: 32 },
   pageTitle: {
     fontSize: 24,
     fontWeight: "800",
-    color: "#0f172a",
+    color: c.text,
     marginBottom: 6,
     letterSpacing: -0.3,
   },
-  pageSubtitle: { fontSize: 13, color: "#4b5563", lineHeight: 20 },
+  pageSubtitle: { fontSize: 13, color: c.textSecondary, lineHeight: 20 },
   container: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 48 },
   sectionLabel: {
     fontSize: 11,
     fontWeight: "700",
-    color: "#16a34a",
+    color: c.accent,
     letterSpacing: 1,
     marginBottom: 12,
     marginTop: 4,
@@ -591,107 +598,107 @@ const s = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 24,
-    backgroundColor: "#ffffff",
+    backgroundColor: c.card,
     borderWidth: 1.5,
-    borderColor: "#e2e8f0",
+    borderColor: c.border,
     marginRight: 10,
   },
-  catChipActive: { backgroundColor: "#16a34a", borderColor: "#16a34a" },
-  catChipText: { fontSize: 13, fontWeight: "600", color: "#374151" },
-  catChipTextActive: { color: "#ffffff" },
+  catChipActive: { backgroundColor: c.accent, borderColor: c.accent },
+  catChipText: { fontSize: 13, fontWeight: "600", color: c.text },
+  catChipTextActive: { color: c.white },
   washroomNote: {
     flexDirection: "row",
     alignItems: "flex-start",
-    backgroundColor: "#eff6ff",
+    backgroundColor: c.infoSoft,
     borderRadius: 10,
     padding: 12,
     marginTop: 8,
     marginBottom: 4,
     borderWidth: 1,
-    borderColor: "#bfdbfe",
+    borderColor: c.infoBorder,
   },
   washroomNoteText: {
     fontSize: 12,
-    color: "#1d4ed8",
+    color: c.infoText,
     lineHeight: 18,
     fontWeight: "500",
     flex: 1,
   },
   subChip: {
-    backgroundColor: "#f8fafc",
+    backgroundColor: c.surfaceAlt,
     borderRadius: 20,
     paddingHorizontal: 14,
     paddingVertical: 8,
     marginRight: 8,
     borderWidth: 1.5,
-    borderColor: "#e2e8f0",
+    borderColor: c.border,
   },
-  subChipActive: { backgroundColor: "#f0fdf4", borderColor: "#16a34a" },
-  subChipText: { fontSize: 13, color: "#374151", fontWeight: "500" },
-  subChipTextActive: { color: "#16a34a", fontWeight: "700" },
+  subChipActive: { backgroundColor: c.accentSoft, borderColor: c.accent },
+  subChipText: { fontSize: 13, color: c.text, fontWeight: "500" },
+  subChipTextActive: { color: c.accent, fontWeight: "700" },
   fieldLabel: {
     fontSize: 13,
     fontWeight: "600",
-    color: "#374151",
+    color: c.text,
     marginBottom: 8,
     marginTop: 18,
   },
   locationWrap: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#ffffff",
+    backgroundColor: c.inputBg,
     borderRadius: 10,
     borderWidth: 1.5,
-    borderColor: "#e2e8f0",
+    borderColor: c.inputBorder,
     paddingHorizontal: 12,
   },
-  locationWrapSuccess: { borderColor: "#16a34a", backgroundColor: "#f0fdf4" },
-  locationWrapError: { borderColor: "#ef4444" },
+  locationWrapSuccess: { borderColor: c.accent, backgroundColor: c.accentSoft },
+  locationWrapError: { borderColor: c.danger },
   locationInput: {
     flex: 1,
     fontSize: 14,
-    color: "#0f172a",
+    color: c.text,
     paddingVertical: 13,
   },
   resolvedBox: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.accentSoft,
     borderRadius: 8,
     padding: 10,
     marginTop: 6,
     borderWidth: 1,
-    borderColor: "#bbf7d0",
+    borderColor: c.accentBorder,
   },
-  resolvedText: { fontSize: 13, color: "#16a34a", fontWeight: "600" },
+  resolvedText: { fontSize: 13, color: c.accent, fontWeight: "600" },
   roomErrorBox: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#fef2f2",
+    backgroundColor: c.dangerSoft,
     borderRadius: 8,
     padding: 10,
     marginTop: 6,
     borderWidth: 1,
-    borderColor: "#fecaca",
+    borderColor: c.dangerBorder,
   },
-  roomErrorText: { fontSize: 12, color: "#dc2626" },
+  roomErrorText: { fontSize: 12, color: c.danger },
   textarea: {
-    backgroundColor: "#ffffff",
+    backgroundColor: c.inputBg,
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 13,
     fontSize: 14,
-    color: "#0f172a",
+    color: c.text,
     borderWidth: 1.5,
-    borderColor: "#e2e8f0",
+    borderColor: c.inputBorder,
     height: 110,
     textAlignVertical: "top",
   },
   photoBox: {
-    backgroundColor: "#ffffff",
+    backgroundColor: c.inputBg,
     borderRadius: 10,
     borderWidth: 1.5,
-    borderColor: "#e2e8f0",
+    borderColor: c.inputBorder,
     borderStyle: "dashed",
     paddingVertical: 28,
     paddingHorizontal: 20,
@@ -703,11 +710,11 @@ const s = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: "#f1f5f9",
+    backgroundColor: c.surfaceAlt,
     alignItems: "center",
     justifyContent: "center",
   },
-  photoEmptyText: { fontSize: 13, color: "#94a3b8", fontWeight: "500" },
+  photoEmptyText: { fontSize: 13, color: c.textMuted, fontWeight: "500" },
   photoSelected: {
     flexDirection: "row",
     alignItems: "center",
@@ -718,26 +725,26 @@ const s = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 10,
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.accentSoft,
     alignItems: "center",
     justifyContent: "center",
   },
-  photoName: { fontSize: 13, fontWeight: "600", color: "#0f172a" },
-  photoReady: { fontSize: 12, color: "#16a34a", marginTop: 2 },
-  changeBtn: { color: "#16a34a", fontSize: 13, fontWeight: "700" },
+  photoName: { fontSize: 13, fontWeight: "600", color: c.text },
+  photoReady: { fontSize: 12, color: c.accent, marginTop: 2 },
+  changeBtn: { color: c.accent, fontSize: 13, fontWeight: "700" },
   errorBox: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#fef2f2",
+    backgroundColor: c.dangerSoft,
     borderRadius: 10,
     padding: 12,
     marginTop: 16,
     borderWidth: 1,
-    borderColor: "#fecaca",
+    borderColor: c.dangerBorder,
   },
-  errorText: { color: "#dc2626", fontSize: 13, fontWeight: "500", flex: 1 },
+  errorText: { color: c.danger, fontSize: 13, fontWeight: "500", flex: 1 },
   submitBtn: {
-    backgroundColor: "#16a34a",
+    backgroundColor: c.accent,
     borderRadius: 12,
     paddingVertical: 16,
     alignItems: "center",
@@ -747,11 +754,11 @@ const s = StyleSheet.create({
     marginTop: 28,
   },
   btnDisabled: { opacity: 0.55 },
-  submitBtnText: { color: "#fff", fontSize: 15, fontWeight: "700" },
+  submitBtnText: { color: c.white, fontSize: 15, fontWeight: "700" },
   disclaimer: {
     textAlign: "center",
     fontSize: 12,
-    color: "#94a3b8",
+    color: c.textMuted,
     marginTop: 14,
   },
 });

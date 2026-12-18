@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { getValidAccessToken } from '@/utils/secureAuth';
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useAppTheme, ThemeColors } from "@/theme";
 import ConfirmModal from "@/components/ConfirmModal";
 import Toast from "@/components/Toast";
 import { useToast } from "@/hooks/useToast";
@@ -42,6 +43,8 @@ export default function ReportRaggingScreen() {
   const [roomInput, setRoomInput] = useState("");
 const [roomError, setRoomError] = useState("");
   const [description, setDescription] = useState("");
+  const { colors, resolvedScheme } = useAppTheme();
+  const s = useMemo(() => createStyles(colors), [colors]);
   const [bullyDescription, setBullyDescription] = useState("");
   const [isAnonymous, setIsAnonymous] = useState(false);
  const [submitting, setSubmitting] = useState(false);
@@ -112,8 +115,8 @@ const handleSubmit = () => {
   };
 
   return (
-  <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-      <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+  <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+      <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.headerBg} />
       <View style={s.root}>
         <Toast {...toastProps} />
         <ConfirmModal
@@ -128,7 +131,7 @@ const handleSubmit = () => {
         />
         <View style={s.header}>
           <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
-            <Ionicons name="arrow-back" size={18} color="#0f172a" />
+            <Ionicons name="arrow-back" size={18} color={colors.text} />
           </TouchableOpacity>
           <Text style={s.headerTitle}>Report Ragging</Text>
           <View style={{ width: 36 }} />
@@ -138,7 +141,7 @@ const handleSubmit = () => {
 
           {/* Warning Banner */}
           <View style={s.warningBanner}>
-            <Ionicons name="shield-checkmark" size={22} color="#dc2626" style={{ marginRight: 10 }} />
+            <Ionicons name="shield-checkmark" size={22} color={colors.danger} style={{ marginRight: 10 }} />
             <View style={{ flex: 1 }}>
               <Text style={s.warningTitle}>Confidential Report</Text>
               <Text style={s.warningDesc}>This report goes directly to the HOD only. Your information is protected under UGC Anti-Ragging regulations.</Text>
@@ -156,13 +159,13 @@ const handleSubmit = () => {
               <Switch
                 value={isAnonymous}
                 onValueChange={setIsAnonymous}
-                trackColor={{ false: "#e2e8f0", true: "#16a34a" }}
-                thumbColor="#ffffff"
+                trackColor={{ false: colors.border, true: colors.accent }}
+                thumbColor={colors.white}
               />
             </View>
             {!isAnonymous && (
               <View style={s.namedNote}>
-                <Ionicons name="information-circle-outline" size={14} color="#2563eb" style={{ marginRight: 6 }} />
+                <Ionicons name="information-circle-outline" size={14} color={colors.info} style={{ marginRight: 6 }} />
                 <Text style={s.namedNoteText}>Your name, email, roll number, branch and year will be shared with HOD only.</Text>
               </View>
             )}
@@ -174,9 +177,9 @@ const handleSubmit = () => {
 
             <Text style={s.label}>Date of Incident <Text style={s.required}>*</Text></Text>
             <TextInput
-              style={[s.input, dateError ? { borderColor: "#dc2626" } : null]}
+              style={[s.input, dateError ? { borderColor: colors.danger } : null]}
               placeholder="DD/MM/YYYY"
-              placeholderTextColor="#9ca3af"
+              placeholderTextColor={colors.textMuted}
               value={incidentDate}
               onChangeText={handleDateInput}
               keyboardType="numeric"
@@ -188,7 +191,7 @@ const handleSubmit = () => {
             <TextInput
               style={s.input}
               placeholder="e.g. 2:30 PM or After college hours"
-              placeholderTextColor="#9ca3af"
+              placeholderTextColor={colors.textMuted}
               value={incidentTime}
               onChangeText={setIncidentTime}
             />
@@ -197,7 +200,7 @@ const handleSubmit = () => {
             <TextInput
               style={s.input}
               placeholder="e.g. Near Staff Room 201, Canteen, Ground Floor Corridor"
-              placeholderTextColor="#9ca3af"
+              placeholderTextColor={colors.textMuted}
               value={roomInput}
               onChangeText={handleRoomInput}
               autoCapitalize="sentences"
@@ -211,13 +214,13 @@ const handleSubmit = () => {
             <TextInput
               style={[s.input, s.textarea]}
               placeholder="Describe what happened in detail. Include what was said or done, how many people were involved, etc."
-              placeholderTextColor="#9ca3af"
+              placeholderTextColor={colors.textMuted}
               value={description}
               onChangeText={setDescription}
               multiline
               textAlignVertical="top"
             />
-            <Text style={[s.charCount, description.length < 30 && description.length > 0 ? { color: "#dc2626" } : null]}>
+            <Text style={[s.charCount, description.length < 30 && description.length > 0 ? { color: colors.danger } : null]}>
               {description.length} chars {description.length < 30 && description.length > 0 ? `(${30 - description.length} more needed)` : ""}
             </Text>
 
@@ -225,7 +228,7 @@ const handleSubmit = () => {
             <TextInput
               style={[s.input, { height: 80, textAlignVertical: "top" }]}
               placeholder="e.g. Senior student, tall, wearing blue jacket. Department, year if known."
-              placeholderTextColor="#9ca3af"
+              placeholderTextColor={colors.textMuted}
               value={bullyDescription}
               onChangeText={setBullyDescription}
               multiline
@@ -235,7 +238,7 @@ const handleSubmit = () => {
 
           {/* Legal Note */}
           <View style={s.legalNote}>
-            <Ionicons name="document-text-outline" size={16} color="#64748b" style={{ marginRight: 8, marginTop: 1 }} />
+            <Ionicons name="document-text-outline" size={16} color={colors.textSecondary} style={{ marginRight: 8, marginTop: 1 }} />
             <Text style={s.legalText}>
               Under UGC Regulations 2009 and Maharashtra Prohibition of Ragging Act, all ragging complaints must be addressed within 72 hours. False complaints are also punishable.
             </Text>
@@ -243,7 +246,7 @@ const handleSubmit = () => {
 
           {error ? (
             <View style={s.errorBox}>
-              <Ionicons name="alert-circle-outline" size={15} color="#dc2626" style={{ marginRight: 6 }} />
+              <Ionicons name="alert-circle-outline" size={15} color={colors.danger} style={{ marginRight: 6 }} />
               <Text style={s.errorText}>{error}</Text>
             </View>
           ) : null}
@@ -256,12 +259,12 @@ const handleSubmit = () => {
           >
             {submitting ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                <ActivityIndicator color="#fff" />
+                <ActivityIndicator color={colors.white} />
                 <Text style={s.submitBtnText}>Submitting...</Text>
               </View>
             ) : (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <Ionicons name="send-outline" size={16} color="#fff" />
+                <Ionicons name="send-outline" size={16} color={colors.white} />
                 <Text style={s.submitBtnText}>Submit Report to HOD</Text>
               </View>
             )}
@@ -273,37 +276,37 @@ const handleSubmit = () => {
   );
 }
 
-const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#ffffff" },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 56, paddingHorizontal: 20, paddingBottom: 14, backgroundColor: "#ffffff", borderBottomWidth: 1, borderBottomColor: "#f1f5f9" },
-  backBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: "#f1f5f9", alignItems: "center", justifyContent: "center" },
-  headerTitle: { fontSize: 16, fontWeight: "800", color: "#0f172a" },
+const createStyles = (c: ThemeColors) => StyleSheet.create({
+  root: { flex: 1, backgroundColor: c.bg },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 56, paddingHorizontal: 20, paddingBottom: 14, backgroundColor: c.headerBg, borderBottomWidth: 1, borderBottomColor: c.border },
+  backBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: c.surfaceAlt, alignItems: "center", justifyContent: "center" },
+  headerTitle: { fontSize: 16, fontWeight: "800", color: c.text },
   container: { padding: 16, gap: 14, paddingBottom: 48 },
-  warningBanner: { flexDirection: "row", alignItems: "flex-start", backgroundColor: "#fef2f2", borderRadius: 14, padding: 16, borderWidth: 1.5, borderColor: "#fecaca" },
-  warningTitle: { fontSize: 14, fontWeight: "800", color: "#dc2626", marginBottom: 4 },
-  warningDesc: { fontSize: 12, color: "#7f1d1d", lineHeight: 18 },
-  section: { backgroundColor: "#ffffff", borderRadius: 14, padding: 16, borderWidth: 1.5, borderColor: "#f1f5f9" },
-  sectionTitle: { fontSize: 15, fontWeight: "800", color: "#0f172a", marginBottom: 14, letterSpacing: -0.2 },
-  label: { fontSize: 13, fontWeight: "600", color: "#374151", marginBottom: 8, marginTop: 12 },
-  sublabel: { fontSize: 11, color: "#94a3b8", marginTop: 2 },
-  required: { color: "#dc2626" },
-  input: { backgroundColor: "#f8fafc", borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13, fontSize: 15, color: "#0f172a", borderWidth: 1.5, borderColor: "#e2e8f0" },
+  warningBanner: { flexDirection: "row", alignItems: "flex-start", backgroundColor: c.dangerSoft, borderRadius: 14, padding: 16, borderWidth: 1.5, borderColor: c.dangerBorder },
+  warningTitle: { fontSize: 14, fontWeight: "800", color: c.danger, marginBottom: 4 },
+  warningDesc: { fontSize: 12, color: c.dangerText, lineHeight: 18 },
+  section: { backgroundColor: c.card, borderRadius: 14, padding: 16, borderWidth: 1.5, borderColor: c.border },
+  sectionTitle: { fontSize: 15, fontWeight: "800", color: c.text, marginBottom: 14, letterSpacing: -0.2 },
+  label: { fontSize: 13, fontWeight: "600", color: c.text, marginBottom: 8, marginTop: 12 },
+  sublabel: { fontSize: 11, color: c.textMuted, marginTop: 2 },
+  required: { color: c.danger },
+  input: { backgroundColor: c.inputBg, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13, fontSize: 15, color: c.text, borderWidth: 1.5, borderColor: c.inputBorder },
   textarea: { height: 120, textAlignVertical: "top" },
-  inputWrap: { flexDirection: "row", alignItems: "center", backgroundColor: "#f8fafc", borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13, borderWidth: 1.5, borderColor: "#e2e8f0" },
-  inputWrapSuccess: { borderColor: "#16a34a", backgroundColor: "#f0fdf4" },
-  inputWrapError: { borderColor: "#dc2626" },
-  inputInner: { flex: 1, fontSize: 15, color: "#0f172a" },
-  resolvedBox: { flexDirection: "row", alignItems: "center", backgroundColor: "#f0fdf4", borderRadius: 10, padding: 10, marginTop: 8, borderWidth: 1, borderColor: "#bbf7d0" },
-  resolvedText: { fontSize: 13, color: "#16a34a", fontWeight: "600" },
-  fieldError: { fontSize: 12, color: "#dc2626", marginTop: 6, fontWeight: "500" },
+  inputWrap: { flexDirection: "row", alignItems: "center", backgroundColor: c.inputBg, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13, borderWidth: 1.5, borderColor: c.inputBorder },
+  inputWrapSuccess: { borderColor: c.accent, backgroundColor: c.accentSoft },
+  inputWrapError: { borderColor: c.danger },
+  inputInner: { flex: 1, fontSize: 15, color: c.text },
+  resolvedBox: { flexDirection: "row", alignItems: "center", backgroundColor: c.accentSoft, borderRadius: 10, padding: 10, marginTop: 8, borderWidth: 1, borderColor: c.accentBorder },
+  resolvedText: { fontSize: 13, color: c.accent, fontWeight: "600" },
+  fieldError: { fontSize: 12, color: c.danger, marginTop: 6, fontWeight: "500" },
   anonymousRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 4 },
-  namedNote: { flexDirection: "row", alignItems: "flex-start", backgroundColor: "#eff6ff", borderRadius: 10, padding: 10, marginTop: 10, borderWidth: 1, borderColor: "#bfdbfe" },
-  namedNoteText: { flex: 1, fontSize: 12, color: "#1e40af", lineHeight: 18 },
-  charCount: { fontSize: 11, color: "#94a3b8", marginTop: 4, textAlign: "right" },
-  legalNote: { flexDirection: "row", alignItems: "flex-start", backgroundColor: "#f8fafc", borderRadius: 12, padding: 14, borderWidth: 1, borderColor: "#e2e8f0" },
-  legalText: { flex: 1, fontSize: 12, color: "#64748b", lineHeight: 18 },
-  errorBox: { flexDirection: "row", alignItems: "center", backgroundColor: "#fef2f2", borderRadius: 10, padding: 12, borderWidth: 1, borderColor: "#fecaca" },
-  errorText: { color: "#dc2626", fontSize: 13, fontWeight: "500", flex: 1 },
-  submitBtn: { backgroundColor: "#dc2626", borderRadius: 12, paddingVertical: 15, alignItems: "center", flexDirection: "row", justifyContent: "center", gap: 8 },
-  submitBtnText: { color: "#fff", fontSize: 15, fontWeight: "700" },
+  namedNote: { flexDirection: "row", alignItems: "flex-start", backgroundColor: c.infoSoft, borderRadius: 10, padding: 10, marginTop: 10, borderWidth: 1, borderColor: c.infoBorder },
+  namedNoteText: { flex: 1, fontSize: 12, color: c.infoText, lineHeight: 18 },
+  charCount: { fontSize: 11, color: c.textMuted, marginTop: 4, textAlign: "right" },
+  legalNote: { flexDirection: "row", alignItems: "flex-start", backgroundColor: c.surfaceAlt, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: c.border },
+  legalText: { flex: 1, fontSize: 12, color: c.textSecondary, lineHeight: 18 },
+  errorBox: { flexDirection: "row", alignItems: "center", backgroundColor: c.dangerSoft, borderRadius: 10, padding: 12, borderWidth: 1, borderColor: c.dangerBorder },
+  errorText: { color: c.danger, fontSize: 13, fontWeight: "500", flex: 1 },
+  submitBtn: { backgroundColor: c.danger, borderRadius: 12, paddingVertical: 15, alignItems: "center", flexDirection: "row", justifyContent: "center", gap: 8 },
+  submitBtnText: { color: c.white, fontSize: 15, fontWeight: "700" },
 });

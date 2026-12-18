@@ -6,7 +6,8 @@ import { GoogleSignin, statusCodes } from "@react-native-google-signin/google-si
 import { getAuth, GoogleAuthProvider, signInWithCredential } from "@react-native-firebase/auth";
 import Svg, { Path } from "react-native-svg";
 import { router } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useAppTheme, ThemeColors } from "@/theme";
 import {
   ActivityIndicator,
   Image,
@@ -25,6 +26,8 @@ import { authAPI } from "../../services/api";
 const WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID!;
 
 export default function LoginScreen() {
+  const { colors, resolvedScheme } = useAppTheme();
+  const s = useMemo(() => createStyles(colors), [colors]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -210,11 +213,11 @@ const handleForgotPassword = async () => {
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1 }}
+      style={{ flex: 1, backgroundColor: colors.bg }}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
       keyboardVerticalOffset={0}
     >
-      <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+      <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
       <ScrollView
         contentContainerStyle={s.outer}
         keyboardShouldPersistTaps="handled"
@@ -240,11 +243,11 @@ const handleForgotPassword = async () => {
 
           <Text style={s.label}>Email Address</Text>
           <View style={s.inputWrap}>
-            <Ionicons name="mail-outline" size={17} color="#9ca3af" style={s.inputIcon} />
+            <Ionicons name="mail-outline" size={17} color={colors.textMuted} style={s.inputIcon} />
             <TextInput
               style={s.input}
               placeholder="email@vcet.edu.in"
-              placeholderTextColor="#9ca3af"
+              placeholderTextColor={colors.textMuted}
               value={email}
               onChangeText={setEmail}
               keyboardType="email-address"
@@ -256,24 +259,24 @@ const handleForgotPassword = async () => {
             <Text style={s.label}>Password</Text>
             <TouchableOpacity onPress={handleForgotPassword} disabled={forgotLoading}>
               {forgotLoading ? (
-                <ActivityIndicator size="small" color="#16a34a" />
+                <ActivityIndicator size="small" color={colors.accent} />
               ) : (
                 <Text style={s.forgotText}>Forgot password?</Text>
               )}
             </TouchableOpacity>
           </View>
           <View style={s.inputWrap}>
-            <Ionicons name="lock-closed-outline" size={17} color="#9ca3af" style={s.inputIcon} />
+            <Ionicons name="lock-closed-outline" size={17} color={colors.textMuted} style={s.inputIcon} />
             <TextInput
               style={s.input}
               placeholder="Enter your password"
-              placeholderTextColor="#9ca3af"
+              placeholderTextColor={colors.textMuted}
               value={password}
               onChangeText={setPassword}
               secureTextEntry={!showPassword}
             />
             <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={s.eyeBtn}>
-              <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={18} color="#9ca3af" />
+              <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={18} color={colors.textMuted} />
             </TouchableOpacity>
           </View>
 
@@ -294,7 +297,7 @@ const handleForgotPassword = async () => {
             disabled={loading || googleLoading}
             activeOpacity={0.85}
           >
-            {loading ? <ActivityIndicator color="#fff" /> : <Text style={s.loginBtnText}>Log In</Text>}
+            {loading ? <ActivityIndicator color={colors.white} /> : <Text style={s.loginBtnText}>Log In</Text>}
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -318,7 +321,7 @@ const handleForgotPassword = async () => {
             activeOpacity={0.85}
           >
             {googleLoading ? (
-              <ActivityIndicator color="#374151" />
+              <ActivityIndicator color={colors.text} />
             ) : (
               <>
             <Svg width={20} height={20} viewBox="0 0 48 48">
@@ -344,50 +347,50 @@ const handleForgotPassword = async () => {
   );
 }
 
-const s = StyleSheet.create({
-  outer: { flexGrow: 1, backgroundColor: "#ffffff", paddingHorizontal: 24, paddingBottom: 32 },
+const createStyles = (c: ThemeColors) => StyleSheet.create({
+  outer: { flexGrow: 1, backgroundColor: c.bg, paddingHorizontal: 24, paddingBottom: 32 },
   heroSection: { alignItems: "center", paddingTop: 60, paddingBottom: 24 },
   logoWrap: {
-    width: 90, height: 90, borderRadius: 50, backgroundColor: "#f0fdf4",
-    borderWidth: 2, borderColor: "#bbf7d0", alignItems: "center", justifyContent: "center",
-    overflow: "hidden", shadowColor: "#16a34a", shadowOffset: { width: 0, height: 4 },
+    width: 90, height: 90, borderRadius: 50, backgroundColor: c.accentSoft,
+    borderWidth: 2, borderColor: c.accentBorder, alignItems: "center", justifyContent: "center",
+    overflow: "hidden", shadowColor: c.accent, shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.12, shadowRadius: 16, elevation: 4,
   },
   logoImg: { width: 88, height: 88 },
-  divider: { height: 1, backgroundColor: "#f1f5f9", marginBottom: 24 },
+  divider: { height: 1, backgroundColor: c.dividerLight, marginBottom: 24 },
   formSection: { width: "100%", marginBottom: 20 },
-  formTitle: { fontSize: 22, fontWeight: "800", color: "#0f172a", marginBottom: 4, letterSpacing: -0.3 },
-  formSubtitle: { fontSize: 14, color: "#64748b", marginBottom: 24 },
-  label: { fontSize: 13, fontWeight: "600", color: "#374151", marginBottom: 8, marginTop: 14 },
+  formTitle: { fontSize: 22, fontWeight: "800", color: c.text, marginBottom: 4, letterSpacing: -0.3 },
+  formSubtitle: { fontSize: 14, color: c.textSecondary, marginBottom: 24 },
+  label: { fontSize: 13, fontWeight: "600", color: c.text, marginBottom: 8, marginTop: 14 },
   passwordLabelRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 14, marginBottom: 8 },
-  inputWrap: { flexDirection: "row", alignItems: "center", backgroundColor: "#f8fafc", borderRadius: 12, borderWidth: 1.5, borderColor: "#e2e8f0", paddingHorizontal: 14 },
+  inputWrap: { flexDirection: "row", alignItems: "center", backgroundColor: c.inputBg, borderRadius: 12, borderWidth: 1.5, borderColor: c.inputBorder, paddingHorizontal: 14 },
   inputIcon: { marginRight: 10 },
-  input: { flex: 1, fontSize: 15, color: "#0f172a", paddingVertical: 14 },
+  input: { flex: 1, fontSize: 15, color: c.text, paddingVertical: 14 },
   eyeBtn: { padding: 6 },
-  forgotText: { color: "#16a34a", fontSize: 13, fontWeight: "600" },
-  errorBox: { backgroundColor: "#fef2f2", borderRadius: 10, padding: 12, marginTop: 14, borderWidth: 1, borderColor: "#fecaca" },
-  errorText: { color: "#dc2626", fontSize: 13, textAlign: "center", fontWeight: "500" },
-  successBox: { backgroundColor: "#f0fdf4", borderRadius: 10, padding: 12, marginTop: 14, borderWidth: 1, borderColor: "#bbf7d0" },
-  successText: { color: "#16a34a", fontSize: 13, textAlign: "center", fontWeight: "500" },
-  loginBtn: { backgroundColor: "#16a34a", borderRadius: 12, paddingVertical: 15, alignItems: "center", marginTop: 22 },
+  forgotText: { color: c.accent, fontSize: 13, fontWeight: "600" },
+  errorBox: { backgroundColor: c.dangerSoft, borderRadius: 10, padding: 12, marginTop: 14, borderWidth: 1, borderColor: c.dangerBorder },
+  errorText: { color: c.danger, fontSize: 13, textAlign: "center", fontWeight: "500" },
+  successBox: { backgroundColor: c.accentSoft, borderRadius: 10, padding: 12, marginTop: 14, borderWidth: 1, borderColor: c.accentBorder },
+  successText: { color: c.accent, fontSize: 13, textAlign: "center", fontWeight: "500" },
+  loginBtn: { backgroundColor: c.accent, borderRadius: 12, paddingVertical: 15, alignItems: "center", marginTop: 22 },
   btnDisabled: { opacity: 0.55 },
-  loginBtnText: { color: "#ffffff", fontSize: 15, fontWeight: "700", letterSpacing: 0.2 },
+  loginBtnText: { color: c.white, fontSize: 15, fontWeight: "700", letterSpacing: 0.2 },
   signupRow: { flexDirection: "row", justifyContent: "center", marginTop: 18 },
-  signupText: { fontSize: 14, color: "#64748b" },
-  signupLink: { fontSize: 14, color: "#16a34a", fontWeight: "700" },
+  signupText: { fontSize: 14, color: c.textSecondary },
+  signupLink: { fontSize: 14, color: c.accent, fontWeight: "700" },
   dividerRow: { flexDirection: "row", alignItems: "center", gap: 10, marginVertical: 20 },
-  dividerLine: { flex: 1, height: 1, backgroundColor: "#f1f5f9" },
-  dividerLabel: { fontSize: 12, color: "#94a3b8", fontWeight: "500" },
+  dividerLine: { flex: 1, height: 1, backgroundColor: c.dividerLight },
+  dividerLabel: { fontSize: 12, color: c.textMuted, fontWeight: "500" },
   googleBtn: {
     flexDirection: "row", alignItems: "center", justifyContent: "center",
-    backgroundColor: "#ffffff", borderRadius: 12, paddingVertical: 14,
-    borderWidth: 1.5, borderColor: "#e2e8f0", gap: 12,
-    shadowColor: "#000", shadowOffset: { width: 0, height: 1 },
+    backgroundColor: c.card, borderRadius: 12, paddingVertical: 14,
+    borderWidth: 1.5, borderColor: c.border, gap: 12,
+    shadowColor: c.shadow, shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.06, shadowRadius: 4, elevation: 2,
   },
 
-  googleBtnText: { fontSize: 15, fontWeight: "600", color: "#374151" },
+  googleBtnText: { fontSize: 15, fontWeight: "600", color: c.text },
   footerWrap: { alignItems: "center", gap: 4, paddingTop: 8 },
-  footerLabel: { fontSize: 12, color: "#94a3b8" },
-  footerLink: { fontSize: 12, color: "#16a34a", fontWeight: "700", textDecorationLine: "underline" },
+  footerLabel: { fontSize: 12, color: c.textMuted },
+  footerLink: { fontSize: 12, color: c.accent, fontWeight: "700", textDecorationLine: "underline" },
 });

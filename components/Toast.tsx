@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons"
 import { useEffect, useRef } from "react"
 import { Animated, StyleSheet, Text, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { useAppTheme } from "@/theme"
 
 type ToastType = "success" | "error" | "warning" | "info"
 
@@ -22,10 +23,17 @@ const CONFIG: Record<ToastType, { icon: keyof typeof Ionicons.glyphMap; bg: stri
 
 export default function Toast({ visible, message, type = "info", onHide, duration = 3000 }: ToastProps) {
   const insets = useSafeAreaInsets()
+  const { colors, isDark } = useAppTheme()
   const translateY = useRef(new Animated.Value(-80)).current
   const opacity = useRef(new Animated.Value(0)).current
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const config = CONFIG[type]
+  const paletteMap = {
+    success: { icon: "checkmark-circle" as const, bg: isDark ? colors.surfaceElevated : "#f0fdf4", color: colors.success },
+    error:   { icon: "alert-circle" as const,     bg: isDark ? colors.surfaceElevated : "#fef2f2", color: colors.danger },
+    warning: { icon: "warning" as const,          bg: isDark ? colors.surfaceElevated : "#fffbeb", color: colors.warning },
+    info:    { icon: "information-circle" as const, bg: isDark ? colors.surfaceElevated : "#f0f9ff", color: colors.info },
+  }
+  const config = paletteMap[type]
 
   useEffect(() => {
     if (visible) {
@@ -50,7 +58,7 @@ export default function Toast({ visible, message, type = "info", onHide, duratio
     <Animated.View
       style={[
         styles.container,
-        { top: insets.top + 12, backgroundColor: config.bg, opacity, transform: [{ translateY }] },
+        { top: insets.top + 12, backgroundColor: config.bg, borderColor: colors.border, borderWidth: isDark ? 1 : 0, opacity, transform: [{ translateY }] },
       ]}
       pointerEvents="none"
     >

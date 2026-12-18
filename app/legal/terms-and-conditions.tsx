@@ -3,10 +3,12 @@ import { router, useLocalSearchParams } from "expo-router";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
+import { useAppTheme } from "@/theme";
 
 export default function TermsAndConditionsScreen() {
   const { type } = useLocalSearchParams<{ type: string }>();
   const insets = useSafeAreaInsets();
+  const { colors } = useAppTheme();
   const canGoBack = router.canGoBack?.() ?? false;
 
   const url =
@@ -28,15 +30,24 @@ export default function TermsAndConditionsScreen() {
   `;
 
   return (
-    <View style={styles.root}>
-      <View style={[styles.topBar, { paddingTop: insets.top + 12 }]}>
+    <View style={[styles.root, { backgroundColor: colors.bg }]}>
+      <View
+        style={[
+          styles.topBar,
+          {
+            paddingTop: insets.top + 12,
+            backgroundColor: colors.headerBg,
+            borderBottomColor: colors.border,
+          },
+        ]}
+      >
         <TouchableOpacity
-          style={styles.backBtn}
+          style={[styles.backBtn, { backgroundColor: colors.surfaceAlt }]}
           onPress={() => (canGoBack ? router.back() : router.replace("/(auth)/login" as any))}
         >
-          <Ionicons name="arrow-back" size={18} color="#0f172a" />
+          <Ionicons name="arrow-back" size={18} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.topBarBrand}>UniFiX</Text>
+        <Text style={[styles.topBarBrand, { color: colors.text }]}>UniFiX</Text>
         <View style={{ width: 36 }} />
       </View>
       <WebView
@@ -52,25 +63,22 @@ export default function TermsAndConditionsScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#ffffff" },
+  root: { flex: 1 },
   topBar: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 20,
     paddingBottom: 12,
-    backgroundColor: "#ffffff",
     borderBottomWidth: 1,
-    borderBottomColor: "#f1f5f9",
   },
   backBtn: {
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: "#f1f5f9",
     alignItems: "center",
     justifyContent: "center",
   },
-  topBarBrand: { fontSize: 16, fontWeight: "800", color: "#0f172a" },
+  topBarBrand: { fontSize: 16, fontWeight: "800" },
   webview: { flex: 1 },
 });

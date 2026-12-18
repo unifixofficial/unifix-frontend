@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons"
 import { useRouter } from "expo-router"
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { useAppTheme, ThemeColors } from "@/theme"
 import { ActivityIndicator, FlatList, RefreshControl, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native"
 import { getValidAccessToken } from "@/utils/secureAuth"
 import ConfirmModal from "@/components/ConfirmModal"
@@ -13,6 +14,8 @@ async function getToken() {
 
 export default function DeletionsScreen() {
   const router = useRouter()
+  const { colors, resolvedScheme } = useAppTheme()
+  const s = useMemo(() => createStyles(colors), [colors])
   const [data, setData] = useState<{ staffRequests: any[]; userDeletions: any[] }>({ staffRequests: [], userDeletions: [] })
   const [tab, setTab] = useState<"pending" | "logs">("pending")
   const [loading, setLoading] = useState(true)
@@ -60,10 +63,10 @@ function handleAction(requestId: string, action: "approve" | "reject") {
 
   return (
     <View style={s.root}>
-      <StatusBar barStyle="dark-content" backgroundColor="#f8fafc" />
+      <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
-          <Ionicons name="arrow-back" size={22} color="#1a3c2e" />
+          <Ionicons name="arrow-back" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={s.title}>Deletion Requests</Text>
         {pending.length > 0 && <View style={s.headerBadge}><Text style={s.headerBadgeText}>{pending.length}</Text></View>}
@@ -77,13 +80,13 @@ function handleAction(requestId: string, action: "approve" | "reject") {
         ))}
       </View>
 
-      {loading ? <ActivityIndicator color="#16a34a" style={{ marginTop: 40 }} /> : (
+      {loading ? <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} /> : (
         <FlatList
           data={tab === "pending" ? data.staffRequests.filter(r => r.status === "pending") : data.userDeletions}
           keyExtractor={i => i.id}
           contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await fetchData(true); setRefreshing(false) }} colors={["#16a34a"]} />}
-          ListEmptyComponent={<View style={s.empty}><Ionicons name="trash-outline" size={40} color="#cbd5e1" /><Text style={s.emptyText}>No {tab === "pending" ? "pending requests" : "deletion logs"}</Text></View>}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await fetchData(true); setRefreshing(false) }} colors={[colors.accent]} tintColor={colors.accent} />}
+          ListEmptyComponent={<View style={s.empty}><Ionicons name="trash-outline" size={40} color={colors.textTertiary} /><Text style={s.emptyText}>No {tab === "pending" ? "pending requests" : "deletion logs"}</Text></View>}
  renderItem={({ item }) => {
             const dateTs = item.requestedAt ?? item.deletedAt ?? null
             const dateStr = dateTs?._seconds
@@ -99,15 +102,15 @@ function handleAction(requestId: string, action: "approve" | "reject") {
                     <Text style={s.name}>{item.fullName ?? item.uid}</Text>
                     <Text style={s.sub}>{item.email ?? "—"}</Text>
                   </View>
-                  <View style={[s.rolePill, { backgroundColor: tab === "pending" ? "#fef2f2" : "#f1f5f9" }]}>
-                    <Text style={[s.rolePillText, { color: tab === "pending" ? "#ef4444" : "#64748b" }]}>
+                  <View style={[s.rolePill, { backgroundColor: tab === "pending" ? colors.dangerSoft : colors.surfaceAlt }]}>
+                    <Text style={[s.rolePillText, { color: tab === "pending" ? colors.danger : colors.textSecondary }]}>
                       {item.role ?? "—"}
                     </Text>
                   </View>
                 </View>
 
                 <View style={s.metaRow}>
-                  <Ionicons name="time-outline" size={13} color="#94a3b8" />
+                  <Ionicons name="time-outline" size={13} color={colors.textMuted} />
                   <Text style={s.metaText}>
                     {tab === "pending" ? "Requested" : "Deleted"}: {dateStr}
                   </Text>
@@ -115,15 +118,15 @@ function handleAction(requestId: string, action: "approve" | "reject") {
 
                 {item.designation && (
                   <View style={s.metaRow}>
-                    <Ionicons name="briefcase-outline" size={13} color="#94a3b8" />
+                    <Ionicons name="briefcase-outline" size={13} color={colors.textMuted} />
                     <Text style={s.metaText}>Designation: {item.designation}</Text>
                   </View>
                 )}
 
                 {item.reason && (
                   <View style={s.metaRow}>
-                    <Ionicons name="alert-circle-outline" size={13} color="#ef4444" />
-                    <Text style={[s.metaText, { color: "#ef4444" }]}>Reason: {item.reason}</Text>
+                    <Ionicons name="alert-circle-outline" size={13} color={colors.danger} />
+                    <Text style={[s.metaText, { color: colors.danger }]}>Reason: {item.reason}</Text>
                   </View>
                 )}
 
@@ -133,7 +136,7 @@ function handleAction(requestId: string, action: "approve" | "reject") {
                       <Text style={s.rejectBtnText}>{actionLoading === item.id ? "…" : "Reject"}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={s.approveBtn} onPress={() => handleAction(item.id, "approve")} disabled={actionLoading === item.id}>
-                      <Ionicons name="trash-outline" size={14} color="#fff" />
+                      <Ionicons name="trash-outline" size={14} color={colors.white} />
                       <Text style={s.approveBtnText}>{actionLoading === item.id ? "…" : "Approve & Delete"}</Text>
                     </TouchableOpacity>
                   </View>
@@ -141,7 +144,7 @@ function handleAction(requestId: string, action: "approve" | "reject") {
 
                 {tab === "logs" && (
                   <View style={s.deletedBadge}>
-                    <Ionicons name="checkmark-circle" size={13} color="#16a34a" />
+                    <Ionicons name="checkmark-circle" size={13} color={colors.accent} />
                     <Text style={s.deletedBadgeText}>Account Deleted</Text>
                   </View>
                 )}
@@ -165,37 +168,37 @@ function handleAction(requestId: string, action: "approve" | "reject") {
   )
 }
 
-const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#f8fafc" },
-  header: { flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 52, paddingHorizontal: 16, paddingBottom: 16, backgroundColor: "#f8fafc" },
-  backBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: "#f1f5f9", alignItems: "center", justifyContent: "center" },
-  title: { fontSize: 18, fontWeight: "800", color: "#1a3c2e", flex: 1 },
-  headerBadge: { backgroundColor: "#ef4444", borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
-  headerBadgeText: { fontSize: 12, fontWeight: "800", color: "#fff" },
+const createStyles = (c: ThemeColors) => StyleSheet.create({
+  root: { flex: 1, backgroundColor: c.bg },
+  header: { flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 52, paddingHorizontal: 16, paddingBottom: 16, backgroundColor: c.bg },
+  backBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: c.surfaceAlt, alignItems: "center", justifyContent: "center" },
+  title: { fontSize: 18, fontWeight: "800", color: c.text, flex: 1 },
+  headerBadge: { backgroundColor: c.danger, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
+  headerBadgeText: { fontSize: 12, fontWeight: "800", color: c.white },
   tabs: { flexDirection: "row", paddingHorizontal: 16, gap: 8, marginBottom: 4 },
-  tab: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: 20, backgroundColor: "#f1f5f9" },
-  tabActive: { backgroundColor: "#1a3c2e" },
-  tabText: { fontSize: 13, fontWeight: "600", color: "#64748b" },
-  tabTextActive: { color: "#ffffff" },
-  card: { backgroundColor: "#fff", borderRadius: 16, padding: 14, shadowColor: "#000", shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 },
-  cardPending: { borderLeftWidth: 3, borderLeftColor: "#ef4444" },
-  name: { fontSize: 14, fontWeight: "700", color: "#1a3c2e", marginBottom: 2 },
-  sub: { fontSize: 12, color: "#64748b", marginTop: 1 },
-  reason: { fontSize: 12, color: "#ef4444", marginTop: 6, fontStyle: "italic" },
+  tab: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: 20, backgroundColor: c.surfaceAlt },
+  tabActive: { backgroundColor: c.accent },
+  tabText: { fontSize: 13, fontWeight: "600", color: c.textSecondary },
+  tabTextActive: { color: c.white },
+  card: { backgroundColor: c.card, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: c.border, shadowColor: c.shadow, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 },
+  cardPending: { borderLeftWidth: 3, borderLeftColor: c.danger },
+  name: { fontSize: 14, fontWeight: "700", color: c.text, marginBottom: 2 },
+  sub: { fontSize: 12, color: c.textSecondary, marginTop: 1 },
+  reason: { fontSize: 12, color: c.danger, marginTop: 6, fontStyle: "italic" },
   actions: { flexDirection: "row", gap: 10, marginTop: 12 },
-  rejectBtn: { flex: 1, backgroundColor: "#f1f5f9", borderRadius: 10, paddingVertical: 10, alignItems: "center" },
-  rejectBtnText: { fontSize: 13, fontWeight: "700", color: "#64748b" },
-  approveBtnText: { fontSize: 13, fontWeight: "700", color: "#fff" },
-empty: { alignItems: "center", paddingTop: 60, gap: 12 },
-  emptyText: { fontSize: 14, fontWeight: "600", color: "#94a3b8" },
+  rejectBtn: { flex: 1, backgroundColor: c.surfaceAlt, borderRadius: 10, paddingVertical: 10, alignItems: "center" },
+  rejectBtnText: { fontSize: 13, fontWeight: "700", color: c.textSecondary },
+  approveBtnText: { fontSize: 13, fontWeight: "700", color: c.white },
+  empty: { alignItems: "center", paddingTop: 60, gap: 12 },
+  emptyText: { fontSize: 14, fontWeight: "600", color: c.textMuted },
   cardTopRow: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 10 },
-  avatarSmall: { width: 40, height: 40, borderRadius: 20, backgroundColor: "#1a3c2e", alignItems: "center", justifyContent: "center" },
-  avatarSmallText: { fontSize: 16, fontWeight: "800", color: "#fff" },
+  avatarSmall: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.accentSoft, alignItems: "center", justifyContent: "center" },
+  avatarSmallText: { fontSize: 16, fontWeight: "800", color: c.accent },
   rolePill: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
   rolePillText: { fontSize: 11, fontWeight: "700", textTransform: "capitalize" },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 5 },
-  metaText: { fontSize: 12, color: "#64748b" },
-  approveBtn: { flex: 1, backgroundColor: "#ef4444", borderRadius: 10, paddingVertical: 10, alignItems: "center", flexDirection: "row", justifyContent: "center", gap: 6 },
-  deletedBadge: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8, backgroundColor: "#f0fdf4", borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, alignSelf: "flex-start" },
-  deletedBadgeText: { fontSize: 12, fontWeight: "700", color: "#16a34a" },
+  metaText: { fontSize: 12, color: c.textSecondary },
+  approveBtn: { flex: 1, backgroundColor: c.danger, borderRadius: 10, paddingVertical: 10, alignItems: "center", flexDirection: "row", justifyContent: "center", gap: 6 },
+  deletedBadge: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8, backgroundColor: c.accentSoft, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, alignSelf: "flex-start" },
+  deletedBadgeText: { fontSize: 12, fontWeight: "700", color: c.accent },
 })

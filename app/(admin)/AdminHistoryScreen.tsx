@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { ThemeColors, useAppTheme } from "@/theme";
 import { ComplaintDetailModal } from "./AdminComplaintsScreen";
 
 function formatTimestamp(ts: any): string {
@@ -41,17 +42,17 @@ function formatResolutionTime(acceptedAt: any, completedAt: any): string {
   return `${totalMins}m`;
 }
 
-function HistoryCardSkeleton({ color = "#ef4444" }: { color?: string }) {
+function HistoryCardSkeleton({ color, styles, surfaceMuted }: { color: string; styles: any; surfaceMuted: string }) {
   return (
     <View style={[styles.flaggedCard, { opacity: 0.6, borderLeftColor: color }]}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 10 }}>
-        <View style={{ height: 20, width: 80, backgroundColor: "#f1f5f9", borderRadius: 6 }} />
-        <View style={{ height: 16, width: 16, backgroundColor: "#f1f5f9", borderRadius: 8 }} />
+        <View style={{ height: 20, width: 80, backgroundColor: surfaceMuted, borderRadius: 6 }} />
+        <View style={{ height: 16, width: 16, backgroundColor: surfaceMuted, borderRadius: 8 }} />
       </View>
-      <View style={{ height: 16, width: "75%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 8 }} />
-      <View style={{ height: 13, width: "50%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 8 }} />
-      <View style={{ height: 13, width: "40%", backgroundColor: "#f1f5f9", borderRadius: 6, marginBottom: 8 }} />
-      <View style={{ height: 12, width: "60%", backgroundColor: "#f1f5f9", borderRadius: 6 }} />
+      <View style={{ height: 16, width: "75%", backgroundColor: surfaceMuted, borderRadius: 6, marginBottom: 8 }} />
+      <View style={{ height: 13, width: "50%", backgroundColor: surfaceMuted, borderRadius: 6, marginBottom: 8 }} />
+      <View style={{ height: 13, width: "40%", backgroundColor: surfaceMuted, borderRadius: 6, marginBottom: 8 }} />
+      <View style={{ height: 12, width: "60%", backgroundColor: surfaceMuted, borderRadius: 6 }} />
     </View>
   );
 }
@@ -75,6 +76,8 @@ export default memo(function AdminHistoryScreen({
   refreshing = false,
   onRefresh,
 }: HistoryScreenProps) {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [activeTab, setActiveTab] = useState<"flagged" | "completed">("flagged");
   const [selectedComplaintId, setSelectedComplaintId] = useState<string | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
@@ -127,8 +130,8 @@ const allFlagged = useMemo(() => [...flaggedActive, ...flaggedHistory], [flagged
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            colors={["#16a34a"]}
-            tintColor="#16a34a"
+            colors={[colors.accent]}
+            tintColor={colors.accent}
           />
         }
       >
@@ -136,19 +139,13 @@ const allFlagged = useMemo(() => [...flaggedActive, ...flaggedHistory], [flagged
           <View style={styles.section}>
             {refreshing ? (
               <>
-                <HistoryCardSkeleton />
-                <HistoryCardSkeleton />
-                <HistoryCardSkeleton />
-              </>
-            ) : refreshing ? (
-              <>
-                <HistoryCardSkeleton />
-                <HistoryCardSkeleton />
-                <HistoryCardSkeleton />
+                <HistoryCardSkeleton color={colors.danger} styles={styles} surfaceMuted={colors.surfaceMuted} />
+                <HistoryCardSkeleton color={colors.danger} styles={styles} surfaceMuted={colors.surfaceMuted} />
+                <HistoryCardSkeleton color={colors.danger} styles={styles} surfaceMuted={colors.surfaceMuted} />
               </>
             ) : allFlagged.length === 0 ? (
               <View style={styles.emptyCard}>
-                <Ionicons name="flag-outline" size={36} color="#cbd5e1" style={{ marginBottom: 10 }} />
+                <Ionicons name="flag-outline" size={36} color={colors.textMuted} style={{ marginBottom: 10 }} />
                 <Text style={styles.emptyTitle}>No flagged complaints</Text>
                 <Text style={styles.emptySubText}>Escalated complaints will appear here</Text>
               </View>
@@ -171,12 +168,12 @@ const allFlagged = useMemo(() => [...flaggedActive, ...flaggedHistory], [flagged
                         </View>
                         {item.hodEmailSent && (
                           <View style={styles.hodBadge}>
-                            <Ionicons name="mail-outline" size={11} color="#64748b" />
+                            <Ionicons name="mail-outline" size={11} color={colors.textSecondary} />
                             <Text style={styles.hodBadgeText}>HOD Notified</Text>
                           </View>
                         )}
                       </View>
-                      <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
+                      <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
                     </View>
 
                     <Text style={styles.flaggedTitle} numberOfLines={2}>
@@ -185,13 +182,13 @@ const allFlagged = useMemo(() => [...flaggedActive, ...flaggedHistory], [flagged
 
                     {item.assignedToName && (
                       <View style={styles.assignedRow}>
-                        <Ionicons name="people-outline" size={13} color="#64748b" />
+                        <Ionicons name="people-outline" size={13} color={colors.textSecondary} />
                         <Text style={styles.assignedText}>Assigned: {item.assignedToName}</Text>
                       </View>
                     )}
 
                     <View style={styles.elapsedRow}>
-                      <Ionicons name="time" size={13} color={isResolved ? "#16a34a" : "#dc2626"} />
+                      <Ionicons name="time" size={13} color={isResolved ? colors.accent : colors.danger} />
                       <Text style={[styles.elapsedText, isResolved && styles.elapsedTextResolved]}>
                         {isResolved
                           ? `Resolved in ${formatResolutionTime(item.acceptedAt, item.completedAt)}`
@@ -215,13 +212,13 @@ const allFlagged = useMemo(() => [...flaggedActive, ...flaggedHistory], [flagged
           <View style={styles.section}>
           {refreshing ? (
               <>
-                <HistoryCardSkeleton color="#16a34a" />
-                <HistoryCardSkeleton color="#16a34a" />
-                <HistoryCardSkeleton color="#16a34a" />
+                <HistoryCardSkeleton color={colors.accent} styles={styles} surfaceMuted={colors.surfaceMuted} />
+                <HistoryCardSkeleton color={colors.accent} styles={styles} surfaceMuted={colors.surfaceMuted} />
+                <HistoryCardSkeleton color={colors.accent} styles={styles} surfaceMuted={colors.surfaceMuted} />
               </>
             ) : completedComplaints.length === 0 ? (
               <View style={styles.emptyCard}>
-                <Ionicons name="checkmark-circle-outline" size={36} color="#cbd5e1" style={{ marginBottom: 10 }} />
+                <Ionicons name="checkmark-circle-outline" size={36} color={colors.textMuted} style={{ marginBottom: 10 }} />
                 <Text style={styles.emptyTitle}>No completed complaints</Text>
                 <Text style={styles.emptySubText}>Resolved complaints will appear here</Text>
               </View>
@@ -241,7 +238,7 @@ const allFlagged = useMemo(() => [...flaggedActive, ...flaggedHistory], [flagged
                     <View style={styles.completedBadge}>
                       <Text style={styles.completedBadgeText}>COMPLETED</Text>
                     </View>
-                    <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
+                    <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
                   </View>
 
                   <Text style={styles.completedTitle} numberOfLines={2}>
@@ -250,13 +247,13 @@ const allFlagged = useMemo(() => [...flaggedActive, ...flaggedHistory], [flagged
 
                   {item.assignedToName && (
                     <View style={styles.assignedRow}>
-                      <Ionicons name="person-outline" size={13} color="#64748b" />
+                      <Ionicons name="person-outline" size={13} color={colors.textSecondary} />
                       <Text style={styles.assignedText}>Assigned: {item.assignedToName}</Text>
                     </View>
                   )}
 
                   <View style={styles.resolvedRow}>
-                    <Ionicons name="checkmark-circle" size={13} color="#16a34a" />
+                    <Ionicons name="checkmark-circle" size={13} color={colors.accent} />
                     <Text style={styles.resolvedText}>
                       Resolved in {formatResolutionTime(item.acceptedAt, item.completedAt)}
                     </Text>
@@ -266,7 +263,7 @@ const allFlagged = useMemo(() => [...flaggedActive, ...flaggedHistory], [flagged
                     <Text style={styles.categoryTag}>CATEGORY: {(item.category || "N/A").toUpperCase()}</Text>
                     <View style={styles.viewLogBtn}>
                       <Text style={styles.viewLogBtnText}>VIEW LOG</Text>
-                      <Ionicons name="document-text-outline" size={12} color="#16a34a" />
+                      <Ionicons name="document-text-outline" size={12} color={colors.accent} />
                     </View>
                   </View>
 
@@ -277,7 +274,7 @@ const allFlagged = useMemo(() => [...flaggedActive, ...flaggedHistory], [flagged
                           key={i}
                           name={i <= item.rating ? "star" : "star-outline"}
                           size={13}
-                          color={i <= item.rating ? "#f59e0b" : "#e2e8f0"}
+                          color={i <= item.rating ? colors.warning : colors.border}
                         />
                       ))}
                       <Text style={styles.ratingText}>{item.rating}/5</Text>
@@ -303,84 +300,86 @@ const allFlagged = useMemo(() => [...flaggedActive, ...flaggedHistory], [flagged
   );
 });
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#f0fdf4" },
-  header: { paddingTop: 52, paddingHorizontal: 20, paddingBottom: 16, backgroundColor: "#f0fdf4" },
-  headerTitle: { fontSize: 26, fontWeight: "800", color: "#1a3c2e" },
+const createStyles = (c: ThemeColors) => StyleSheet.create({
+  root: { flex: 1, backgroundColor: c.bg },
+  header: { paddingTop: 52, paddingHorizontal: 20, paddingBottom: 16, backgroundColor: c.bg },
+  headerTitle: { fontSize: 26, fontWeight: "800", color: c.text },
   toggleRow: {
     flexDirection: "row",
     marginHorizontal: 20,
-    backgroundColor: "#ffffff",
+    backgroundColor: c.card,
     borderRadius: 14,
     padding: 4,
     marginBottom: 16,
-    shadowColor: "#000",
+    borderWidth: 1,
+    borderColor: c.border,
+    shadowColor: c.shadowColor,
     shadowOpacity: 0.05,
     shadowRadius: 6,
     elevation: 2,
   },
   toggleBtn: { flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: "center" },
-  toggleBtnActive: { backgroundColor: "#1a3c2e" },
-  toggleBtnText: { fontSize: 14, fontWeight: "700", color: "#64748b" },
-  toggleBtnTextActive: { color: "#ffffff" },
+  toggleBtnActive: { backgroundColor: c.primary },
+  toggleBtnText: { fontSize: 14, fontWeight: "700", color: c.textSecondary },
+  toggleBtnTextActive: { color: c.textOnAccent },
   scroll: { flex: 1 },
   section: { paddingHorizontal: 16 },
   flaggedCard: {
-    backgroundColor: "#ffffff",
+    backgroundColor: c.card,
     borderRadius: 18,
     padding: 16,
     marginBottom: 12,
     borderLeftWidth: 4,
-    borderLeftColor: "#ef4444",
-    shadowColor: "#000",
+    borderLeftColor: c.danger,
+    shadowColor: c.shadowColor,
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
   },
-  flaggedCardResolved: { borderLeftColor: "#16a34a" },
+  flaggedCardResolved: { borderLeftColor: c.accent },
   flaggedCardTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
   flaggedBadgeRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   flagBadge: {
-    backgroundColor: "#fef2f2",
+    backgroundColor: c.dangerSoft,
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderWidth: 1,
-    borderColor: "#fecaca",
+    borderColor: c.dangerBorder,
   },
-  flagBadgeResolved: { backgroundColor: "#f0fdf4", borderColor: "#bbf7d0" },
-  flagBadgeText: { fontSize: 10, fontWeight: "800", color: "#dc2626", letterSpacing: 0.5 },
-  flagBadgeTextResolved: { color: "#16a34a" },
+  flagBadgeResolved: { backgroundColor: c.accentSoft, borderColor: c.accentBorder },
+  flagBadgeText: { fontSize: 10, fontWeight: "800", color: c.danger, letterSpacing: 0.5 },
+  flagBadgeTextResolved: { color: c.accent },
   hodBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "#f8fafc",
+    backgroundColor: c.surfaceMuted,
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderWidth: 1,
-    borderColor: "#e2e8f0",
+    borderColor: c.border,
   },
-  hodBadgeText: { fontSize: 10, fontWeight: "600", color: "#64748b" },
-  flaggedTitle: { fontSize: 16, fontWeight: "800", color: "#1a3c2e", marginBottom: 10 },
+  hodBadgeText: { fontSize: 10, fontWeight: "600", color: c.textSecondary },
+  flaggedTitle: { fontSize: 16, fontWeight: "800", color: c.text, marginBottom: 10 },
   assignedRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 6 },
-  assignedText: { fontSize: 12, color: "#64748b", fontWeight: "500" },
+  assignedText: { fontSize: 12, color: c.textSecondary, fontWeight: "500" },
   elapsedRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 12 },
-  elapsedText: { fontSize: 13, fontWeight: "700", color: "#dc2626" },
-  elapsedTextResolved: { color: "#16a34a" },
-  cardFooter: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderTopWidth: 1, borderTopColor: "#f1f5f9", paddingTop: 10 },
-  categoryTag: { fontSize: 10, fontWeight: "700", color: "#94a3b8", letterSpacing: 0.5 },
+  elapsedText: { fontSize: 13, fontWeight: "700", color: c.danger },
+  elapsedTextResolved: { color: c.accent },
+  cardFooter: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderTopWidth: 1, borderTopColor: c.divider, paddingTop: 10 },
+  categoryTag: { fontSize: 10, fontWeight: "700", color: c.textMuted, letterSpacing: 0.5 },
   resolvedSectionHeader: { marginBottom: 12 },
-  resolvedSectionLabel: { fontSize: 11, fontWeight: "800", color: "#94a3b8", letterSpacing: 1 },
+  resolvedSectionLabel: { fontSize: 11, fontWeight: "800", color: c.textMuted, letterSpacing: 1 },
   completedCard: {
-    backgroundColor: "#ffffff",
+    backgroundColor: c.card,
     borderRadius: 18,
     padding: 16,
     marginBottom: 12,
     borderLeftWidth: 4,
-    borderLeftColor: "#16a34a",
-    shadowColor: "#000",
+    borderLeftColor: c.accent,
+    shadowColor: c.shadowColor,
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
@@ -388,22 +387,22 @@ const styles = StyleSheet.create({
   completedCardTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
   completedBadge: {
     alignSelf: "flex-start",
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.accentSoft,
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderWidth: 1,
-    borderColor: "#bbf7d0",
+    borderColor: c.accentBorder,
   },
-  completedBadgeText: { fontSize: 10, fontWeight: "800", color: "#16a34a", letterSpacing: 0.5 },
-  completedTitle: { fontSize: 16, fontWeight: "800", color: "#1a3c2e", marginBottom: 10 },
+  completedBadgeText: { fontSize: 10, fontWeight: "800", color: c.accent, letterSpacing: 0.5 },
+  completedTitle: { fontSize: 16, fontWeight: "800", color: c.text, marginBottom: 10 },
   resolvedRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 12 },
-  resolvedText: { fontSize: 13, fontWeight: "700", color: "#16a34a" },
+  resolvedText: { fontSize: 13, fontWeight: "700", color: c.accent },
   viewLogBtn: { flexDirection: "row", alignItems: "center", gap: 4 },
-  viewLogBtnText: { fontSize: 11, fontWeight: "700", color: "#16a34a" },
+  viewLogBtnText: { fontSize: 11, fontWeight: "700", color: c.accent },
   ratingRow: { flexDirection: "row", alignItems: "center", gap: 3, marginTop: 10 },
-  ratingText: { fontSize: 12, fontWeight: "700", color: "#f59e0b", marginLeft: 4 },
-  emptyCard: { backgroundColor: "#ffffff", borderRadius: 18, padding: 32, alignItems: "center", marginTop: 8 },
-  emptyTitle: { fontSize: 15, fontWeight: "700", color: "#475569", marginBottom: 6, textAlign: "center" },
-  emptySubText: { fontSize: 13, color: "#94a3b8", textAlign: "center", lineHeight: 18 },
+  ratingText: { fontSize: 12, fontWeight: "700", color: c.warning, marginLeft: 4 },
+  emptyCard: { backgroundColor: c.card, borderRadius: 18, padding: 32, alignItems: "center", marginTop: 8, borderWidth: 1, borderColor: c.border },
+  emptyTitle: { fontSize: 15, fontWeight: "700", color: c.textSecondary, marginBottom: 6, textAlign: "center" },
+  emptySubText: { fontSize: 13, color: c.textMuted, textAlign: "center", lineHeight: 18 },
 });

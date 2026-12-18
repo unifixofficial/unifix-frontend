@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons"
 import { useEffect, useRef } from "react"
 import { Animated, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native"
+import { useAppTheme } from "@/theme"
 
 interface CallConfirmationModalProps {
   visible: boolean
@@ -11,6 +12,7 @@ interface CallConfirmationModalProps {
 }
 
 export default function CallConfirmationModal({ visible, name, phone, onCancel, onConfirm }: CallConfirmationModalProps) {
+  const { colors } = useAppTheme()
   const backdropOpacity = useRef(new Animated.Value(0)).current
   const scale = useRef(new Animated.Value(0.92)).current
   const cardOpacity = useRef(new Animated.Value(0)).current
@@ -42,29 +44,29 @@ export default function CallConfirmationModal({ visible, name, phone, onCancel, 
       accessibilityViewIsModal
     >
       <Pressable style={styles.backdrop} onPress={onCancel}>
-        <Animated.View style={[styles.backdropFill, { opacity: backdropOpacity }]} />
+        <Animated.View style={[styles.backdropFill, { opacity: backdropOpacity, backgroundColor: colors.backdrop }]} />
       </Pressable>
 
       <View style={styles.centeredView} pointerEvents="box-none">
-        <Animated.View style={[styles.card, { opacity: cardOpacity, transform: [{ scale }] }]}>
+        <Animated.View style={[styles.card, { opacity: cardOpacity, transform: [{ scale }], backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}>
           <View style={styles.iconWrap}>
-            <View style={styles.iconCircle}>
-              <Ionicons name="call" size={28} color="#16a34a" />
+            <View style={[styles.iconCircle, { backgroundColor: colors.accentSoft }]}>
+              <Ionicons name="call" size={28} color={colors.accent} />
             </View>
           </View>
 
-          <Text style={styles.title}>Call Staff?</Text>
+          <Text style={[styles.title, { color: colors.text }]}>Call Staff?</Text>
 
-          {name ? <Text style={styles.name}>{name}</Text> : null}
+          {name ? <Text style={[styles.name, { color: colors.text }]}>{name}</Text> : null}
 
           <View style={styles.phoneRow}>
-            <Ionicons name="phone-portrait-outline" size={14} color="#64748b" />
-            <Text style={styles.phone}>{phone}</Text>
+            <Ionicons name="phone-portrait-outline" size={14} color={colors.textSecondary} />
+            <Text style={[styles.phone, { color: colors.textSecondary }]}>{phone}</Text>
           </View>
 
-          <Text style={styles.message}>Are you sure you want to call this number?</Text>
+          <Text style={[styles.message, { color: colors.textTertiary }]}>Are you sure you want to call this number?</Text>
 
-          <View style={styles.divider} />
+          <View style={[styles.divider, { backgroundColor: colors.dividerLight }]} />
 
           <View style={styles.actions}>
             <TouchableOpacity
@@ -74,10 +76,10 @@ export default function CallConfirmationModal({ visible, name, phone, onCancel, 
               accessibilityLabel="Cancel"
               accessibilityRole="button"
             >
-              <Text style={styles.cancelText}>Cancel</Text>
+              <Text style={[styles.cancelText, { color: colors.textSecondary }]}>Cancel</Text>
             </TouchableOpacity>
 
-            <View style={styles.actionDivider} />
+            <View style={[styles.actionDivider, { backgroundColor: colors.dividerLight }]} />
 
             <TouchableOpacity
               style={styles.callBtn}
@@ -86,8 +88,8 @@ export default function CallConfirmationModal({ visible, name, phone, onCancel, 
               accessibilityLabel="Call"
               accessibilityRole="button"
             >
-              <Ionicons name="call-outline" size={15} color="#16a34a" />
-              <Text style={styles.callText}>Call</Text>
+              <Ionicons name="call-outline" size={15} color={colors.accent} />
+              <Text style={[styles.callText, { color: colors.accent }]}>Call</Text>
             </TouchableOpacity>
           </View>
         </Animated.View>

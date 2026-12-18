@@ -2,7 +2,8 @@ import ScreenWrapper from "@/wrappers/ScreenWrapper";
 import CallConfirmationModal from "@/components/CallConfirmationModal";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { memo, useCallback, useEffect, useState } from "react";
+import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { useAppTheme, ThemeColors } from "@/theme";
 import {
   Linking,
   RefreshControl,
@@ -68,6 +69,18 @@ const FILTER_TABS: { key: FilterTab; label: string }[] = [
 ];
 
 export default memo(function MyComplaintsScreen() {
+  const { colors, resolvedScheme } = useAppTheme();
+  const s = useMemo(() => createStyles(colors), [colors]);
+  const statusMeta = useMemo(
+    () => ({
+      pending:     { label: "Pending",     color: colors.warningText, bg: colors.warningSoft, dot: colors.warning },
+      assigned:    { label: "Assigned",    color: colors.infoText,    bg: colors.infoSoft,    dot: colors.info },
+      in_progress: { label: "In Progress", color: colors.purple,      bg: colors.purpleSoft,  dot: colors.purple },
+      completed:   { label: "Resolved",    color: colors.accent,      bg: colors.accentSoft,  dot: colors.accent },
+      rejected:    { label: "Rejected",    color: colors.danger,      bg: colors.dangerSoft,  dot: colors.danger },
+    }) as Record<string, { label: string; color: string; bg: string; dot: string }>,
+    [colors],
+  );
 const SCREEN_KEY = 'my-complaints';
   const { isLoaded, markLoaded } = useLoadingStore();
   const [complaints, setComplaints] = useState<RecentComplaint[]>([]);
@@ -127,7 +140,7 @@ useEffect(() => {
   return (
     <ScreenWrapper loading={loading} skeleton="complaint">
  <View style={s.root}>
-        <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+        <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.headerBg} />
         <CallConfirmationModal
           visible={!!callModal}
           name={callModal?.name}
@@ -147,11 +160,11 @@ const cached = loadUserCache();
   });
   router.replace("/" as any);
 }} style={s.backBtn}>
-            <Ionicons name="arrow-back" size={18} color="#0f172a" />
+            <Ionicons name="arrow-back" size={18} color={colors.text} />
           </TouchableOpacity>
           <Text style={s.headerTitle}>My Complaints</Text>
           <View style={s.notifBtn}>
-            <Ionicons name="notifications-outline" size={18} color="#0f172a" />
+            <Ionicons name="notifications-outline" size={18} color={colors.text} />
           </View>
         </View>
         <View style={s.filterRow}>
@@ -168,12 +181,12 @@ const cached = loadUserCache();
         <ScrollView
           contentContainerStyle={s.container}
           showsVerticalScrollIndicator={false}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#16a34a"]} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.accent]} tintColor={colors.accent} />}
         >
           {filtered.length === 0 ? (
             <View style={s.emptyState}>
               <View style={s.emptyIconWrap}>
-                <Ionicons name="clipboard-outline" size={36} color="#16a34a" />
+                <Ionicons name="clipboard-outline" size={36} color={colors.accent} />
               </View>
               <Text style={s.emptyTitle}>No complaints found</Text>
               <Text style={s.emptySub}>
@@ -187,7 +200,7 @@ const cached = loadUserCache();
             </View>
           ) : (
             filtered.map((c) => {
-              const sm = STATUS_META[c.status ?? 'pending'] || STATUS_META.pending;
+              const sm = statusMeta[c.status ?? 'pending'] || statusMeta.pending;
               const issue = c.subIssue || c.customIssue || "Issue reported";
               const isAssigned = c.status === "assigned" || c.status === "in_progress";
 
@@ -202,11 +215,11 @@ const cached = loadUserCache();
                   <View style={s.cardBody}>
                     <Text style={s.issueTitle} numberOfLines={2}>{issue}</Text>
                     <View style={s.metaRow}>
-                      <Ionicons name="location-outline" size={13} color="#64748b" />
+                      <Ionicons name="location-outline" size={13} color={colors.textSecondary} />
                       <Text style={s.metaText}>{c.building}</Text>
                     </View>
                     <View style={s.metaRow}>
-                      <Ionicons name="calendar-outline" size={13} color="#94a3b8" />
+                      <Ionicons name="calendar-outline" size={13} color={colors.textMuted} />
                       <Text style={s.metaDate}>{formatDateShort(c.createdAt)}</Text>
                     </View>
                   </View>
@@ -215,7 +228,7 @@ const cached = loadUserCache();
                     <View style={s.staffBanner}>
                       <View style={s.staffLeft}>
                         <View style={s.staffIconWrap}>
-                          <Ionicons name="person" size={14} color="#2563eb" />
+                          <Ionicons name="person" size={14} color={colors.info} />
                         </View>
                         <View>
                           <Text style={s.staffLabel}>Assigned Staff</Text>
@@ -228,7 +241,7 @@ const cached = loadUserCache();
                           onPress={() => handleCall(c.assignedToPhone!, c.assignedToName!)}
                           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                         >
-                          <Ionicons name="call" size={16} color="#ffffff" />
+                          <Ionicons name="call" size={16} color={colors.white} />
                         </TouchableOpacity>
                       ) : null}
                     </View>
@@ -236,7 +249,7 @@ const cached = loadUserCache();
 
                   <View style={s.trackBtn}>
                     <Text style={s.trackBtnText}>View Tracking</Text>
-                    <Ionicons name="arrow-forward" size={13} color="#16a34a" />
+                    <Ionicons name="arrow-forward" size={13} color={colors.accent} />
                   </View>
                 </TouchableOpacity>
               );
@@ -248,41 +261,41 @@ const cached = loadUserCache();
   );
 });
 
-const s = StyleSheet.create({
-  loader: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#ffffff" },
-  root: { flex: 1, backgroundColor: "#f8fafc" },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 56, paddingHorizontal: 20, paddingBottom: 14, backgroundColor: "#ffffff", borderBottomWidth: 1, borderBottomColor: "#f1f5f9" },
-  backBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: "#f1f5f9", alignItems: "center", justifyContent: "center" },
-  headerTitle: { fontSize: 16, fontWeight: "800", color: "#0f172a" },
-  notifBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: "#f1f5f9", alignItems: "center", justifyContent: "center" },
-  filterRow: { flexDirection: "row", paddingHorizontal: 16, paddingVertical: 12, gap: 8, backgroundColor: "#ffffff", borderBottomWidth: 1, borderBottomColor: "#f1f5f9" },
-  filterChip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: "#f8fafc", borderWidth: 1.5, borderColor: "#e2e8f0" },
-  filterChipActive: { backgroundColor: "#f0fdf4", borderColor: "#16a34a" },
-  filterChipText: { fontSize: 13, color: "#64748b", fontWeight: "600" },
-  filterChipTextActive: { color: "#16a34a", fontWeight: "700" },
+const createStyles = (c: ThemeColors) => StyleSheet.create({
+  loader: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: c.bg },
+  root: { flex: 1, backgroundColor: c.bg },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 56, paddingHorizontal: 20, paddingBottom: 14, backgroundColor: c.headerBg, borderBottomWidth: 1, borderBottomColor: c.border },
+  backBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: c.surfaceAlt, alignItems: "center", justifyContent: "center" },
+  headerTitle: { fontSize: 16, fontWeight: "800", color: c.text },
+  notifBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: c.surfaceAlt, alignItems: "center", justifyContent: "center" },
+  filterRow: { flexDirection: "row", paddingHorizontal: 16, paddingVertical: 12, gap: 8, backgroundColor: c.headerBg, borderBottomWidth: 1, borderBottomColor: c.border },
+  filterChip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: c.surfaceAlt, borderWidth: 1.5, borderColor: c.border },
+  filterChipActive: { backgroundColor: c.accentSoft, borderColor: c.accent },
+  filterChipText: { fontSize: 13, color: c.textSecondary, fontWeight: "600" },
+  filterChipTextActive: { color: c.accent, fontWeight: "700" },
   container: { padding: 16, paddingBottom: 40, gap: 12 },
   emptyState: { alignItems: "center", paddingTop: 72 },
-  emptyIconWrap: { width: 80, height: 80, borderRadius: 40, backgroundColor: "#f0fdf4", borderWidth: 1.5, borderColor: "#bbf7d0", alignItems: "center", justifyContent: "center", marginBottom: 16 },
-  emptyTitle: { fontSize: 18, fontWeight: "700", color: "#374151", marginBottom: 6 },
-  emptySub: { fontSize: 14, color: "#94a3b8", textAlign: "center", lineHeight: 22, marginBottom: 20, paddingHorizontal: 20 },
-  reportBtn: { backgroundColor: "#16a34a", borderRadius: 10, paddingVertical: 12, paddingHorizontal: 28 },
-  reportBtnText: { color: "#fff", fontSize: 14, fontWeight: "700" },
-  card: { backgroundColor: "#ffffff", borderRadius: 14, padding: 16, borderWidth: 1.5, borderColor: "#f1f5f9", shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.04, shadowRadius: 8, elevation: 2 },
+  emptyIconWrap: { width: 80, height: 80, borderRadius: 40, backgroundColor: c.accentSoft, borderWidth: 1.5, borderColor: c.accentBorder, alignItems: "center", justifyContent: "center", marginBottom: 16 },
+  emptyTitle: { fontSize: 18, fontWeight: "700", color: c.text, marginBottom: 6 },
+  emptySub: { fontSize: 14, color: c.textMuted, textAlign: "center", lineHeight: 22, marginBottom: 20, paddingHorizontal: 20 },
+  reportBtn: { backgroundColor: c.accent, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 28 },
+  reportBtnText: { color: c.white, fontSize: 14, fontWeight: "700" },
+  card: { backgroundColor: c.card, borderRadius: 14, padding: 16, borderWidth: 1.5, borderColor: c.border, shadowColor: c.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.04, shadowRadius: 8, elevation: 2 },
   cardTop: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 },
   statusDot: { width: 7, height: 7, borderRadius: 4 },
   statusBadge: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
   statusBadgeText: { fontSize: 12, fontWeight: "700" },
   cardBody: { marginBottom: 12 },
-  issueTitle: { fontSize: 15, fontWeight: "700", color: "#0f172a", marginBottom: 8, lineHeight: 22 },
+  issueTitle: { fontSize: 15, fontWeight: "700", color: c.text, marginBottom: 8, lineHeight: 22 },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 5, marginBottom: 4 },
-  metaText: { fontSize: 13, color: "#64748b" },
-  metaDate: { fontSize: 12, color: "#94a3b8" },
-  staffBanner: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: "#eff6ff", borderRadius: 10, paddingVertical: 10, paddingHorizontal: 12, marginBottom: 12, borderWidth: 1, borderColor: "#bfdbfe" },
+  metaText: { fontSize: 13, color: c.textSecondary },
+  metaDate: { fontSize: 12, color: c.textMuted },
+  staffBanner: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: c.infoSoft, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 12, marginBottom: 12, borderWidth: 1, borderColor: c.infoBorder },
   staffLeft: { flexDirection: "row", alignItems: "center", gap: 10 },
-  staffIconWrap: { width: 32, height: 32, borderRadius: 16, backgroundColor: "#dbeafe", alignItems: "center", justifyContent: "center" },
-  staffLabel: { fontSize: 11, color: "#64748b", fontWeight: "600", marginBottom: 2 },
-  staffName: { fontSize: 13, color: "#1e40af", fontWeight: "700" },
-  callBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: "#16a34a", alignItems: "center", justifyContent: "center" },
-  trackBtn: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: "#f1f5f9", paddingTop: 12 },
-  trackBtnText: { fontSize: 13, color: "#16a34a", fontWeight: "600" },
+  staffIconWrap: { width: 32, height: 32, borderRadius: 16, backgroundColor: c.infoBorder, alignItems: "center", justifyContent: "center" },
+  staffLabel: { fontSize: 11, color: c.textSecondary, fontWeight: "600", marginBottom: 2 },
+  staffName: { fontSize: 13, color: c.infoText, fontWeight: "700" },
+  callBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: c.accent, alignItems: "center", justifyContent: "center" },
+  trackBtn: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: c.dividerLight, paddingTop: 12 },
+  trackBtnText: { fontSize: 13, color: c.accent, fontWeight: "600" },
 });

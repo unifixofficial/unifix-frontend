@@ -1,19 +1,21 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useMemo } from "react";
+import { StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useAppTheme, ThemeColors } from "@/theme";
 import { useLoadingStore } from "../../store/loadingStore";
 
 export default function ComplaintSuccessScreen() {
   const { ticketId } = useLocalSearchParams();
-
-
-
+  const { colors, resolvedScheme } = useAppTheme();
+  const s = useMemo(() => createStyles(colors), [colors]);
 
   return (
     <View style={s.container}>
+      <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
       <View style={s.card}>
         <View style={s.iconCircle}>
-          <Ionicons name="checkmark" size={36} color="#16a34a" />
+          <Ionicons name="checkmark" size={36} color={colors.accent} />
         </View>
        <Text style={s.title}>Complaint Submitted!</Text>
         <Text style={s.sub}>Your complaint has been submitted successfully.</Text>
@@ -30,7 +32,7 @@ export default function ComplaintSuccessScreen() {
           <Ionicons
             name="search-outline"
             size={16}
-            color="#fff"
+            color={colors.white}
             style={s.btnIcon}
           />
           <Text style={s.trackBtnText}>Track My Complaint</Text>
@@ -49,7 +51,7 @@ export default function ComplaintSuccessScreen() {
           <Ionicons
             name="home-outline"
             size={16}
-            color="#374151"
+            color={colors.text}
             style={s.btnIcon}
           />
           <Text style={s.homeBtnText}>Back to Home</Text>
@@ -59,22 +61,24 @@ export default function ComplaintSuccessScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const createStyles = (c: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#f9fafb",
+    backgroundColor: c.bg,
     justifyContent: "center",
     alignItems: "center",
     padding: 24,
   },
   card: {
-    backgroundColor: "#fff",
+    backgroundColor: c.card,
     borderRadius: 24,
     padding: 32,
     alignItems: "center",
     width: "100%",
     maxWidth: 380,
-    shadowColor: "#000",
+    borderWidth: 1,
+    borderColor: c.border,
+    shadowColor: c.shadow,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 12,
@@ -84,9 +88,9 @@ const s = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.accentSoft,
     borderWidth: 2,
-    borderColor: "#bbf7d0",
+    borderColor: c.accentBorder,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 20,
@@ -94,46 +98,46 @@ const s = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: "800",
-    color: "#111",
+    color: c.text,
     marginBottom: 8,
     textAlign: "center",
   },
   sub: {
     fontSize: 14,
-    color: "#6b7280",
+    color: c.textSecondary,
     textAlign: "center",
     lineHeight: 22,
     marginBottom: 24,
   },
   ticketBox: {
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.accentSoft,
     borderRadius: 16,
     padding: 20,
     alignItems: "center",
     width: "100%",
     marginBottom: 24,
     borderWidth: 1,
-    borderColor: "#86efac",
+    borderColor: c.accentBorder,
   },
   ticketLabel: {
     fontSize: 12,
-    color: "#065f46",
+    color: c.accent,
     fontWeight: "600",
     marginBottom: 6,
   },
   ticketId: {
     fontSize: 20,
     fontWeight: "800",
-    color: "#16a34a",
+    color: c.accent,
     letterSpacing: 1.5,
     marginBottom: 6,
     textAlign: "center",
   },
-  ticketHint: { fontSize: 11, color: "#6b7280", textAlign: "center" },
+  ticketHint: { fontSize: 11, color: c.textSecondary, textAlign: "center" },
   progressTrack: {
     width: "100%",
     height: 8,
-    backgroundColor: "#e2e8f0",
+    backgroundColor: c.border,
     borderRadius: 4,
     overflow: "hidden",
     marginBottom: 8,
@@ -142,59 +146,59 @@ const s = StyleSheet.create({
   progressBar: {
     width: "50%",
     height: "100%",
-    backgroundColor: "#16a34a",
+    backgroundColor: c.accent,
     borderRadius: 4,
   },
   searchingText: {
     fontSize: 12,
-    color: "#16a34a",
+    color: c.accent,
     fontWeight: "600",
     marginBottom: 12,
     letterSpacing: 0.3,
   },
   assignedBox: {
     alignItems: "center",
-    backgroundColor: "#f0fdf4",
+    backgroundColor: c.accentSoft,
     borderRadius: 14,
     padding: 20,
     width: "100%",
     marginBottom: 20,
     borderWidth: 1,
-    borderColor: "#bbf7d0",
+    borderColor: c.accentBorder,
   },
   assignedTitle: {
     fontSize: 18,
     fontWeight: "800",
-    color: "#16a34a",
+    color: c.accent,
     marginBottom: 4,
   },
   assignedName: {
     fontSize: 20,
     fontWeight: "800",
-    color: "#0f172a",
+    color: c.text,
     marginBottom: 4,
   },
-  assignedSub: { fontSize: 13, color: "#64748b", textAlign: "center" },
+  assignedSub: { fontSize: 13, color: c.textSecondary, textAlign: "center" },
   queuedBox: {
     flexDirection: "row",
     alignItems: "flex-start",
-    backgroundColor: "#f3e8ff",
+    backgroundColor: c.purpleSoft,
     borderRadius: 12,
     padding: 14,
     width: "100%",
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: "#e9d5ff",
+    borderColor: c.purple,
   },
   queuedText: {
     fontSize: 13,
-    color: "#7c3aed",
+    color: c.purple,
     fontWeight: "600",
     flex: 1,
     lineHeight: 20,
   },
   trackBtn: {
-    backgroundColor: "#16a34a",
+    backgroundColor: c.accent,
     borderRadius: 14,
     paddingVertical: 14,
     width: "100%",
@@ -203,16 +207,18 @@ const s = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "center",
   },
-  trackBtnText: { color: "#fff", fontSize: 15, fontWeight: "700" },
+  trackBtnText: { color: c.white, fontSize: 15, fontWeight: "700" },
   homeBtn: {
-    backgroundColor: "#f3f4f6",
+    backgroundColor: c.surfaceAlt,
     borderRadius: 14,
     paddingVertical: 14,
     width: "100%",
     alignItems: "center",
     flexDirection: "row",
     justifyContent: "center",
+    borderWidth: 1,
+    borderColor: c.border,
   },
-  homeBtnText: { color: "#374151", fontSize: 15, fontWeight: "600" },
+  homeBtnText: { color: c.text, fontSize: 15, fontWeight: "600" },
   btnIcon: { marginRight: 8 },
 });

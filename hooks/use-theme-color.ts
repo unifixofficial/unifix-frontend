@@ -1,21 +1,15 @@
-/**
- * Learn more about light and dark modes:
- * https://docs.expo.dev/guides/color-schemes/
- */
-
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { DARK_COLORS, LIGHT_COLORS, useAppTheme } from '@/theme';
 
 export function useThemeColor(
   props: { light?: string; dark?: string },
-  colorName: keyof typeof Colors.light & keyof typeof Colors.dark
+  colorName: 'text' | 'bg' | 'surface' | 'accent' | 'icon' | 'background' | 'tint'
 ) {
-  const theme = useColorScheme() ?? 'light';
-  const colorFromProps = props[theme];
-
+  const { resolvedScheme, colors } = useAppTheme();
+  const colorFromProps = props[resolvedScheme];
   if (colorFromProps) {
     return colorFromProps;
-  } else {
-    return Colors[theme][colorName];
   }
+  if (colorName === 'background') return colors.bg;
+  if (colorName === 'tint') return colors.accent;
+  return (resolvedScheme === 'dark' ? DARK_COLORS : LIGHT_COLORS)[colorName];
 }
