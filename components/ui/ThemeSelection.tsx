@@ -18,7 +18,7 @@ const OPTIONS: {
   {
     mode: 'dark',
     title: 'Dark',
-    description: 'Deep navy slate surfaces for low-light comfort',
+    description: 'Refined neutral charcoal surfaces for low-light comfort',
     icon: 'moon-outline',
   },
   {
@@ -87,7 +87,7 @@ export const ThemeSelection = memo(function ThemeSelection() {
                   },
                 ]}
               >
-                {selected && <Ionicons name="checkmark" size={13} color="#FFFFFF" />}
+                {selected && <Ionicons name="checkmark" size={13} color={colors.onPrimary} />}
               </View>
             </TouchableOpacity>
           );

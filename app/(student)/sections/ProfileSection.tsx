@@ -376,7 +376,7 @@ const handleDeleteAccount = useCallback(() => {
           key={star}
           name={star <= count ? "star" : "star-outline"}
           size={size}
-          color={star <= count ? "#f59e0b" : "#e2e8f0"}
+          color={star <= count ? colors.warning : colors.border}
         />
       ))}
     </View>

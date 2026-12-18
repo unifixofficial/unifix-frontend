@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { setAccessToken, setRefreshToken } from '@/utils/secureAuth';
 import { clearUserSession } from '@/utils/session';
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme, ThemeColors } from "@/theme";
 import {
   ActivityIndicator,
@@ -23,6 +24,7 @@ export default function OTPVerificationScreen() {
   const role = (params.role as string) || "";
   const type = (params.type as string) || "email-verification";
 
+  const insets = useSafeAreaInsets();
   const { colors, resolvedScheme } = useAppTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
@@ -95,14 +97,14 @@ export default function OTPVerificationScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={0}>
       <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
-      <ScrollView contentContainerStyle={s.outer} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
-        <View style={s.header}>
-          <TouchableOpacity onPress={() => router.replace("/login")} style={s.backBtn}>
-            <Ionicons name="arrow-back" size={18} color={colors.text} />
-          </TouchableOpacity>
-          <Text style={s.headerTitle}>UniFiX</Text>
-          <View style={{ width: 36 }} />
-        </View>
+      <View style={[s.header, { paddingTop: Math.max(insets.top + 8, 16) }]}>
+        <TouchableOpacity onPress={() => router.replace("/login")} style={s.backBtn}>
+          <Ionicons name="arrow-back" size={18} color={colors.text} />
+        </TouchableOpacity>
+        <Text style={s.headerTitle}>UniFiX</Text>
+        <View style={{ width: 36 }} />
+      </View>
+      <ScrollView contentContainerStyle={[s.outer, { paddingBottom: Math.max(insets.bottom + 24, 48) }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
 
         <View style={s.heroSection}>
           <View style={s.iconWrap}>
@@ -123,6 +125,7 @@ export default function OTPVerificationScreen() {
               onChangeText={(val) => handleOtpChange(val, idx)}
               onKeyPress={(e) => handleKeyPress(e, idx)}
               keyboardType="number-pad"
+              keyboardAppearance={resolvedScheme}
               maxLength={1}
               selectTextOnFocus
             />
@@ -137,7 +140,7 @@ export default function OTPVerificationScreen() {
         ) : null}
 
         <TouchableOpacity style={[s.verifyBtn, loading && s.btnDisabled]} onPress={handleVerifyOTP} disabled={loading} activeOpacity={0.85}>
-          {loading ? <ActivityIndicator color={colors.white} /> : <Text style={s.verifyBtnText}>Verify Code</Text>}
+          {loading ? <ActivityIndicator color={colors.disabledText} /> : <Text style={[s.verifyBtnText, loading && { color: colors.disabledText }]}>Verify Code</Text>}
         </TouchableOpacity>
 
         <View style={s.resendRow}>
@@ -164,23 +167,23 @@ export default function OTPVerificationScreen() {
 }
 
 const createStyles = (c: ThemeColors) => StyleSheet.create({
-  outer: { flexGrow: 1, backgroundColor: c.bg, paddingHorizontal: 20, paddingBottom: 48 },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 56, paddingBottom: 4 },
+  outer: { flexGrow: 1, backgroundColor: c.bg, paddingHorizontal: 20 },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingBottom: 8, backgroundColor: c.bg },
   backBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: c.surfaceAlt, alignItems: "center", justifyContent: "center" },
   headerTitle: { fontSize: 16, fontWeight: "700", color: c.text },
-  heroSection: { alignItems: "center", paddingTop: 28, paddingBottom: 32 },
-  iconWrap: { width: 72, height: 72, borderRadius: 36, backgroundColor: c.accentSoft, borderWidth: 1.5, borderColor: c.accentBorder, alignItems: "center", justifyContent: "center", marginBottom: 20 },
+  heroSection: { alignItems: "center", paddingTop: 24, paddingBottom: 32 },
+  iconWrap: { width: 72, height: 72, borderRadius: 36, backgroundColor: c.accentSoft, borderWidth: 1, borderColor: c.accentBorder, alignItems: "center", justifyContent: "center", marginBottom: 20 },
   title: { fontSize: 26, fontWeight: "800", color: c.text, marginBottom: 8, letterSpacing: -0.3 },
   subtitle: { fontSize: 14, color: c.textSecondary, textAlign: "center", marginBottom: 4 },
   emailText: { fontSize: 14, fontWeight: "700", color: c.text, textAlign: "center" },
   otpRow: { flexDirection: "row", justifyContent: "space-between", gap: 10, marginBottom: 24 },
-  otpBox: { flex: 1, height: 52, borderRadius: 10, borderWidth: 1.5, borderColor: c.inputBorder, backgroundColor: c.inputBg, textAlign: "center", fontSize: 22, fontWeight: "700", color: c.text },
+  otpBox: { flex: 1, height: 52, borderRadius: 10, borderWidth: 1, borderColor: c.inputBorder, backgroundColor: c.inputBg, textAlign: "center", fontSize: 22, fontWeight: "700", color: c.text },
   otpBoxFilled: { borderColor: c.accent, backgroundColor: c.accentSoft, color: c.accent },
   errorBox: { flexDirection: "row", alignItems: "center", backgroundColor: c.dangerSoft, borderRadius: 10, padding: 12, marginBottom: 16, borderWidth: 1, borderColor: c.dangerBorder },
   errorText: { color: c.danger, fontSize: 13, fontWeight: "500", flex: 1 },
-  verifyBtn: { backgroundColor: c.accent, borderRadius: 12, paddingVertical: 15, alignItems: "center", marginBottom: 24 },
-  btnDisabled: { opacity: 0.55 },
-  verifyBtnText: { color: c.white, fontSize: 15, fontWeight: "700" },
+  verifyBtn: { backgroundColor: c.primary, borderRadius: 12, paddingVertical: 15, alignItems: "center", marginBottom: 24 },
+  btnDisabled: { backgroundColor: c.disabledBg },
+  verifyBtnText: { color: c.onPrimary, fontSize: 15, fontWeight: "700" },
   resendRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", flexWrap: "wrap", marginBottom: 16 },
   resendLabel: { fontSize: 13, color: c.textSecondary },
   timerWrap: { flexDirection: "row", alignItems: "center" },

@@ -464,7 +464,7 @@ export default memo(function ErpAttendanceScreen() {
                   <View
                     style={[
                       styles.searchWrap,
-                      { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle },
+                      { backgroundColor: colors.inputBg, borderColor: colors.inputBorder },
                     ]}
                   >
                     <Ionicons name="search" size={15} color={colors.textTertiary} />

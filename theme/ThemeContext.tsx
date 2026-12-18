@@ -75,13 +75,18 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(theme.colors.bg).catch(() => {});
+    try {
+      if (typeof Appearance.setColorScheme === 'function') {
+        Appearance.setColorScheme(mode === 'system' ? null : mode);
+      }
+    } catch {}
     if (Platform.OS !== 'web') {
       StatusBar.setBarStyle(theme.statusBarStyle, true);
       if (Platform.OS === 'android') {
         StatusBar.setBackgroundColor(theme.colors.bg, true);
       }
     }
-  }, [theme.colors.bg, theme.statusBarStyle]);
+  }, [mode, theme.colors.bg, theme.statusBarStyle]);
 
   const setMode = useCallback((nextMode: AppearanceMode) => {
     setModeState(nextMode);

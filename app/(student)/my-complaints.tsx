@@ -29,14 +29,6 @@ type RecentComplaint = {
   assignedToPhone?: string | null;
 };
 
-const STATUS_META: Record<string, { label: string; color: string; bg: string; dot: string }> = {
-  pending:     { label: "Pending",     color: "#d97706", bg: "#fef3c7", dot: "#d97706" },
-  assigned:    { label: "Assigned",    color: "#2563eb", bg: "#dbeafe", dot: "#2563eb" },
-  in_progress: { label: "In Progress", color: "#7c3aed", bg: "#ede9fe", dot: "#7c3aed" },
-  completed:   { label: "Resolved",    color: "#16a34a", bg: "#dcfce7", dot: "#16a34a" },
-  rejected:    { label: "Rejected",    color: "#dc2626", bg: "#fee2e2", dot: "#dc2626" },
-};
-
 function formatAgo(ts: any): string {
   if (!ts) return "";
   const seconds = ts._seconds ?? ts.seconds ?? (typeof ts === "number" ? ts : null);
@@ -268,19 +260,19 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
   backBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: c.surfaceAlt, alignItems: "center", justifyContent: "center" },
   headerTitle: { fontSize: 16, fontWeight: "800", color: c.text },
   notifBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: c.surfaceAlt, alignItems: "center", justifyContent: "center" },
-  filterRow: { flexDirection: "row", paddingHorizontal: 16, paddingVertical: 12, gap: 8, backgroundColor: c.headerBg, borderBottomWidth: 1, borderBottomColor: c.border },
-  filterChip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: c.surfaceAlt, borderWidth: 1.5, borderColor: c.border },
-  filterChipActive: { backgroundColor: c.accentSoft, borderColor: c.accent },
+  filterRow: { flexDirection: "row", paddingHorizontal: 16, paddingVertical: 12, gap: 8, backgroundColor: c.headerBg, borderBottomWidth: 1, borderBottomColor: c.headerBorder },
+  filterChip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: c.card, borderWidth: 1, borderColor: c.border },
+  filterChipActive: { backgroundColor: c.primary, borderColor: c.primary },
   filterChipText: { fontSize: 13, color: c.textSecondary, fontWeight: "600" },
-  filterChipTextActive: { color: c.accent, fontWeight: "700" },
+  filterChipTextActive: { color: c.onPrimary, fontWeight: "700" },
   container: { padding: 16, paddingBottom: 40, gap: 12 },
   emptyState: { alignItems: "center", paddingTop: 72 },
-  emptyIconWrap: { width: 80, height: 80, borderRadius: 40, backgroundColor: c.accentSoft, borderWidth: 1.5, borderColor: c.accentBorder, alignItems: "center", justifyContent: "center", marginBottom: 16 },
+  emptyIconWrap: { width: 80, height: 80, borderRadius: 40, backgroundColor: c.accentSoft, borderWidth: 1, borderColor: c.accentBorder, alignItems: "center", justifyContent: "center", marginBottom: 16 },
   emptyTitle: { fontSize: 18, fontWeight: "700", color: c.text, marginBottom: 6 },
-  emptySub: { fontSize: 14, color: c.textMuted, textAlign: "center", lineHeight: 22, marginBottom: 20, paddingHorizontal: 20 },
-  reportBtn: { backgroundColor: c.accent, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 28 },
-  reportBtnText: { color: c.white, fontSize: 14, fontWeight: "700" },
-  card: { backgroundColor: c.card, borderRadius: 14, padding: 16, borderWidth: 1.5, borderColor: c.border, shadowColor: c.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.04, shadowRadius: 8, elevation: 2 },
+  emptySub: { fontSize: 14, color: c.textSecondary, textAlign: "center", lineHeight: 22, marginBottom: 20, paddingHorizontal: 20 },
+  reportBtn: { backgroundColor: c.primary, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 28 },
+  reportBtnText: { color: c.onPrimary, fontSize: 14, fontWeight: "700" },
+  card: { backgroundColor: c.card, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: c.borderSubtle },
   cardTop: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 },
   statusDot: { width: 7, height: 7, borderRadius: 4 },
   statusBadge: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
@@ -289,7 +281,7 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
   issueTitle: { fontSize: 15, fontWeight: "700", color: c.text, marginBottom: 8, lineHeight: 22 },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 5, marginBottom: 4 },
   metaText: { fontSize: 13, color: c.textSecondary },
-  metaDate: { fontSize: 12, color: c.textMuted },
+  metaDate: { fontSize: 12, color: c.textSecondary },
   staffBanner: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: c.infoSoft, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 12, marginBottom: 12, borderWidth: 1, borderColor: c.infoBorder },
   staffLeft: { flexDirection: "row", alignItems: "center", gap: 10 },
   staffIconWrap: { width: 32, height: 32, borderRadius: 16, backgroundColor: c.infoBorder, alignItems: "center", justifyContent: "center" },

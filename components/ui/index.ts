@@ -14,3 +14,4 @@ export * from './LoadingIndicator';
 export * from './SkeletonLoader';
 export * from './EmptyState';
 export * from './ThemeSelection';
+export * from './UniFiXLogo';

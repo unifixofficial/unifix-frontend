@@ -458,9 +458,7 @@ return () => {};
           <TouchableOpacity onPress={() => setImageViewerUri(item.photoUrl!)} activeOpacity={0.9}>
             <Image source={{ uri: item.photoUrl }} style={s.lfImage} resizeMode="cover" />
           </TouchableOpacity>
-        ) : (
-          <View style={s.lfImageEmpty}><Ionicons name="cube-outline" size={44} color={colors.textMuted} /></View>
-        )}
+        ) : null}
         <View style={s.lfBody}>
           <Text style={s.lfTitle}>{item.itemName}</Text>
           {item.description ? <Text style={s.lfDesc}>{item.description}</Text> : null}
@@ -652,7 +650,7 @@ return () => {};
                           <Text style={s.lfCollectText}>Handed at: {item.collectLocation}</Text>
                         </View>
                       ) : null}
-                      <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 4 }}>{formatDate(item.handedAt)}</Text>
+                      <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 4 }}>{formatDate(item.handedAt)}</Text>
                     </View>
                     {item.photoUrl ? (
                       <TouchableOpacity onPress={() => setImageViewerUri(item.photoUrl!)} activeOpacity={0.9}>
@@ -686,7 +684,7 @@ return () => {};
                   <Text style={s.sheetCancelText}>Cancel</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={[s.acceptActionBtn, { flex: 1 }, handoverLoading && { opacity: 0.55 }]} onPress={handleHandover} disabled={handoverLoading}>
-                  {handoverLoading ? <ActivityIndicator color="#fff" /> : <Text style={s.acceptActionBtnText}>Confirm</Text>}
+                  {handoverLoading ? <ActivityIndicator color={colors.textOnAccent} /> : <Text style={s.acceptActionBtnText}>Confirm</Text>}
                 </TouchableOpacity>
               </View>
             </View>
@@ -751,11 +749,11 @@ return () => {};
                 <TouchableOpacity style={[{ backgroundColor: colors.accent, borderRadius: 12, paddingVertical: 15, alignItems: "center" }, postFoundSubmitting && { opacity: 0.55 }]} onPress={handlePostFoundSubmit} disabled={postFoundSubmitting} activeOpacity={0.85}>
                   {postFoundSubmitting ? (
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                      <ActivityIndicator color="#fff" />
-                      <Text style={{ color: "#fff", fontSize: 15, fontWeight: "700" }}>{postFoundUploadingPhoto ? "Uploading photo..." : "Publishing..."}</Text>
+                      <ActivityIndicator color={colors.onPrimary} />
+                      <Text style={{ color: colors.onPrimary, fontSize: 15, fontWeight: "700" }}>{postFoundUploadingPhoto ? "Uploading photo..." : "Publishing..."}</Text>
                     </View>
                   ) : (
-                    <Text style={{ color: "#fff", fontSize: 15, fontWeight: "700" }}>Submit Found Item</Text>
+                    <Text style={{ color: colors.onPrimary, fontSize: 15, fontWeight: "700" }}>Submit Found Item</Text>
                   )}
                 </TouchableOpacity>
               </ScrollView>
@@ -789,28 +787,28 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
   },
   lfPageBackBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: c.surfaceMuted, alignItems: "center", justifyContent: "center" },
   lfPageTitle: { fontSize: 16, fontWeight: "800", color: c.text },
-  lfPageAddBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: c.accent, alignItems: "center", justifyContent: "center" },
-  lfSegmentRow: { flexDirection: "row", backgroundColor: c.card, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: c.border },
+  lfPageAddBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: c.primary, alignItems: "center", justifyContent: "center" },
+  lfSegmentRow: { flexDirection: "row", backgroundColor: c.headerBg, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: c.dividerLight },
   lfSegBtn: { flex: 1, paddingVertical: 8, alignItems: "center", borderBottomWidth: 2, borderBottomColor: "transparent" },
   lfSegBtnActive: { borderBottomColor: c.accent },
-  lfSegBtnText: { fontSize: 14, fontWeight: "600", color: c.textMuted },
+  lfSegBtnText: { fontSize: 14, fontWeight: "600", color: c.textSecondary },
   lfSegBtnTextActive: { color: c.accent, fontWeight: "700" },
   lfContainer: { padding: 14, gap: 14 },
   lfEmptyState: { alignItems: "center", paddingTop: 80 },
-  lfEmptyIconWrap: { width: 80, height: 80, borderRadius: 40, backgroundColor: c.accentSoft, borderWidth: 1.5, borderColor: c.accentBorder, alignItems: "center", justifyContent: "center", marginBottom: 14 },
+  lfEmptyIconWrap: { width: 80, height: 80, borderRadius: 40, backgroundColor: c.accentSoft, borderWidth: 1, borderColor: c.accentBorder, alignItems: "center", justifyContent: "center", marginBottom: 14 },
   lfEmptyTitle: { fontSize: 18, fontWeight: "700", color: c.text, marginBottom: 6 },
-  lfPostBtn: { backgroundColor: c.accent, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 28, marginTop: 8 },
-  lfPostBtnText: { color: c.textOnAccent, fontSize: 14, fontWeight: "700" },
-  lfCard: { backgroundColor: c.card, borderRadius: 16, overflow: "hidden", borderWidth: 1.5, borderColor: c.border, shadowColor: c.shadowColor, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 },
+  lfPostBtn: { backgroundColor: c.primary, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 28, marginTop: 8 },
+  lfPostBtnText: { color: c.onPrimary, fontSize: 14, fontWeight: "700" },
+  lfCard: { backgroundColor: c.card, borderRadius: 16, overflow: "hidden", borderWidth: 1, borderColor: c.borderSubtle },
   lfCardHeader: { flexDirection: "row", alignItems: "center", padding: 14, gap: 10 },
-  lfAvatar: { width: 38, height: 38, borderRadius: 10, backgroundColor: c.accentSoft, borderWidth: 1.5, borderColor: c.accentBorder, alignItems: "center", justifyContent: "center" },
+  lfAvatar: { width: 38, height: 38, borderRadius: 10, backgroundColor: c.accentSoft, borderWidth: 1, borderColor: c.accentBorder, alignItems: "center", justifyContent: "center" },
   lfAvatarText: { fontSize: 15, fontWeight: "700", color: c.accent },
   lfPosterName: { fontSize: 14, fontWeight: "600", color: c.text },
-  lfPosterTime: { fontSize: 11, color: c.textMuted, marginTop: 1 },
+  lfPosterTime: { fontSize: 12, color: c.textSecondary, marginTop: 1 },
   lfMyPostBadge: { backgroundColor: c.accentSoft, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3, borderWidth: 1, borderColor: c.accentBorder, marginLeft: 4 },
-  lfMyPostBadgeText: { fontSize: 9, fontWeight: "700", color: c.accent, letterSpacing: 0.3 },
-  lfFoundBadge: { backgroundColor: c.accent, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, marginLeft: 4 },
-  lfFoundBadgeText: { fontSize: 9, fontWeight: "700", color: c.textOnAccent, letterSpacing: 0.3 },
+  lfMyPostBadgeText: { fontSize: 9.5, fontWeight: "700", color: c.accent, letterSpacing: 0.3 },
+  lfFoundBadge: { backgroundColor: c.primary, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, marginLeft: 4 },
+  lfFoundBadgeText: { fontSize: 9.5, fontWeight: "700", color: c.onPrimary, letterSpacing: 0.3 },
   lfImage: { width: "100%", height: 220 },
   lfImageEmpty: { width: "100%", height: 150, backgroundColor: c.surfaceMuted, alignItems: "center", justifyContent: "center" },
   lfBody: { padding: 14 },

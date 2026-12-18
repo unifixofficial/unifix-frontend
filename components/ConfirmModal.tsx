@@ -28,11 +28,11 @@ interface ConfirmModalProps {
   onCancel?: () => void;
 }
 
-const VARIANT_CONFIG: Record<ModalVariant, { icon: keyof typeof Ionicons.glyphMap; color: string }> = {
-  confirm: { icon: "help-circle-outline", color: "#16a34a" },
-  success: { icon: "checkmark-circle-outline", color: "#16a34a" },
-  error: { icon: "alert-circle-outline", color: "#dc2626" },
-  info: { icon: "information-circle-outline", color: "#0ea5e9" },
+const VARIANT_CONFIG: Record<ModalVariant, { icon: keyof typeof Ionicons.glyphMap; colorKey: "accent" | "success" | "danger" | "info" }> = {
+  confirm: { icon: "help-circle-outline", colorKey: "accent" },
+  success: { icon: "checkmark-circle-outline", colorKey: "success" },
+  error: { icon: "alert-circle-outline", colorKey: "danger" },
+  info: { icon: "information-circle-outline", colorKey: "info" },
 };
 
 export default function ConfirmModal({
@@ -55,6 +55,7 @@ export default function ConfirmModal({
 
   const isSingleButton = !onCancel;
   const config = VARIANT_CONFIG[variant];
+  const iconColor = colors[config.colorKey];
 
   useEffect(() => {
     if (visible) {
@@ -105,8 +106,8 @@ export default function ConfirmModal({
         <Animated.View style={[styles.card, { opacity: cardOpacity, transform: [{ scale }], backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}>
 {showIcon && (
             <View style={styles.iconWrap}>
-              <View style={[styles.iconCircle, { backgroundColor: config.color + "18" }]}>
-                <Ionicons name={config.icon} size={28} color={config.color} />
+              <View style={[styles.iconCircle, { backgroundColor: colors[`${config.colorKey}Soft` as "accentSoft" | "successSoft" | "dangerSoft" | "infoSoft"] }]}>
+                <Ionicons name={config.icon} size={28} color={iconColor} />
               </View>
             </View>
           )}
@@ -163,7 +164,6 @@ const styles = StyleSheet.create({
   },
   backdropFill: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(15, 23, 42, 0.5)",
   },
   centeredView: {
     flex: 1,
@@ -173,7 +173,6 @@ const styles = StyleSheet.create({
   },
   card: {
     width: "100%",
-    backgroundColor: "#ffffff",
     borderRadius: 20,
     overflow: "hidden",
     shadowColor: "#000",
@@ -197,14 +196,12 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 17,
     fontWeight: "800",
-    color: "#0f172a",
     textAlign: "center",
     paddingHorizontal: 24,
     marginBottom: 8,
   },
   message: {
     fontSize: 14,
-    color: "#64748b",
     textAlign: "center",
     lineHeight: 21,
     paddingHorizontal: 24,
@@ -212,7 +209,6 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    backgroundColor: "#f1f5f9",
   },
   actions: {
     flexDirection: "row",
@@ -226,11 +222,9 @@ const styles = StyleSheet.create({
   cancelText: {
     fontSize: 15,
     fontWeight: "600",
-    color: "#64748b",
   },
   actionDivider: {
     width: 1,
-    backgroundColor: "#f1f5f9",
   },
   confirmBtn: {
     flex: 1,
@@ -240,6 +234,5 @@ const styles = StyleSheet.create({
   confirmText: {
     fontSize: 15,
     fontWeight: "700",
-    color: "#16a34a",
   },
 });

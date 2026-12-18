@@ -105,7 +105,7 @@ export default function AttachmentPickerModal({
         >
           <View style={[styles.handle, { backgroundColor: colors.border }]} />
 
-          <Text style={[styles.title, { color: colors.textTertiary }]}>{title}</Text>
+          <Text style={[styles.title, { color: colors.textSecondary }]}>{title}</Text>
 
           <TouchableOpacity
             style={styles.row}
@@ -116,7 +116,7 @@ export default function AttachmentPickerModal({
               <Ionicons name="image-outline" size={22} color={colors.accent} />
             </View>
       <Text style={[styles.rowLabel, { color: colors.text }]}>{galleryLabel}</Text>
-            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+            <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
           </TouchableOpacity>
 
           <View style={[styles.divider, { backgroundColor: colors.dividerLight }]} />
@@ -130,7 +130,7 @@ export default function AttachmentPickerModal({
               <Ionicons name="camera-outline" size={22} color={colors.accent} />
             </View>
          <Text style={[styles.rowLabel, { color: colors.text }]}>{cameraLabel}</Text>
-            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+            <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -152,14 +152,12 @@ const styles = StyleSheet.create({
   },
   backdropFill: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(15,23,42,0.55)",
   },
   sheetContainer: {
     flex: 1,
     justifyContent: "flex-end",
   },
   sheet: {
-    backgroundColor: "#ffffff",
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingTop: 12,
@@ -174,14 +172,12 @@ const styles = StyleSheet.create({
     width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: "#e2e8f0",
     alignSelf: "center",
     marginBottom: 20,
   },
   title: {
     fontSize: 11,
     fontWeight: "700",
-    color: "#94a3b8",
     letterSpacing: 1.2,
     marginBottom: 16,
     paddingHorizontal: 4,
@@ -197,7 +193,6 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 12,
-    backgroundColor: "#f0fdf4",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -205,25 +200,20 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 16,
     fontWeight: "600",
-    color: "#0f172a",
   },
   divider: {
     height: 1,
-    backgroundColor: "#f1f5f9",
     marginHorizontal: 4,
   },
   cancelRow: {
     marginTop: 12,
-    backgroundColor: "#f8fafc",
     borderRadius: 14,
     paddingVertical: 15,
     alignItems: "center",
-    borderWidth: 1.5,
-    borderColor: "#e2e8f0",
+    borderWidth: 1,
   },
   cancelLabel: {
     fontSize: 15,
     fontWeight: "700",
-    color: "#64748b",
   },
 });

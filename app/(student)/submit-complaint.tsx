@@ -282,7 +282,7 @@ const selectedCategoryObj = masterData?.categories.find(
       behavior={Platform.OS === "ios" ? "padding" : "height"}
       keyboardVerticalOffset={0}
     >
-      <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.accentSoft} />
+      <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
       <View style={s.root}>
         <View style={s.heroSection}>
           <View style={s.header}>
@@ -514,8 +514,8 @@ const selectedCategoryObj = masterData?.categories.find(
               <View
                 style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
               >
-                <ActivityIndicator color={colors.white} />
-                <Text style={s.submitBtnText}>
+                <ActivityIndicator color={colors.disabledText} />
+                <Text style={[s.submitBtnText, { color: colors.disabledText }]}>
                   {uploadingPhoto ? "Uploading photo..." : "Submitting..."}
                 </Text>
               </View>
@@ -523,8 +523,8 @@ const selectedCategoryObj = masterData?.categories.find(
               <View
                 style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
               >
-                <Text style={s.submitBtnText}>Submit Report</Text>
-                <Ionicons name="arrow-forward" size={16} color={colors.white} />
+                <Text style={[s.submitBtnText, !availabilityOpen && { color: colors.disabledText }]}>Submit Report</Text>
+                <Ionicons name="arrow-forward" size={16} color={!availabilityOpen ? colors.disabledText : colors.onPrimary} />
               </View>
             )}
           </TouchableOpacity>
@@ -546,12 +546,12 @@ const selectedCategoryObj = masterData?.categories.find(
 const createStyles = (c: ThemeColors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: c.bg },
   heroSection: {
-    backgroundColor: c.accentSoft,
+    backgroundColor: c.bg,
     paddingTop: 52,
-    paddingBottom: 20,
+    paddingBottom: 18,
     paddingHorizontal: 20,
     borderBottomWidth: 1,
-    borderBottomColor: c.accentBorder,
+    borderBottomColor: c.dividerLight,
   },
   header: {
     flexDirection: "row",
@@ -560,18 +560,18 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
     marginBottom: 16,
   },
   backBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: c.card,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: c.surfaceElevated,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: c.borderSubtle,
   },
   headerTitle: { fontSize: 16, fontWeight: "700", color: c.text },
   progressDots: { flexDirection: "row", gap: 6, marginBottom: 16 },
-  dot: { width: 24, height: 5, borderRadius: 3, backgroundColor: c.accentBorder },
+  dot: { width: 24, height: 5, borderRadius: 3, backgroundColor: c.border },
   dotActive: { backgroundColor: c.accent, width: 32 },
   pageTitle: {
     fontSize: 24,
@@ -596,16 +596,16 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
     alignItems: "center",
     gap: 6,
     paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 24,
+    paddingHorizontal: 15,
+    borderRadius: 22,
     backgroundColor: c.card,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: c.border,
     marginRight: 10,
   },
-  catChipActive: { backgroundColor: c.accent, borderColor: c.accent },
+  catChipActive: { backgroundColor: c.primary, borderColor: c.primary },
   catChipText: { fontSize: 13, fontWeight: "600", color: c.text },
-  catChipTextActive: { color: c.white },
+  catChipTextActive: { color: c.onPrimary, fontWeight: "700" },
   washroomNote: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -695,12 +695,12 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
     textAlignVertical: "top",
   },
   photoBox: {
-    backgroundColor: c.inputBg,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: c.inputBorder,
+    backgroundColor: c.card,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: c.border,
     borderStyle: "dashed",
-    paddingVertical: 28,
+    paddingVertical: 26,
     paddingHorizontal: 20,
     alignItems: "center",
     justifyContent: "center",
@@ -710,11 +710,11 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: c.surfaceAlt,
+    backgroundColor: c.surfaceElevated,
     alignItems: "center",
     justifyContent: "center",
   },
-  photoEmptyText: { fontSize: 13, color: c.textMuted, fontWeight: "500" },
+  photoEmptyText: { fontSize: 13, color: c.textSecondary, fontWeight: "500" },
   photoSelected: {
     flexDirection: "row",
     alignItems: "center",
@@ -744,7 +744,7 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
   },
   errorText: { color: c.danger, fontSize: 13, fontWeight: "500", flex: 1 },
   submitBtn: {
-    backgroundColor: c.accent,
+    backgroundColor: c.primary,
     borderRadius: 12,
     paddingVertical: 16,
     alignItems: "center",
@@ -753,12 +753,12 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
     gap: 8,
     marginTop: 28,
   },
-  btnDisabled: { opacity: 0.55 },
-  submitBtnText: { color: c.white, fontSize: 15, fontWeight: "700" },
+  btnDisabled: { backgroundColor: c.disabledBg },
+  submitBtnText: { color: c.onPrimary, fontSize: 15, fontWeight: "700" },
   disclaimer: {
     textAlign: "center",
     fontSize: 12,
-    color: c.textMuted,
+    color: c.textSecondary,
     marginTop: 14,
   },
 });

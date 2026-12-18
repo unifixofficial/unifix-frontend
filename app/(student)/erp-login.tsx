@@ -260,7 +260,8 @@ export default function ErpLoginScreen() {
                 <TextInput
                   style={[styles.input, { color: palette.text }]}
                   placeholder="Enter your ERP Login ID"
-                  placeholderTextColor={palette.muted}
+                  placeholderTextColor={palette.inputPlaceholder}
+                  keyboardAppearance={palette.isDark ? 'dark' : 'light'}
                   value={loginId}
                   onChangeText={(val) => {
                     setLoginId(val);
@@ -293,7 +294,8 @@ export default function ErpLoginScreen() {
                   ref={passwordInputRef}
                   style={[styles.input, { color: palette.text }]}
                   placeholder="Enter your ERP password"
-                  placeholderTextColor={palette.muted}
+                  placeholderTextColor={palette.inputPlaceholder}
+                  keyboardAppearance={palette.isDark ? 'dark' : 'light'}
                   value={password}
                   onChangeText={(val) => {
                     setPassword(val);
@@ -320,15 +322,14 @@ export default function ErpLoginScreen() {
                 </TouchableOpacity>
               </View>
 
-              <Text style={[styles.consentNote, { color: palette.subtext }]}>
+              <Text style={[styles.consentNote, { color: palette.textSecondary }]}>
                 By signing in, your VCET ERP credentials are encrypted on this device (Expo SecureStore) to keep you connected automatically.
               </Text>
 
               <TouchableOpacity
                 style={[
                   styles.loginBtn,
-                  { backgroundColor: palette.accent },
-                  (loading || !erpEnabled) && styles.loginBtnDisabled,
+                  { backgroundColor: (loading || !erpEnabled) ? palette.disabledBg : palette.primary },
                 ]}
                 onPress={handleLogin}
                 disabled={loading || !erpEnabled}
@@ -336,11 +337,11 @@ export default function ErpLoginScreen() {
               >
                 {loading ? (
                   <View style={styles.loadingRow}>
-                    <ActivityIndicator size="small" color="#ffffff" />
-                    <Text style={styles.loginBtnText}>Connecting to VCET ERP...</Text>
+                    <ActivityIndicator size="small" color={palette.disabledText} />
+                    <Text style={[styles.loginBtnText, { color: palette.disabledText }]}>Connecting to VCET ERP...</Text>
                   </View>
                 ) : (
-                  <Text style={styles.loginBtnText}>Login to ERP</Text>
+                  <Text style={[styles.loginBtnText, { color: !erpEnabled ? palette.disabledText : palette.onPrimary }]}>Login to ERP</Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -512,7 +513,6 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   loginBtnText: {
-    color: '#ffffff',
     fontSize: 15,
     fontWeight: '700',
   },

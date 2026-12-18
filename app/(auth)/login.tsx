@@ -7,10 +7,11 @@ import { getAuth, GoogleAuthProvider, signInWithCredential } from "@react-native
 import Svg, { Path } from "react-native-svg";
 import { router } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme, ThemeColors } from "@/theme";
+import { UniFiXLogo } from "@/components/ui/UniFiXLogo";
 import {
   ActivityIndicator,
-  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -26,6 +27,7 @@ import { authAPI } from "../../services/api";
 const WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID!;
 
 export default function LoginScreen() {
+  const insets = useSafeAreaInsets();
   const { colors, resolvedScheme } = useAppTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
   const [email, setEmail] = useState("");
@@ -219,19 +221,18 @@ const handleForgotPassword = async () => {
     >
       <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
       <ScrollView
-        contentContainerStyle={s.outer}
+        contentContainerStyle={[
+          s.outer,
+          { paddingTop: Math.max(insets.top + 28, 52), paddingBottom: Math.max(insets.bottom + 24, 32) },
+        ]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
         bounces={false}
       >
         <View style={s.heroSection}>
-          <View style={s.logoWrap}>
-            <Image
-              source={require("../../assets/images/logo.png")}
-              style={s.logoImg}
-              resizeMode="contain"
-            />
+          <View style={[s.logoWrap, colors.isDark && s.logoWrapDark]}>
+            <UniFiXLogo size={colors.isDark ? 96 : 84} />
           </View>
         </View>
 
@@ -243,11 +244,12 @@ const handleForgotPassword = async () => {
 
           <Text style={s.label}>Email Address</Text>
           <View style={s.inputWrap}>
-            <Ionicons name="mail-outline" size={17} color={colors.textMuted} style={s.inputIcon} />
+            <Ionicons name="mail-outline" size={17} color={colors.textSecondary} style={s.inputIcon} />
             <TextInput
               style={s.input}
               placeholder="email@vcet.edu.in"
-              placeholderTextColor={colors.textMuted}
+              placeholderTextColor={colors.inputPlaceholder}
+              keyboardAppearance={resolvedScheme}
               value={email}
               onChangeText={setEmail}
               keyboardType="email-address"
@@ -266,17 +268,18 @@ const handleForgotPassword = async () => {
             </TouchableOpacity>
           </View>
           <View style={s.inputWrap}>
-            <Ionicons name="lock-closed-outline" size={17} color={colors.textMuted} style={s.inputIcon} />
+            <Ionicons name="lock-closed-outline" size={17} color={colors.textSecondary} style={s.inputIcon} />
             <TextInput
               style={s.input}
               placeholder="Enter your password"
-              placeholderTextColor={colors.textMuted}
+              placeholderTextColor={colors.inputPlaceholder}
+              keyboardAppearance={resolvedScheme}
               value={password}
               onChangeText={setPassword}
               secureTextEntry={!showPassword}
             />
             <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={s.eyeBtn}>
-              <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={18} color={colors.textMuted} />
+              <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={18} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
@@ -297,7 +300,7 @@ const handleForgotPassword = async () => {
             disabled={loading || googleLoading}
             activeOpacity={0.85}
           >
-            {loading ? <ActivityIndicator color={colors.white} /> : <Text style={s.loginBtnText}>Log In</Text>}
+            {loading ? <ActivityIndicator color={(loading || googleLoading) ? colors.disabledText : colors.onPrimary} /> : <Text style={[s.loginBtnText, (loading || googleLoading) && { color: colors.disabledText }]}>Log In</Text>}
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -348,22 +351,24 @@ const handleForgotPassword = async () => {
 }
 
 const createStyles = (c: ThemeColors) => StyleSheet.create({
-  outer: { flexGrow: 1, backgroundColor: c.bg, paddingHorizontal: 24, paddingBottom: 32 },
-  heroSection: { alignItems: "center", paddingTop: 60, paddingBottom: 24 },
+  outer: { flexGrow: 1, backgroundColor: c.bg, paddingHorizontal: 24 },
+  heroSection: { alignItems: "center", paddingBottom: 24 },
   logoWrap: {
-    width: 90, height: 90, borderRadius: 50, backgroundColor: c.accentSoft,
-    borderWidth: 2, borderColor: c.accentBorder, alignItems: "center", justifyContent: "center",
-    overflow: "hidden", shadowColor: c.accent, shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12, shadowRadius: 16, elevation: 4,
+    width: 88, height: 88, borderRadius: 44, backgroundColor: "#FFFFFF",
+    borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center",
+    overflow: "hidden",
   },
-  logoImg: { width: 88, height: 88 },
+  logoWrapDark: {
+    width: 96, height: 96, borderRadius: 0, backgroundColor: "transparent",
+    borderWidth: 0,
+  },
   divider: { height: 1, backgroundColor: c.dividerLight, marginBottom: 24 },
   formSection: { width: "100%", marginBottom: 20 },
   formTitle: { fontSize: 22, fontWeight: "800", color: c.text, marginBottom: 4, letterSpacing: -0.3 },
   formSubtitle: { fontSize: 14, color: c.textSecondary, marginBottom: 24 },
   label: { fontSize: 13, fontWeight: "600", color: c.text, marginBottom: 8, marginTop: 14 },
   passwordLabelRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 14, marginBottom: 8 },
-  inputWrap: { flexDirection: "row", alignItems: "center", backgroundColor: c.inputBg, borderRadius: 12, borderWidth: 1.5, borderColor: c.inputBorder, paddingHorizontal: 14 },
+  inputWrap: { flexDirection: "row", alignItems: "center", backgroundColor: c.inputBg, borderRadius: 12, borderWidth: 1, borderColor: c.inputBorder, paddingHorizontal: 14 },
   inputIcon: { marginRight: 10 },
   input: { flex: 1, fontSize: 15, color: c.text, paddingVertical: 14 },
   eyeBtn: { padding: 6 },
@@ -372,25 +377,23 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
   errorText: { color: c.danger, fontSize: 13, textAlign: "center", fontWeight: "500" },
   successBox: { backgroundColor: c.accentSoft, borderRadius: 10, padding: 12, marginTop: 14, borderWidth: 1, borderColor: c.accentBorder },
   successText: { color: c.accent, fontSize: 13, textAlign: "center", fontWeight: "500" },
-  loginBtn: { backgroundColor: c.accent, borderRadius: 12, paddingVertical: 15, alignItems: "center", marginTop: 22 },
-  btnDisabled: { opacity: 0.55 },
-  loginBtnText: { color: c.white, fontSize: 15, fontWeight: "700", letterSpacing: 0.2 },
+  loginBtn: { backgroundColor: c.primary, borderRadius: 12, paddingVertical: 15, alignItems: "center", marginTop: 22 },
+  btnDisabled: { backgroundColor: c.disabledBg },
+  loginBtnText: { color: c.onPrimary, fontSize: 15, fontWeight: "700", letterSpacing: 0.2 },
   signupRow: { flexDirection: "row", justifyContent: "center", marginTop: 18 },
   signupText: { fontSize: 14, color: c.textSecondary },
   signupLink: { fontSize: 14, color: c.accent, fontWeight: "700" },
   dividerRow: { flexDirection: "row", alignItems: "center", gap: 10, marginVertical: 20 },
-  dividerLine: { flex: 1, height: 1, backgroundColor: c.dividerLight },
-  dividerLabel: { fontSize: 12, color: c.textMuted, fontWeight: "500" },
+  dividerLine: { flex: 1, height: 1, backgroundColor: c.divider },
+  dividerLabel: { fontSize: 12, color: c.textSecondary, fontWeight: "500" },
   googleBtn: {
     flexDirection: "row", alignItems: "center", justifyContent: "center",
     backgroundColor: c.card, borderRadius: 12, paddingVertical: 14,
-    borderWidth: 1.5, borderColor: c.border, gap: 12,
-    shadowColor: c.shadow, shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06, shadowRadius: 4, elevation: 2,
+    borderWidth: 1, borderColor: c.border, gap: 12,
   },
 
   googleBtnText: { fontSize: 15, fontWeight: "600", color: c.text },
   footerWrap: { alignItems: "center", gap: 4, paddingTop: 8 },
-  footerLabel: { fontSize: 12, color: c.textMuted },
+  footerLabel: { fontSize: 12, color: c.textSecondary },
   footerLink: { fontSize: 12, color: c.accent, fontWeight: "700", textDecorationLine: "underline" },
 });

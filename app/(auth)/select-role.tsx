@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { setAccessToken, setRefreshToken } from '@/utils/secureAuth';
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme, ThemeColors } from "@/theme";
 import {
   ActivityIndicator,
@@ -36,6 +37,7 @@ const ROLE_OPTIONS: {
 ];
 
 export default function SelectRoleScreen() {
+  const insets = useSafeAreaInsets();
   const { colors, resolvedScheme } = useAppTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
@@ -63,7 +65,7 @@ export default function SelectRoleScreen() {
   };
 
   return (
-    <View style={s.root}>
+    <View style={[s.root, { paddingTop: Math.max(insets.top + 32, 64), paddingBottom: Math.max(insets.bottom + 24, 40) }]}>
       <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
 
       <View style={s.header}>
@@ -91,7 +93,7 @@ export default function SelectRoleScreen() {
                 <Ionicons
                   name={option.icon}
                   size={32}
-                  color={active ? colors.accent : colors.textMuted}
+                  color={active ? colors.accent : colors.textSecondary}
                 />
               </View>
               <View style={s.optionTextWrap}>
@@ -121,9 +123,9 @@ export default function SelectRoleScreen() {
         activeOpacity={0.85}
       >
         {loading ? (
-          <ActivityIndicator color={colors.white} />
+          <ActivityIndicator color={colors.disabledText} />
         ) : (
-          <Text style={s.continueBtnText}>Continue</Text>
+          <Text style={[s.continueBtnText, (!selectedRole || loading) && { color: colors.disabledText }]}>Continue</Text>
         )}
       </TouchableOpacity>
 
@@ -174,7 +176,7 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
     alignItems: "center",
     padding: 18,
     borderRadius: 14,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: c.border,
     backgroundColor: c.card,
     gap: 14,
@@ -227,17 +229,17 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
   },
   errorText: { color: c.danger, fontSize: 13, textAlign: "center", fontWeight: "500" },
   continueBtn: {
-    backgroundColor: c.accent,
+    backgroundColor: c.primary,
     borderRadius: 12,
     paddingVertical: 15,
     alignItems: "center",
     marginBottom: 16,
   },
-  btnDisabled: { opacity: 0.45 },
-  continueBtnText: { color: c.white, fontSize: 15, fontWeight: "700" },
+  btnDisabled: { backgroundColor: c.disabledBg },
+  continueBtnText: { color: c.onPrimary, fontSize: 15, fontWeight: "700" },
   footer: {
     fontSize: 12,
-    color: c.textMuted,
+    color: c.textSecondary,
     textAlign: "center",
     lineHeight: 18,
   },

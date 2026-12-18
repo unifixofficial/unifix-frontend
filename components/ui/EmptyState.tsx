@@ -70,7 +70,7 @@ export const ErrorState = memo(function ErrorState({
           style={[styles.btn, { backgroundColor: colors.primary, borderColor: colors.primary }]}
           activeOpacity={0.82}
         >
-          <Text style={[styles.btnText, { color: '#FFFFFF' }]}>{actionLabel}</Text>
+          <Text style={[styles.btnText, { color: colors.onPrimary }]}>{actionLabel}</Text>
         </TouchableOpacity>
       )}
     </View>

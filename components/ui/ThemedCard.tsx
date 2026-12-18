@@ -21,7 +21,7 @@ export const ThemedCard = memo(function ThemedCard({
         styles.card,
         {
           backgroundColor: elevated ? colors.surfaceElevated : colors.surface,
-          borderColor: colors.border,
+          borderColor: colors.isDark ? colors.borderSubtle : colors.border,
           borderRadius: theme.radii.lg,
           padding,
         },

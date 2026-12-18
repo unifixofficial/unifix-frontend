@@ -28,7 +28,7 @@ export const ThemedInput = memo(function ThemedInput({
   style,
   ...rest
 }: ThemedInputProps) {
-  const { colors, theme } = useAppTheme();
+  const { colors, theme, resolvedScheme } = useAppTheme();
 
   return (
     <View style={containerStyle}>
@@ -48,6 +48,7 @@ export const ThemedInput = memo(function ThemedInput({
         )}
         <TextInput
           placeholderTextColor={colors.inputPlaceholder}
+          keyboardAppearance={resolvedScheme}
           style={[styles.input, { color: colors.text }, style]}
           {...rest}
         />

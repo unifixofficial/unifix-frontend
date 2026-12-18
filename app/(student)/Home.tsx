@@ -154,53 +154,6 @@ type LostReport = {
 
 type LfActiveTab = "lostreports" | "feed" | "lost-history" | "claims";
 
-const STATUS_CONFIG: Record<
-  string,
-  {
-    color: string;
-    bg: string;
-    label: string;
-    dot: string;
-    icon: keyof typeof Ionicons.glyphMap;
-  }
-> = {
-  pending: {
-    color: "#d97706",
-    bg: "#fef3c7",
-    label: "Pending",
-    dot: "#d97706",
-    icon: "time-outline",
-  },
-  assigned: {
-    color: "#2563eb",
-    bg: "#dbeafe",
-    label: "Assigned",
-    dot: "#2563eb",
-    icon: "person-outline",
-  },
-  in_progress: {
-    color: "#7c3aed",
-    bg: "#ede9fe",
-    label: "In Progress",
-    dot: "#7c3aed",
-    icon: "reload-outline",
-  },
-  completed: {
-    color: "#16a34a",
-    bg: "#dcfce7",
-    label: "Completed",
-    dot: "#16a34a",
-    icon: "checkmark-circle",
-  },
-  rejected: {
-    color: "#dc2626",
-    bg: "#fef2f2",
-    label: "Rejected",
-    dot: "#dc2626",
-    icon: "close-circle-outline",
-  },
-};
-
 const PROGRESS_STEPS = ["pending", "assigned", "in_progress", "completed"];
 const STEP_LABELS = ["Pending", "Assigned", "In Progress", "Done"];
 
@@ -1278,12 +1231,7 @@ container: { paddingHorizontal: 20, paddingTop: 20 },
     alignItems: "center",
     gap: 14,
     marginBottom: 20,
-    borderWidth: 1.5,
-    shadowColor: c.shadow,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 1,
+    borderWidth: 1,
   },
   erpIconWrap: {
     width: 44,
@@ -1327,13 +1275,8 @@ container: { paddingHorizontal: 20, paddingTop: 20 },
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 8,
-    borderWidth: 1.5,
-    borderColor: c.border,
-    shadowColor: c.shadow,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 1,
+    borderWidth: 1,
+    borderColor: c.borderSubtle,
   },
   activityLeft: {
     flexDirection: "row",
@@ -1350,7 +1293,7 @@ container: { paddingHorizontal: 20, paddingTop: 20 },
     justifyContent: "center",
   },
   activityTitle: { fontSize: 14, fontWeight: "600", color: c.text },
-  activitySub: { fontSize: 12, color: c.textMuted, marginTop: 2 },
+  activitySub: { fontSize: 12, color: c.textSecondary, marginTop: 2 },
   statusPill: {
     borderRadius: 8,
     paddingHorizontal: 8,

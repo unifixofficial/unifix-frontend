@@ -324,8 +324,8 @@ export default memo(function ErpAssignmentsScreen() {
                     style={[
                       styles.filterBtn,
                       {
-                        backgroundColor: active ? palette.accent : palette.card,
-                        borderColor: active ? palette.accent : palette.border,
+                        backgroundColor: active ? palette.primary : palette.card,
+                        borderColor: active ? palette.primary : palette.border,
                       },
                     ]}
                     onPress={() => setFilter(tab.key)}
@@ -333,7 +333,7 @@ export default memo(function ErpAssignmentsScreen() {
                     <Text
                       style={[
                         styles.filterText,
-                        { color: active ? '#ffffff' : palette.subtext },
+                        { color: active ? palette.onPrimary : palette.subtext },
                       ]}
                     >
                       {tab.label}

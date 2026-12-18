@@ -766,7 +766,7 @@ return (
                   disabled={!!actionLoading}
                 >
                   {actionLoading ? (
-                    <ActivityIndicator color="#fff" />
+                    <ActivityIndicator color={colors.textOnAccent} />
                   ) : (
                     <Text style={s.sheetRejectText}>Confirm Reject</Text>
                   )}
@@ -814,7 +814,7 @@ return (
                     : "information-circle"
               }
               size={18}
-              color="#fff"
+              color={colors.textOnAccent}
             />
             <Text style={s.toastText}>{toast.message}</Text>
           </Animated.View>

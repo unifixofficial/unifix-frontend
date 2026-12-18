@@ -14,13 +14,6 @@ interface ToastProps {
   duration?: number
 }
 
-const CONFIG: Record<ToastType, { icon: keyof typeof Ionicons.glyphMap; bg: string; color: string }> = {
-  success: { icon: "checkmark-circle", bg: "#f0fdf4", color: "#16a34a" },
-  error:   { icon: "alert-circle",     bg: "#fef2f2", color: "#dc2626" },
-  warning: { icon: "warning",          bg: "#fffbeb", color: "#d97706" },
-  info:    { icon: "information-circle", bg: "#f0f9ff", color: "#0ea5e9" },
-}
-
 export default function Toast({ visible, message, type = "info", onHide, duration = 3000 }: ToastProps) {
   const insets = useSafeAreaInsets()
   const { colors, isDark } = useAppTheme()

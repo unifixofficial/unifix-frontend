@@ -7,6 +7,7 @@ import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import AttachmentPickerModal from "@/components/AttachmentPickerModal";
 import { useEffect, useMemo, useState } from "react";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme, ThemeColors } from "@/theme";
 import {
   ActivityIndicator,
@@ -293,6 +294,7 @@ const createGstStyles = (c: ThemeColors) => StyleSheet.create({
 });
 
 export default function CompleteProfileScreen() {
+  const insets = useSafeAreaInsets();
   const { colors, resolvedScheme } = useAppTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
   const [uid, setUid] = useState<string | null>(null);
@@ -530,7 +532,7 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
     return (
       <View style={s.pendingRoot}>
         <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
-        <View style={s.pendingHeader}>
+        <View style={[s.pendingHeader, { paddingTop: Math.max(insets.top + 8, 16) }]}>
           <TouchableOpacity
             onPress={() => router.replace("/login" as any)}
             style={s.backBtn}
@@ -617,7 +619,7 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
     >
       <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
       <View style={s.root}>
-        <View style={s.header}>
+        <View style={[s.header, { paddingTop: Math.max(insets.top + 8, 16) }]}>
 <TouchableOpacity
             onPress={() => fromRoleSelect ? router.replace("/select-role" as any) : router.replace("/login" as any)}
             style={s.backBtn}
@@ -845,8 +847,8 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
               <View
                 style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
               >
-                <ActivityIndicator color="#fff" />
-                <Text style={s.saveBtnText}>{uploadStatus || "Saving..."}</Text>
+                <ActivityIndicator color={colors.disabledText} />
+                <Text style={[s.saveBtnText, { color: colors.disabledText }]}>{uploadStatus || "Saving..."}</Text>
               </View>
             ) : (
               <Text style={s.saveBtnText}>Save Profile</Text>
@@ -987,7 +989,7 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
     fontWeight: "500",
   },
   saveBtn: {
-    backgroundColor: c.accent,
+    backgroundColor: c.primary,
     borderRadius: 12,
     paddingVertical: 15,
     alignItems: "center",
@@ -995,8 +997,8 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
     flexDirection: "row",
     justifyContent: "center",
   },
-  btnDisabled: { opacity: 0.55 },
-  saveBtnText: { color: c.white, fontSize: 15, fontWeight: "700" },
+  btnDisabled: { backgroundColor: c.disabledBg },
+  saveBtnText: { color: c.onPrimary, fontSize: 15, fontWeight: "700" },
   footer: {
     textAlign: "center",
     fontSize: 11,
@@ -1077,13 +1079,13 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
     letterSpacing: 0.5,
   },
   backToLoginBtn: {
-    backgroundColor: c.accent,
+    backgroundColor: c.primary,
     borderRadius: 12,
     paddingVertical: 15,
     alignItems: "center",
     marginBottom: 20,
   },
-  backToLoginText: { color: c.white, fontSize: 15, fontWeight: "700" },
+  backToLoginText: { color: c.onPrimary, fontSize: 15, fontWeight: "700" },
   pendingFooter: {
     textAlign: "center",
     fontSize: 11,

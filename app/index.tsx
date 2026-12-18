@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, StyleSheet, Text, View } from "react-native";
 import { authAPI } from "../services/api";
 import { useAppTheme } from "@/theme";
+import { UniFiXLogo } from "@/components/ui/UniFiXLogo";
 
 function UnifixSplash() {
   const { colors } = useAppTheme();
@@ -20,11 +21,9 @@ function UnifixSplash() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
-      <Animated.Image
-        source={require("../assets/1.png")}
-        style={[styles.logo, { opacity }]}
-        resizeMode="contain"
-      />
+      <Animated.View style={[styles.logoWrap, { opacity }]}>
+        <UniFiXLogo size={colors.isDark ? 188 : 164} variant="splash" />
+      </Animated.View>
       <View style={styles.footer}>
         <Animated.Text style={[styles.from, { color: colors.textMuted, opacity }]}>from</Animated.Text>
         <Animated.Text style={[styles.name, { color: colors.accent, opacity }]}>VCET</Animated.Text>
@@ -134,14 +133,13 @@ function navigateByRole(role: string, verificationStatus?: string) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "white",
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 40,
   },
-  logo: {
-    width: 180,
-    height: 180,
+  logoWrap: {
+    alignItems: "center",
+    justifyContent: "center",
   },
   footer: {
     position: "absolute",
@@ -151,14 +149,12 @@ const styles = StyleSheet.create({
   },
   from: {
     fontSize: 13,
-    color: "#94a3b8",
     fontWeight: "400",
     letterSpacing: 0.5,
   },
   name: {
     fontSize: 18,
     fontWeight: "800",
-    color: "#16a34a",
     letterSpacing: 2,
   },
 });

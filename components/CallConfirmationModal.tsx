@@ -64,7 +64,7 @@ export default function CallConfirmationModal({ visible, name, phone, onCancel, 
             <Text style={[styles.phone, { color: colors.textSecondary }]}>{phone}</Text>
           </View>
 
-          <Text style={[styles.message, { color: colors.textTertiary }]}>Are you sure you want to call this number?</Text>
+          <Text style={[styles.message, { color: colors.textSecondary }]}>Are you sure you want to call this number?</Text>
 
           <View style={[styles.divider, { backgroundColor: colors.dividerLight }]} />
 
@@ -88,8 +88,8 @@ export default function CallConfirmationModal({ visible, name, phone, onCancel, 
               accessibilityLabel="Call"
               accessibilityRole="button"
             >
-              <Ionicons name="call-outline" size={15} color={colors.accent} />
-              <Text style={[styles.callText, { color: colors.accent }]}>Call</Text>
+              <Ionicons name="call-outline" size={15} color={colors.primary} />
+              <Text style={[styles.callText, { color: colors.primary }]}>Call</Text>
             </TouchableOpacity>
           </View>
         </Animated.View>
@@ -104,7 +104,6 @@ const styles = StyleSheet.create({
   },
   backdropFill: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(15, 23, 42, 0.5)",
   },
   centeredView: {
     flex: 1,
@@ -114,7 +113,6 @@ const styles = StyleSheet.create({
   },
   card: {
     width: "100%",
-    backgroundColor: "#ffffff",
     borderRadius: 20,
     overflow: "hidden",
     shadowColor: "#000",
@@ -132,14 +130,12 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 16,
-    backgroundColor: "#f0fdf4",
     alignItems: "center",
     justifyContent: "center",
   },
   title: {
     fontSize: 17,
     fontWeight: "800",
-    color: "#0f172a",
     textAlign: "center",
     paddingHorizontal: 24,
     marginBottom: 6,
@@ -147,7 +143,6 @@ const styles = StyleSheet.create({
   name: {
     fontSize: 15,
     fontWeight: "700",
-    color: "#1a3c2e",
     textAlign: "center",
     paddingHorizontal: 24,
     marginBottom: 6,
@@ -162,12 +157,10 @@ const styles = StyleSheet.create({
   phone: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#64748b",
     letterSpacing: 0.4,
   },
   message: {
     fontSize: 13,
-    color: "#94a3b8",
     textAlign: "center",
     lineHeight: 20,
     paddingHorizontal: 24,
@@ -175,7 +168,6 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    backgroundColor: "#f1f5f9",
   },
   actions: {
     flexDirection: "row",
@@ -189,11 +181,9 @@ const styles = StyleSheet.create({
   cancelText: {
     fontSize: 15,
     fontWeight: "600",
-    color: "#64748b",
   },
   actionDivider: {
     width: 1,
-    backgroundColor: "#f1f5f9",
   },
   callBtn: {
     flex: 1,
@@ -205,6 +195,5 @@ const styles = StyleSheet.create({
   callText: {
     fontSize: 15,
     fontWeight: "700",
-    color: "#16a34a",
   },
 })

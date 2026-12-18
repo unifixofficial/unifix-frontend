@@ -31,9 +31,12 @@ export const ThemedButton = memo(function ThemedButton({
   ...rest
 }: ThemedButtonProps) {
   const { colors, theme } = useAppTheme();
+  const isDisabled = disabled || loading;
 
   const bg =
-    variant === 'primary'
+    isDisabled && variant === 'primary'
+      ? colors.disabledBg
+      : variant === 'primary'
       ? colors.primary
       : variant === 'secondary'
       ? colors.surfaceSubtle
@@ -51,8 +54,10 @@ export const ThemedButton = memo(function ThemedButton({
       : 'transparent';
 
   const textColor =
-    variant === 'primary'
-      ? '#FFFFFF'
+    isDisabled && variant === 'primary'
+      ? colors.disabledText
+      : variant === 'primary'
+      ? colors.onPrimary
       : variant === 'danger'
       ? colors.danger
       : variant === 'ghost'
@@ -62,7 +67,7 @@ export const ThemedButton = memo(function ThemedButton({
   return (
     <TouchableOpacity
       activeOpacity={0.82}
-      disabled={disabled || loading}
+      disabled={isDisabled}
       style={[
         styles.btn,
         {
@@ -71,7 +76,7 @@ export const ThemedButton = memo(function ThemedButton({
           borderWidth: variant === 'outline' || variant === 'danger' || variant === 'secondary' ? 1 : 0,
           borderRadius: theme.radii.md,
         },
-        (disabled || loading) && styles.disabled,
+        isDisabled && variant !== 'primary' && styles.disabled,
         style,
       ]}
       {...rest}

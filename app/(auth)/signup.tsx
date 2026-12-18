@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme, ThemeColors } from "@/theme";
 import {
   ActivityIndicator,
@@ -29,6 +30,7 @@ const ROLE_OPTIONS: {
 ];
 
 export default function SignupScreen() {
+  const insets = useSafeAreaInsets();
   const { colors, resolvedScheme } = useAppTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
   const [name, setName] = useState("");
@@ -100,22 +102,22 @@ export default function SignupScreen() {
       keyboardVerticalOffset={0}
     >
       <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
+      <View style={[s.header, { paddingTop: Math.max(insets.top + 8, 16) }]}>
+        <TouchableOpacity
+          onPress={() => router.replace("/login")}
+          style={s.backBtn}
+        >
+          <Ionicons name="arrow-back" size={18} color={colors.text} />
+        </TouchableOpacity>
+        <Text style={s.headerTitle}>UniFiX</Text>
+        <View style={{ width: 36 }} />
+      </View>
       <ScrollView
-        contentContainerStyle={s.outer}
+        contentContainerStyle={[s.outer, { paddingBottom: Math.max(insets.bottom + 24, 48) }]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
       >
-        <View style={s.header}>
-          <TouchableOpacity
-            onPress={() => router.replace("/login")}
-            style={s.backBtn}
-          >
-            <Text style={s.backIcon}>←</Text>
-          </TouchableOpacity>
-          <Text style={s.headerTitle}>UniFiX</Text>
-          <View style={{ width: 36 }} />
-        </View>
         <View style={s.titleSection}>
           <Text style={s.title}>Create Account</Text>
           <Text style={s.subtitle}>Join the UniFiX community today</Text>
@@ -125,13 +127,14 @@ export default function SignupScreen() {
           <Ionicons
             name="person-outline"
             size={18}
-            color={colors.textMuted}
+            color={colors.textSecondary}
             style={s.inputIcon}
           />
           <TextInput
             style={s.input}
             placeholder="Enter your full name"
-            placeholderTextColor={colors.textMuted}
+            placeholderTextColor={colors.inputPlaceholder}
+            keyboardAppearance={resolvedScheme}
             value={name}
             onChangeText={setName}
             autoCapitalize="words"
@@ -143,13 +146,14 @@ export default function SignupScreen() {
           <Ionicons
             name="mail-outline"
             size={18}
-            color={colors.textMuted}
+            color={colors.textSecondary}
             style={s.inputIcon}
           />
           <TextInput
             style={s.input}
             placeholder="email@vcet.edu.in"
-            placeholderTextColor={colors.textMuted}
+            placeholderTextColor={colors.inputPlaceholder}
+            keyboardAppearance={resolvedScheme}
             value={email}
             onChangeText={setEmail}
             keyboardType="email-address"
@@ -172,7 +176,7 @@ export default function SignupScreen() {
                 <Ionicons
                   name={r.icon}
                   size={28}
-                  color={active ? colors.accent : colors.textMuted}
+                  color={active ? colors.accent : colors.textSecondary}
                 />
                 <Text style={[s.roleLabel, active && s.roleLabelActive]}>
                   {r.label}
@@ -203,13 +207,14 @@ export default function SignupScreen() {
           <Ionicons
             name="lock-closed-outline"
             size={18}
-            color={colors.textMuted}
+            color={colors.textSecondary}
             style={s.inputIcon}
           />
           <TextInput
             style={s.input}
             placeholder="••••••••"
-            placeholderTextColor={colors.textMuted}
+            placeholderTextColor={colors.inputPlaceholder}
+            keyboardAppearance={resolvedScheme}
             value={password}
             onChangeText={setPassword}
             secureTextEntry={!showPass}
@@ -222,7 +227,7 @@ export default function SignupScreen() {
             <Ionicons
               name={showPass ? "eye-off-outline" : "eye-outline"}
               size={18}
-              color={colors.textMuted}
+              color={colors.textSecondary}
             />
           </TouchableOpacity>
         </View>
@@ -231,13 +236,14 @@ export default function SignupScreen() {
           <Ionicons
             name="lock-closed-outline"
             size={18}
-            color={colors.textMuted}
+            color={colors.textSecondary}
             style={s.inputIcon}
           />
           <TextInput
             style={s.input}
             placeholder="••••••••"
-            placeholderTextColor={colors.textMuted}
+            placeholderTextColor={colors.inputPlaceholder}
+            keyboardAppearance={resolvedScheme}
             value={confirmPassword}
             onChangeText={setConfirmPassword}
             secureTextEntry={!showConfirm}
@@ -250,7 +256,7 @@ export default function SignupScreen() {
             <Ionicons
               name={showConfirm ? "eye-off-outline" : "eye-outline"}
               size={18}
-              color={colors.textMuted}
+              color={colors.textSecondary}
             />
           </TouchableOpacity>
         </View>
@@ -262,17 +268,20 @@ export default function SignupScreen() {
         >
           <View style={[s.checkbox, agreedToTerms && s.checkboxChecked]}>
             {agreedToTerms && (
-              <Ionicons name="checkmark" size={13} color={colors.white} />
+              <Ionicons name="checkmark" size={13} color={colors.onPrimary} />
             )}
           </View>
-          <Text
-            style={s.termsLink}
-            onPress={(e) => {
-              e.stopPropagation();
-              router.push("/legal/terms-and-conditions?type=terms");
-            }}
-          >
-            Terms & Conditions
+          <Text style={s.termsText}>
+            I agree to the{" "}
+            <Text
+              style={s.termsLink}
+              onPress={(e) => {
+                e.stopPropagation();
+                router.push("/legal/terms-and-conditions?type=terms");
+              }}
+            >
+              Terms & Conditions
+            </Text>
           </Text>
         </TouchableOpacity>
         {error ? (
@@ -287,9 +296,11 @@ export default function SignupScreen() {
           activeOpacity={0.85}
         >
           {loading ? (
-            <ActivityIndicator color={colors.white} />
+            <ActivityIndicator color={colors.disabledText} />
           ) : (
-            <Text style={s.signupBtnText}>Sign Up</Text>
+            <Text style={[s.signupBtnText, (loading || !agreedToTerms) && { color: colors.disabledText }]}>
+              Sign Up
+            </Text>
           )}
         </TouchableOpacity>
         <TouchableOpacity
@@ -323,14 +334,14 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
     flexGrow: 1,
     backgroundColor: c.bg,
     paddingHorizontal: 20,
-    paddingBottom: 48,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingTop: 56,
-    paddingBottom: 4,
+    paddingHorizontal: 20,
+    paddingBottom: 10,
+    backgroundColor: c.bg,
   },
   backBtn: {
     width: 36,
@@ -342,7 +353,7 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
   },
   backIcon: { fontSize: 18, fontWeight: "700", color: c.text },
   headerTitle: { fontSize: 16, fontWeight: "700", color: c.text },
-  titleSection: { paddingTop: 16, paddingBottom: 20 },
+  titleSection: { paddingTop: 12, paddingBottom: 20 },
   title: {
     fontSize: 28,
     fontWeight: "800",
@@ -363,7 +374,7 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
     alignItems: "center",
     backgroundColor: c.inputBg,
     borderRadius: 12,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: c.inputBorder,
     paddingHorizontal: 14,
   },
@@ -378,17 +389,12 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
     paddingVertical: 20,
     borderRadius: 12,
     backgroundColor: c.card,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: c.border,
     gap: 8,
-    shadowColor: c.shadow,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
-    elevation: 1,
   },
   roleCardActive: { backgroundColor: c.accentSoft, borderColor: c.accent },
-  roleLabel: { fontSize: 12, fontWeight: "600", color: c.textMuted },
+  roleLabel: { fontSize: 12, fontWeight: "600", color: c.textSecondary },
   roleLabelActive: { color: c.accent, fontWeight: "700" },
   infoBox: {
     flexDirection: "row",
@@ -419,15 +425,15 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 6,
-    borderWidth: 2,
-    borderColor: c.inputBorder,
-    backgroundColor: c.card,
+    borderWidth: 1.5,
+    borderColor: c.textSecondary,
+    backgroundColor: c.inputBg,
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
   },
-  checkboxChecked: { backgroundColor: c.accent, borderColor: c.accent },
-  termsText: { fontSize: 13, color: c.text, flex: 1, lineHeight: 20 },
+  checkboxChecked: { backgroundColor: c.primary, borderColor: c.primary },
+  termsText: { fontSize: 13, color: c.textSecondary, flex: 1, lineHeight: 20 },
   termsLink: {
     color: c.accent,
     fontWeight: "700",
@@ -448,14 +454,14 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
     fontWeight: "500",
   },
   signupBtn: {
-    backgroundColor: c.accent,
+    backgroundColor: c.primary,
     borderRadius: 12,
     paddingVertical: 15,
     alignItems: "center",
     marginTop: 20,
   },
-  btnDisabled: { opacity: 0.45 },
-  signupBtnText: { color: c.white, fontSize: 15, fontWeight: "700" },
+  btnDisabled: { backgroundColor: c.disabledBg },
+  signupBtnText: { color: c.onPrimary, fontSize: 15, fontWeight: "700" },
   loginRow: { flexDirection: "row", justifyContent: "center", marginTop: 20 },
   loginText: { fontSize: 14, color: c.textSecondary },
   loginLink: { fontSize: 14, color: c.accent, fontWeight: "700" },
@@ -465,6 +471,6 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
     alignItems: "center",
     marginTop: 24,
   },
-  footerText: { fontSize: 12, color: c.textMuted },
-  footerDot: { fontSize: 12, color: c.border },
+  footerText: { fontSize: 12, color: c.textSecondary },
+  footerDot: { fontSize: 12, color: c.textSecondary },
 });

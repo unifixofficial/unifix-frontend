@@ -452,7 +452,7 @@ await lostFoundAPI.postItem({
           style={s.addBtn}
           onPress={() => setShowPostSheet(true)}
         >
-          <Ionicons name="add" size={20} color={colors.white} />
+          <Ionicons name="add" size={20} color={colors.onPrimary} />
         </TouchableOpacity>
       </View>
       {lfOffline && (
@@ -615,12 +615,17 @@ await lostFoundAPI.postItem({
                     <View
                       style={[
                         s.foundBadge,
-                        item.status === "found" && {
-                          backgroundColor: colors.info,
-                        },
+                        item.status === "found"
+                          ? { backgroundColor: colors.infoSoft, borderColor: colors.infoBorder, borderWidth: 1 }
+                          : { backgroundColor: colors.dangerSoft, borderColor: colors.dangerBorder, borderWidth: 1 },
                       ]}
                     >
-                      <Text style={s.foundBadgeText}>
+                      <Text
+                        style={[
+                          s.foundBadgeText,
+                          { color: item.status === "found" ? colors.infoText : colors.dangerText },
+                        ]}
+                      >
                         {item.status === "found" ? "FOUND" : "LOST"}
                       </Text>
                     </View>
@@ -635,15 +640,7 @@ await lostFoundAPI.postItem({
                         resizeMode="cover"
                       />
                     </TouchableOpacity>
-                  ) : (
-                    <View style={s.lfImageEmpty}>
-                      <Ionicons
-                        name="search-outline"
-                        size={40}
-                        color={colors.textMuted}
-                      />
-                    </View>
-                  )}
+                  ) : null}
                   <View style={s.lfBody}>
                     <Text style={s.lfTitle}>{item.itemName}</Text>
                     <View
@@ -822,12 +819,17 @@ await lostFoundAPI.postItem({
                   <View
                     style={[
                       s.foundBadge,
-                      item.status === "found" && {
-                        backgroundColor: colors.info,
-                      },
+                      item.status === "found"
+                        ? { backgroundColor: colors.infoSoft, borderColor: colors.infoBorder, borderWidth: 1 }
+                        : { backgroundColor: colors.dangerSoft, borderColor: colors.dangerBorder, borderWidth: 1 },
                     ]}
                   >
-                    <Text style={s.foundBadgeText}>
+                    <Text
+                      style={[
+                        s.foundBadgeText,
+                        { color: item.status === "found" ? colors.infoText : colors.dangerText },
+                      ]}
+                    >
                       {item.status === "found" ? "FOUND" : "LOST"}
                     </Text>
                   </View>
@@ -842,11 +844,7 @@ await lostFoundAPI.postItem({
                       resizeMode="cover"
                     />
                   </TouchableOpacity>
-                ) : (
-                  <View style={s.lfImageEmpty}>
-                    <Ionicons name="search-outline" size={40} color={colors.textMuted} />
-                  </View>
-                )}
+                ) : null}
                 <View style={s.lfBody}>
                   <Text style={s.lfTitle}>{item.itemName}</Text>
                   <View
@@ -945,11 +943,7 @@ await lostFoundAPI.postItem({
                         resizeMode="cover"
                       />
                     </TouchableOpacity>
-                  ) : (
-                    <View style={s.lfImageEmpty}>
-                      <Ionicons name="cube-outline" size={40} color={colors.textMuted} />
-                    </View>
-                  )}
+                  ) : null}
                   <View style={s.lfBody}>
                     <Text style={s.lfTitle}>{item.itemName}</Text>
                     {item.description ? (
@@ -2536,41 +2530,38 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
       paddingVertical: 14,
       backgroundColor: c.headerBg,
       borderBottomWidth: 1,
-      borderBottomColor: c.border,
+      borderBottomColor: c.headerBorder,
     },
     tabHeaderTitle: { fontSize: 17, fontWeight: "800", color: c.text },
     addBtn: {
       width: 32,
       height: 32,
       borderRadius: 10,
-      backgroundColor: c.accent,
+      backgroundColor: c.primary,
       alignItems: "center",
       justifyContent: "center",
     },
     segmentRow: {
       flexDirection: "row",
-      backgroundColor: c.surfaceAlt,
-      margin: 16,
-      borderRadius: 10,
-      padding: 3,
-      borderWidth: 1.5,
-      borderColor: c.border,
+      backgroundColor: c.bgSubtle,
+      marginHorizontal: 16,
+      marginTop: 14,
+      marginBottom: 4,
+      borderRadius: 12,
+      padding: 4,
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
     },
     segmentBtn: {
       flex: 1,
       paddingVertical: 9,
-      borderRadius: 8,
+      borderRadius: 9,
       alignItems: "center",
     },
     segmentBtnActive: {
-      backgroundColor: c.card,
-      shadowColor: c.shadow,
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.06,
-      shadowRadius: 4,
-      elevation: 2,
+      backgroundColor: c.surfaceElevated,
     },
-    segmentBtnText: { fontSize: 13, fontWeight: "600", color: c.textMuted },
+    segmentBtnText: { fontSize: 13, fontWeight: "600", color: c.textSecondary },
     segmentBtnTextActive: { color: c.text, fontWeight: "700" },
     tabContainer: { padding: 16, gap: 12 },
     emptyState: { alignItems: "center", paddingTop: 60, paddingBottom: 20 },
@@ -2582,7 +2573,7 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
       alignItems: "center",
       justifyContent: "center",
       marginBottom: 12,
-      borderWidth: 1.5,
+      borderWidth: 1,
       borderColor: c.accentBorder,
     },
     emptyStateTitle: {
@@ -2593,30 +2584,25 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
     },
     emptyStateSub: {
       fontSize: 13,
-      color: c.textMuted,
+      color: c.textSecondary,
       textAlign: "center",
       lineHeight: 20,
       marginBottom: 20,
     },
     actionBtn: {
-      backgroundColor: c.accent,
+      backgroundColor: c.primary,
       borderRadius: 10,
       paddingVertical: 12,
       paddingHorizontal: 28,
       marginTop: 8,
     },
-    actionBtnText: { color: c.white, fontSize: 14, fontWeight: "700" },
+    actionBtnText: { color: c.onPrimary, fontSize: 14, fontWeight: "700" },
     lfCard: {
       backgroundColor: c.card,
       borderRadius: 14,
       overflow: "hidden",
-      borderWidth: 1.5,
-      borderColor: c.border,
-      shadowColor: c.shadow,
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.05,
-      shadowRadius: 8,
-      elevation: 2,
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
     },
     lfCardHeader: {
       flexDirection: "row",
@@ -2629,14 +2615,14 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
       height: 36,
       borderRadius: 10,
       backgroundColor: c.accentSoft,
-      borderWidth: 1.5,
+      borderWidth: 1,
       borderColor: c.accentBorder,
       alignItems: "center",
       justifyContent: "center",
     },
     lfAvatarText: { fontSize: 14, fontWeight: "700", color: c.accent },
     lfPosterName: { fontSize: 14, fontWeight: "600", color: c.text },
-    lfPosterTime: { fontSize: 11, color: c.textMuted, marginTop: 1 },
+    lfPosterTime: { fontSize: 12, color: c.textSecondary, marginTop: 1 },
     myPostBadge: {
       backgroundColor: c.accentSoft,
       borderRadius: 6,
@@ -2647,22 +2633,22 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
       marginLeft: 6,
     },
     myPostBadgeText: {
-      fontSize: 9,
+      fontSize: 9.5,
       fontWeight: "700",
       color: c.accent,
       letterSpacing: 0.3,
     },
     foundBadge: {
-      backgroundColor: c.accent,
+      backgroundColor: c.primary,
       borderRadius: 6,
       paddingHorizontal: 8,
       paddingVertical: 3,
       marginLeft: 6,
     },
     foundBadgeText: {
-      fontSize: 9,
+      fontSize: 9.5,
       fontWeight: "700",
-      color: c.white,
+      color: c.onPrimary,
       letterSpacing: 0.3,
     },
     lfImage: { width: "100%", height: 200 },
@@ -2690,13 +2676,13 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
     lfLocText: { fontSize: 13, color: c.text, fontWeight: "500" },
     lfCollectText: { fontSize: 13, color: c.accent, fontWeight: "500" },
     handoverBtn: {
-      backgroundColor: c.accent,
+      backgroundColor: c.primary,
       borderRadius: 10,
       paddingVertical: 12,
       alignItems: "center",
       marginTop: 10,
     },
-    handoverBtnText: { color: c.white, fontSize: 14, fontWeight: "700" },
+    handoverBtnText: { color: c.onPrimary, fontSize: 14, fontWeight: "700" },
     handedBox: {
       flexDirection: "row",
       alignItems: "center",
@@ -2742,7 +2728,7 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
       padding: 14,
       fontSize: 15,
       color: c.text,
-      borderWidth: 1.5,
+      borderWidth: 1,
       borderColor: c.inputBorder,
       marginBottom: 8,
     },
@@ -2759,16 +2745,16 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
       borderRadius: 10,
       paddingVertical: 13,
       alignItems: "center",
-      borderWidth: 1.5,
+      borderWidth: 1,
       borderColor: c.border,
     },
     handoverCancelText: { fontSize: 14, fontWeight: "600", color: c.textSecondary },
     handoverConfirmBtn: {
       flex: 1,
-      backgroundColor: c.accent,
+      backgroundColor: c.primary,
       borderRadius: 10,
       paddingVertical: 13,
       alignItems: "center",
     },
-    handoverConfirmText: { fontSize: 14, fontWeight: "700", color: c.white },
+    handoverConfirmText: { fontSize: 14, fontWeight: "700", color: c.onPrimary },
   });

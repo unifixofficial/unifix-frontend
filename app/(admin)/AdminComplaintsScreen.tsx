@@ -299,10 +299,10 @@ const TIMELINE = [
                 {!complaint.adminHandling ? (
               <TouchableOpacity style={styles.iwillhandleBtn}onPress={() => { onIWillHandle(complaint.id); }} disabled={actionLoading === "iwillhandle_" + complaint.id}>
                     {actionLoading === "iwillhandle_" + complaint.id ? (
-                      <ActivityIndicator size="small" color="#ffffff" />
+                      <ActivityIndicator size="small" color={colors.textOnAccent} />
                     ) : (
                       <>
-                        <Ionicons name="hand-left" size={16} color="#ffffff" />
+                        <Ionicons name="hand-left" size={16} color={colors.textOnAccent} />
                         <Text style={styles.iwillhandleBtnText}>I Will Handle</Text>
                       </>
                     )}
@@ -315,10 +315,10 @@ const TIMELINE = [
                 )}
               <TouchableOpacity style={styles.resolveBtn} onPress={() => { onMarkResolved(complaint.id); }} disabled={actionLoading === "resolve_" + complaint.id}>
                   {actionLoading === "resolve_" + complaint.id ? (
-                    <ActivityIndicator size="small" color="#ffffff" />
+                    <ActivityIndicator size="small" color={colors.textOnAccent} />
                   ) : (
                     <>
-                      <Ionicons name="checkmark-circle" size={16} color="#ffffff" />
+                      <Ionicons name="checkmark-circle" size={16} color={colors.textOnAccent} />
                       <Text style={styles.resolveBtnText}>Mark as Resolved</Text>
                     </>
                   )}

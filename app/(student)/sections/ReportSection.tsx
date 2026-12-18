@@ -39,7 +39,7 @@ export default memo(function ReportSection({
 }: ReportSectionProps) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { colors } = useAppTheme();
+  const { colors, resolvedScheme } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [reportCategory, setReportCategory] = useState("");
@@ -227,9 +227,10 @@ const freshToken = await getValidAccessToken();
           horizontal
           showsHorizontalScrollIndicator={false}
           style={styles.categoryScroll}
+          contentContainerStyle={{ paddingRight: 16 }}
         >
           {masterLoading ? (
-            <Text style={{ color: colors.textMuted, fontSize: 13, paddingVertical: 10 }}>Loading…</Text>
+            <Text style={{ color: colors.textSecondary, fontSize: 13, paddingVertical: 10 }}>Loading…</Text>
           ) : (
             (masterData?.categories ?? []).map((cat) => {
               const active = reportCategory === cat.name.toLowerCase();
@@ -246,7 +247,7 @@ const freshToken = await getValidAccessToken();
                   <Ionicons
                     name={cat.iconName as keyof typeof Ionicons.glyphMap}
                     size={15}
-                    color={active ? colors.white : colors.text}
+                    color={active ? colors.onPrimary : colors.textSecondary}
                   />
                   <Text style={[styles.categoryText, active && styles.categoryTextActive]}>
                     {cat.name}
@@ -325,7 +326,8 @@ const freshToken = await getValidAccessToken();
           <TextInput
             style={styles.roomInput}
             placeholder="Enter room number e.g. 214"
-            placeholderTextColor={colors.textMuted}
+            placeholderTextColor={colors.inputPlaceholder}
+            keyboardAppearance={resolvedScheme}
             value={reportRoomInput}
             onChangeText={handleReportRoomInput}
             autoCapitalize="characters"
@@ -362,7 +364,8 @@ const freshToken = await getValidAccessToken();
         <TextInput
           style={styles.descriptionInput}
           placeholder="Describe the issue in detail..."
-          placeholderTextColor={colors.textMuted}
+          placeholderTextColor={colors.inputPlaceholder}
+          keyboardAppearance={resolvedScheme}
           value={reportDescription}
           onChangeText={setReportDescription}
           multiline
@@ -426,8 +429,8 @@ const freshToken = await getValidAccessToken();
             <View
               style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
             >
-              <ActivityIndicator color={colors.white} />
-              <Text style={styles.submitButtonText}>
+              <ActivityIndicator color={colors.disabledText} />
+              <Text style={[styles.submitButtonText, { color: colors.disabledText }]}>
                 {reportUploadingPhoto ? "Uploading photo..." : "Submitting..."}
               </Text>
             </View>
@@ -436,7 +439,7 @@ const freshToken = await getValidAccessToken();
               style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
             >
               <Text style={styles.submitButtonText}>Submit Report</Text>
-              <Ionicons name="arrow-forward" size={16} color={colors.white} />
+              <Ionicons name="arrow-forward" size={16} color={colors.onPrimary} />
             </View>
           )}
         </TouchableOpacity>
@@ -457,13 +460,13 @@ const freshToken = await getValidAccessToken();
 const createStyles = (c: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: c.bg },
   header: {
-    backgroundColor: c.accentSoft,
+    backgroundColor: c.bg,
     marginHorizontal: -20,
-    paddingBottom: 20,
+    paddingBottom: 18,
     paddingHorizontal: 20,
-    marginBottom: 20,
+    marginBottom: 18,
     borderBottomWidth: 1,
-    borderBottomColor: c.accentBorder,
+    borderBottomColor: c.dividerLight,
   },
     headerRow: {
       flexDirection: "row",
@@ -472,20 +475,20 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
       marginBottom: 16,
     },
     backButton: {
-      width: 32,
-      height: 32,
-      borderRadius: 8,
-      backgroundColor: c.card,
+      width: 34,
+      height: 34,
+      borderRadius: 10,
+      backgroundColor: c.surfaceElevated,
       alignItems: "center",
       justifyContent: "center",
       borderWidth: 1,
-      borderColor: c.border,
+      borderColor: c.borderSubtle,
     },
     headerTitle: { fontSize: 16, fontWeight: "700", color: c.text },
     progressContainer: { flexDirection: "row", gap: 6, marginBottom: 16 },
     progressDot: { width: 32, height: 5, borderRadius: 3 },
     progressDotActive: { backgroundColor: c.accent },
-    progressDotInactive: { backgroundColor: c.accentBorder },
+    progressDotInactive: { backgroundColor: c.border },
     mainTitle: {
       fontSize: 24,
       fontWeight: "800",
@@ -508,16 +511,16 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
       alignItems: "center",
       gap: 6,
       paddingVertical: 10,
-      paddingHorizontal: 16,
-      borderRadius: 24,
+      paddingHorizontal: 15,
+      borderRadius: 22,
       backgroundColor: c.card,
-      borderWidth: 1.5,
+      borderWidth: 1,
       borderColor: c.border,
       marginRight: 10,
     },
-    categoryBtnActive: { backgroundColor: c.accent, borderColor: c.accent },
+    categoryBtnActive: { backgroundColor: c.primary, borderColor: c.primary },
     categoryText: { fontSize: 13, fontWeight: "600", color: c.text },
-    categoryTextActive: { color: c.white },
+    categoryTextActive: { color: c.onPrimary, fontWeight: "700" },
     washroomNote: {
       flexDirection: "row",
       alignItems: "flex-start",
@@ -628,12 +631,12 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
       marginTop: 18,
     },
     photoButton: {
-      backgroundColor: c.inputBg,
-      borderRadius: 10,
-      borderWidth: 1.5,
-      borderColor: c.inputBorder,
+      backgroundColor: c.card,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: c.border,
       borderStyle: "dashed",
-      paddingVertical: 28,
+      paddingVertical: 26,
       paddingHorizontal: 20,
       alignItems: "center",
       justifyContent: "center",
@@ -665,13 +668,13 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
       width: 44,
       height: 44,
       borderRadius: 22,
-      backgroundColor: c.surfaceAlt,
+      backgroundColor: c.surfaceElevated,
       alignItems: "center",
       justifyContent: "center",
     },
-    photoPlaceholderText: { fontSize: 13, color: c.textMuted, fontWeight: "500" },
+    photoPlaceholderText: { fontSize: 13, color: c.textSecondary, fontWeight: "500" },
     submitButton: {
-      backgroundColor: c.accent,
+      backgroundColor: c.primary,
       borderRadius: 12,
       paddingVertical: 16,
       alignItems: "center",
@@ -680,12 +683,12 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
       gap: 8,
       marginTop: 28,
     },
-    submitButtonDisabled: { opacity: 0.55 },
-    submitButtonText: { color: c.white, fontSize: 15, fontWeight: "700" },
+    submitButtonDisabled: { backgroundColor: c.disabledBg },
+    submitButtonText: { color: c.onPrimary, fontSize: 15, fontWeight: "700" },
     footerText: {
       textAlign: "center",
       fontSize: 12,
-      color: c.textMuted,
+      color: c.textSecondary,
       marginTop: 14,
     },
   });

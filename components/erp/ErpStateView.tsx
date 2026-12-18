@@ -53,11 +53,11 @@ export const ErpStateView = memo(function ErpStateView({
         <View style={styles.actions}>
           {actionLabel && onAction && (
             <TouchableOpacity
-              style={[styles.primaryBtn, { backgroundColor: palette.accent }]}
+              style={[styles.primaryBtn, { backgroundColor: palette.primary }]}
               onPress={onAction}
               activeOpacity={0.85}
             >
-              <Text style={styles.primaryText}>{actionLabel}</Text>
+              <Text style={[styles.primaryText, { color: palette.onPrimary }]}>{actionLabel}</Text>
             </TouchableOpacity>
           )}
           {secondaryLabel && onSecondaryAction && (
@@ -122,7 +122,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   primaryText: {
-    color: '#ffffff',
     fontSize: 14,
     fontWeight: '700',
   },

@@ -54,7 +54,7 @@ export const StudentIdentityCard = memo(function StudentIdentityCard({
             styles.avatarWrap,
             {
               backgroundColor: colors.idSurface,
-              borderColor: 'rgba(74, 222, 128, 0.35)',
+              borderColor: colors.accentBorder,
             },
           ]}
         >
@@ -127,7 +127,13 @@ export const StudentIdentityCard = memo(function StudentIdentityCard({
           {onCopyEmail && (
             <TouchableOpacity
               onPress={() => onCopyEmail(email)}
-              style={styles.copyBtn}
+              style={[
+                styles.copyBtn,
+                {
+                  backgroundColor: colors.accentSoft,
+                  borderColor: colors.accentBorder,
+                },
+              ]}
               activeOpacity={0.75}
               accessibilityRole="button"
               accessibilityLabel="Copy email"
@@ -254,8 +260,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   copyBtn: {
-    backgroundColor: 'rgba(74, 222, 128, 0.12)',
-    borderColor: 'rgba(74, 222, 128, 0.25)',
     borderWidth: 1,
     borderRadius: 6,
     paddingHorizontal: 8,

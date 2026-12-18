@@ -352,7 +352,7 @@ const onBackPress = () => {
               onPress={handleApplyUpdate}
               disabled={updatingApp}
             >
-              <Text style={updateStyles.btnText}>
+              <Text style={[updateStyles.btnText, { color: colors.onPrimary }]}>
                 {updatingApp ? "Restarting..." : "Restart Now"}
               </Text>
             </Pressable>
@@ -386,13 +386,11 @@ const onBackPress = () => {
 const updateStyles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.6)",
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 32,
   },
   card: {
-    backgroundColor: "#ffffff",
     borderRadius: 20,
     padding: 28,
     alignItems: "center",
@@ -407,7 +405,6 @@ const updateStyles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: "#f0fdf4",
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 16,
@@ -416,19 +413,16 @@ const updateStyles = StyleSheet.create({
   title: {
     fontSize: 20,
     fontWeight: "800",
-    color: "#0f172a",
     marginBottom: 10,
     letterSpacing: -0.3,
   },
   desc: {
     fontSize: 14,
-    color: "#64748b",
     textAlign: "center",
     lineHeight: 22,
     marginBottom: 24,
   },
   btn: {
-    backgroundColor: "#16a34a",
     borderRadius: 12,
     paddingVertical: 14,
     paddingHorizontal: 32,
@@ -437,11 +431,11 @@ const updateStyles = StyleSheet.create({
     marginBottom: 10,
   },
   btnDisabled: { opacity: 0.55 },
-  btnText: { color: "#fff", fontSize: 15, fontWeight: "700" },
+  btnText: { fontSize: 15, fontWeight: "700" },
   laterBtn: {
     paddingVertical: 10,
     alignItems: "center",
     width: "100%",
   },
-  laterText: { color: "#94a3b8", fontSize: 14, fontWeight: "500" },
+  laterText: { fontSize: 14, fontWeight: "500" },
 });

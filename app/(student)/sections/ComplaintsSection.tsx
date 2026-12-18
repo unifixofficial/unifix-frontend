@@ -57,53 +57,6 @@ interface ComplaintsSectionProps {
 onComplaintsRefreshed?: (fresh: Complaint[]) => void;
   onReportIssue?: () => void;
 }
-const STATUS_CONFIG: Record<
-  string,
-  {
-    color: string;
-    bg: string;
-    label: string;
-    dot: string;
-    icon: keyof typeof Ionicons.glyphMap;
-  }
-> = {
-  pending: {
-    color: "#d97706",
-    bg: "#fef3c7",
-    label: "Pending",
-    dot: "#d97706",
-    icon: "time-outline",
-  },
-  assigned: {
-    color: "#2563eb",
-    bg: "#dbeafe",
-    label: "Assigned",
-    dot: "#2563eb",
-    icon: "person-outline",
-  },
-  in_progress: {
-    color: "#7c3aed",
-    bg: "#ede9fe",
-    label: "In Progress",
-    dot: "#7c3aed",
-    icon: "reload-outline",
-  },
-  completed: {
-    color: "#16a34a",
-    bg: "#dcfce7",
-    label: "Completed",
-    dot: "#16a34a",
-    icon: "checkmark-circle",
-  },
-  rejected: {
-    color: "#dc2626",
-    bg: "#fef2f2",
-    label: "Rejected",
-    dot: "#dc2626",
-    icon: "close-circle-outline",
-  },
-};
-
 const CAT_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
   electrical: "flash-outline",
   plumbing: "water-outline",
@@ -134,7 +87,7 @@ function formatDateShort(ts: any): string {
   });
 }
 
-const renderStars = (count: number, size: number = 16, inactiveColor: string = "#e2e8f0", activeColor: string = "#f59e0b") => (
+const renderStars = (count: number, size: number, inactiveColor: string, activeColor: string) => (
   <View style={{ flexDirection: "row", gap: 4 }}>
     {[1, 2, 3, 4, 5].map((star) => (
       <Ionicons
@@ -508,22 +461,24 @@ const handleSubmitRating = useCallback(async () => {
                             size={12}
                             color={colors.textSecondary}
                           />
-                          <Text style={styles.complaintMetaText} numberOfLines={1} ellipsizeMode="tail">
-                            {complaint.building}
+                          <Text style={[styles.complaintMetaText, { flex: 1 }]} numberOfLines={2}>
+                            {[
+                              complaint.building,
+                              complaint.roomDetail
+                                ? complaint.roomDetail.includes(",")
+                                  ? complaint.roomDetail.split(",").slice(1).join(",").trim()
+                                  : complaint.roomDetail
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
                           </Text>
                         </View>
-                    {complaint.roomDetail ? (
-                          <Text style={[styles.complaintMetaText, { marginLeft: 16, marginBottom: 3 }]} numberOfLines={1} ellipsizeMode="tail">
-                            {complaint.roomDetail.includes(",") 
-                              ? complaint.roomDetail.split(",").slice(1).join(",").trim() 
-                              : complaint.roomDetail}
-                          </Text>
-                        ) : null} 
                         <View style={styles.complaintMetaRow}>
                           <Ionicons
                             name="calendar-outline"
                             size={12}
-                            color={colors.textMuted}
+                            color={colors.textSecondary}
                           />
                           <Text style={styles.complaintDate}>
                             {formatDateShort(complaint.createdAt)}
@@ -535,8 +490,8 @@ const handleSubmitRating = useCallback(async () => {
                               <Ionicons
                                 name="time-outline"
                                 size={12}
-                                color={colors.purple}
-                                style={{ marginRight: 4 }}
+                                color={colors.warning}
+                                style={{ marginRight: 5 }}
                               />
                               <Text style={styles.queueBannerText}>
                                 Waiting for staff to be assigned
@@ -552,16 +507,7 @@ const handleSubmitRating = useCallback(async () => {
                             resizeMode="cover"
                           />
                         </TouchableOpacity>
-                      ) : (
-                        <View
-                          style={[
-                            styles.complaintThumb,
-                            styles.complaintThumbEmpty,
-                          ]}
-                        >
-                          <Ionicons name={catIcon} size={20} color={colors.textMuted} />
-                        </View>
-                      )}
+                      ) : null}
                     </View>
                     {isAssigned && complaint.assignedToName && (
                       <View style={styles.staffBanner}>
@@ -1016,7 +962,7 @@ const handleSubmitRating = useCallback(async () => {
                     {/* Close button */}
                     <TouchableOpacity
                       style={{
-                        backgroundColor: colors.accent,
+                        backgroundColor: colors.primary,
                         borderRadius: 14,
                         paddingVertical: 16,
                         alignItems: "center",
@@ -1026,7 +972,7 @@ const handleSubmitRating = useCallback(async () => {
                     >
                       <Text
                         style={{
-                          color: colors.white,
+                          color: colors.onPrimary,
                           fontSize: 16,
                           fontWeight: "700",
                         }}
@@ -1114,19 +1060,19 @@ tabHeader: {
     gap: 8,
     backgroundColor: c.headerBg,
     borderBottomWidth: 1,
-    borderBottomColor: c.border,
+    borderBottomColor: c.headerBorder,
   },
   filterChip: {
     paddingHorizontal: 16,
     paddingVertical: 7,
     borderRadius: 20,
-    backgroundColor: c.surfaceAlt,
-    borderWidth: 1.5,
+    backgroundColor: c.card,
+    borderWidth: 1,
     borderColor: c.border,
   },
-  filterChipActive: { backgroundColor: c.accentSoft, borderColor: c.accent },
+  filterChipActive: { backgroundColor: c.primary, borderColor: c.primary },
   filterChipText: { fontSize: 13, color: c.textSecondary, fontWeight: "600" },
-  filterChipTextActive: { color: c.accent, fontWeight: "700" },
+  filterChipTextActive: { color: c.onPrimary, fontWeight: "700" },
   tabLoader: { flex: 1, justifyContent: "center", alignItems: "center" },
   tabContainer: { padding: 16, gap: 12 },
   emptyState: { alignItems: "center", paddingTop: 60, paddingBottom: 20 },
@@ -1147,30 +1093,25 @@ tabHeader: {
   },
   emptyStateSub: {
     fontSize: 13,
-    color: c.textMuted,
+    color: c.textSecondary,
     textAlign: "center",
     lineHeight: 20,
     marginBottom: 20,
   },
   actionBtn: {
-    backgroundColor: c.accent,
+    backgroundColor: c.primary,
     borderRadius: 10,
     paddingVertical: 12,
     paddingHorizontal: 28,
     marginTop: 8,
   },
-  actionBtnText: { color: c.white, fontSize: 14, fontWeight: "700" },
+  actionBtnText: { color: c.onPrimary, fontSize: 14, fontWeight: "700" },
   complaintCard: {
     backgroundColor: c.card,
     borderRadius: 14,
     padding: 16,
-    borderWidth: 1.5,
-    borderColor: c.border,
-    shadowColor: c.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
+    borderWidth: 1,
+    borderColor: c.borderSubtle,
   },
   complaintCardTop: { flexDirection: "row", gap: 12, marginBottom: 14 },
   complaintCatIcon: {
@@ -1178,7 +1119,7 @@ tabHeader: {
     height: 40,
     borderRadius: 10,
     backgroundColor: c.accentSoft,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: c.accentBorder,
     alignItems: "center",
     justifyContent: "center",
@@ -1193,30 +1134,32 @@ tabHeader: {
   complaintMetaRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    marginBottom: 3,
+    gap: 5,
+    marginBottom: 4,
   },
-  complaintMetaText: { fontSize: 12, color: c.textSecondary },
-  complaintDate: { fontSize: 12, color: c.textMuted },
-  complaintThumb: { width: 72, height: 72, borderRadius: 10 },
+  complaintMetaText: { fontSize: 12.5, color: c.textSecondary, lineHeight: 17 },
+  complaintDate: { fontSize: 12, color: c.textSecondary },
+  complaintThumb: { width: 68, height: 68, borderRadius: 10 },
   complaintThumbEmpty: {
     backgroundColor: c.surfaceAlt,
-    borderWidth: 1.5,
-    borderColor: c.border,
+    borderWidth: 1,
+    borderColor: c.borderSubtle,
     alignItems: "center",
     justifyContent: "center",
   },
   queueBanner: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: c.purpleSoft,
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    backgroundColor: c.surfaceElevated,
+    borderWidth: 1,
+    borderColor: c.borderSubtle,
+    borderRadius: 8,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
     marginTop: 4,
     alignSelf: "flex-start",
   },
-  queueBannerText: { fontSize: 11, color: c.purple, fontWeight: "600" },
+  queueBannerText: { fontSize: 11.5, color: c.textSecondary, fontWeight: "600" },
   staffBanner: {
     flexDirection: "row",
     alignItems: "center",
@@ -1415,10 +1358,10 @@ const createModalStyles = (c: ThemeColors) => StyleSheet.create({
     marginBottom: 16,
   },
   submitBtn: {
-    backgroundColor: c.accent,
+    backgroundColor: c.primary,
     borderRadius: 12,
     paddingVertical: 14,
     alignItems: "center",
   },
-  submitBtnText: { color: c.white, fontSize: 15, fontWeight: "700" },
+  submitBtnText: { color: c.onPrimary, fontSize: 15, fontWeight: "700" },
 });

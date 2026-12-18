@@ -332,6 +332,7 @@ const handleLogoutAllDevices = useCallback(() => {
 const renderProfileMain = () => (
     <ScrollView
       style={s.tabScroll}
+      showsVerticalScrollIndicator={false}
       contentContainerStyle={[
         s.tabContainer,
         { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 80 },
@@ -357,9 +358,9 @@ const renderProfileMain = () => (
           )}
           <View style={s.profileCameraBtn}>
             {photoUploading ? (
-              <ActivityIndicator size="small" color="#fff" />
+              <ActivityIndicator size="small" color={colors.onPrimary} />
             ) : (
-              <Ionicons name="camera" size={13} color="#fff" />
+              <Ionicons name="camera" size={13} color={colors.onPrimary} />
             )}
           </View>
         </TouchableOpacity>
@@ -541,7 +542,7 @@ const renderProfileMain = () => (
             disabled={profileSaving}
           >
             {profileSaving ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color={colors.textOnAccent} />
             ) : (
               <Text style={s.saveBtnText}>Save Changes</Text>
             )}
@@ -689,7 +690,7 @@ const renderProfileMain = () => (
             disabled={pwLoading || !currentPassword || !newPassword || !confirmPassword}
           >
             {pwLoading ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color={colors.textOnAccent} />
             ) : (
               <Text style={s.saveBtnText}>Change Password</Text>
             )}
@@ -771,7 +772,7 @@ const renderProfileMain = () => (
             }
           >
             {securityLoading ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color={colors.textOnAccent} />
             ) : (
               <Text style={s.saveBtnText}>Submit Report</Text>
             )}
@@ -995,7 +996,7 @@ return (
                   : "information-circle"
             }
             size={18}
-            color="#fff"
+            color={colors.textOnAccent}
           />
           <Text style={s.toastText}>{toast.message}</Text>
         </Animated.View>
@@ -1024,8 +1025,8 @@ subHeader: {
     padding: 24,
     alignItems: "center",
     marginBottom: 14,
-    borderWidth: 1.5,
-    borderColor: c.border,
+    borderWidth: c.isDark ? 0 : 1.5,
+    borderColor: c.isDark ? "transparent" : c.border,
   },
   profileAvatarBtn: { position: "relative", marginBottom: 12 },
   profileAvatar: {
@@ -1082,22 +1083,22 @@ subHeader: {
   },
   profileHint: { fontSize: 12, color: c.textMuted, marginBottom: 10 },
   idBadge: {
-    backgroundColor: c.surfaceMuted,
+    backgroundColor: c.isDark ? c.surfaceElevated : c.surfaceMuted,
     borderRadius: 20,
     paddingHorizontal: 14,
     paddingVertical: 5,
-    borderWidth: 1.5,
-    borderColor: c.border,
+    borderWidth: c.isDark ? 0 : 1.5,
+    borderColor: c.isDark ? "transparent" : c.border,
     marginBottom: 14,
   },
   idBadgeText: { fontSize: 12, fontWeight: "600", color: c.textSecondary },
   profilePerfBox: {
     width: "100%",
-    backgroundColor: c.surfaceMuted,
-    borderRadius: 12,
+    backgroundColor: c.isDark ? c.surfaceElevated : c.surfaceMuted,
+    borderRadius: c.isDark ? 16 : 12,
     padding: 14,
-    borderWidth: 1,
-    borderColor: c.border,
+    borderWidth: c.isDark ? 0 : 1,
+    borderColor: c.isDark ? "transparent" : c.border,
   },
   profilePerfLabel: {
     fontSize: 10,
@@ -1127,10 +1128,10 @@ progressBarWrap: { height: 5, backgroundColor: c.border, borderRadius: 3 },
   },
   settingsList: {
     backgroundColor: c.card,
-    borderRadius: 14,
+    borderRadius: c.isDark ? 16 : 14,
     overflow: "hidden",
-    borderWidth: 1.5,
-    borderColor: c.border,
+    borderWidth: c.isDark ? 0 : 1.5,
+    borderColor: c.isDark ? "transparent" : c.border,
     marginBottom: 20,
   },
   settingRow: {
@@ -1138,7 +1139,7 @@ progressBarWrap: { height: 5, backgroundColor: c.border, borderRadius: 3 },
     alignItems: "center",
     padding: 16,
     borderBottomWidth: 1,
-    borderBottomColor: c.divider,
+    borderBottomColor: c.isDark ? c.dividerLight : c.divider,
     gap: 14,
   },
   settingIcon: {

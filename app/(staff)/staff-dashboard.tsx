@@ -39,6 +39,7 @@ import { getStaffComplaintsFromDb, syncStaffComplaints } from "../../sync/syncMa
 import { loadUserCache, saveUserCache } from "../../utils/cache";
 import { isAuthError } from "../../utils/session";
 import { ThemeColors, useAppTheme } from "@/theme";
+import { UniFiXLogo } from "@/components/ui/UniFiXLogo";
 
 const { width: SW, height: SH } = Dimensions.get("window");
 
@@ -782,7 +783,7 @@ subColor: colors.accent,
                   disabled={actionLoading === c.id}
                 >
                   {actionLoading === c.id ? (
-                    <ActivityIndicator color="#fff" size="small" />
+                    <ActivityIndicator color={colors.textOnAccent} size="small" />
                   ) : (
                     <Text style={s.acceptBtnText}>Accept</Text>
                   )}
@@ -806,7 +807,7 @@ subColor: colors.accent,
                   disabled={actionLoading === c.id}
                 >
                   {actionLoading === c.id ? (
-                    <ActivityIndicator color="#fff" size="small" />
+                    <ActivityIndicator color={colors.textOnAccent} size="small" />
                   ) : (
                     <Text style={s.acceptBtnText}>Start Work</Text>
                   )}
@@ -830,7 +831,7 @@ subColor: colors.accent,
                   disabled={actionLoading === c.id}
                 >
                   {actionLoading === c.id ? (
-                    <ActivityIndicator color="#fff" size="small" />
+                    <ActivityIndicator color={colors.textOnAccent} size="small" />
                   ) : (
                     <Text style={s.acceptBtnText}>Mark Complete</Text>
                   )}
@@ -904,12 +905,8 @@ const BOTTOM_TABS = useMemo<{
           >
             <View style={s.topBar}>
               <View style={s.topBarLeft}>
-                <View style={s.topBarLogoCircle}>
-                  <Image
-                    source={require("../../assets/images/logo.png")}
-                    style={s.topBarLogoImg}
-                    resizeMode="contain"
-                  />
+                <View style={[s.topBarLogoCircle, colors.isDark && s.topBarLogoCircleDark]}>
+                  <UniFiXLogo size={colors.isDark ? 34 : 32} />
                 </View>
                 <Text style={s.topBarTitle}>UniFiX</Text>
               </View>
@@ -1206,7 +1203,7 @@ onPress={() => {
                         disabled={!!actionLoading}
                       >
                         {actionLoading === selectedComplaint.id ? (
-                          <ActivityIndicator color="#fff" />
+                          <ActivityIndicator color={colors.textOnAccent} />
                         ) : (
                           <Text style={s.acceptActionBtnText}>
                             Accept Request
@@ -1249,7 +1246,7 @@ onPress={() => {
                       disabled={!!actionLoading}
                     >
                       {actionLoading === selectedComplaint.id ? (
-                        <ActivityIndicator color="#fff" />
+                        <ActivityIndicator color={colors.textOnAccent} />
                       ) : (
                         <Text style={s.acceptActionBtnText}>
                           Mark as Completed
@@ -1321,7 +1318,7 @@ onPress={() => {
                   disabled={!!actionLoading}
                 >
                   {actionLoading ? (
-                    <ActivityIndicator color="#fff" />
+                    <ActivityIndicator color={colors.textOnAccent} />
                   ) : (
                     <Text style={s.sheetRejectText}>Confirm Reject</Text>
                   )}
@@ -1372,7 +1369,7 @@ onPress={() => {
                     : "information-circle"
               }
               size={18}
-              color="#fff"
+              color={colors.textOnAccent}
             />
             <Text style={s.toastText}>{toast.message}</Text>
           </Animated.View>
@@ -1405,7 +1402,10 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
     justifyContent: "center",
     overflow: "hidden",
   },
-  topBarLogoImg: { width: 32, height: 32 },
+  topBarLogoCircleDark: {
+    backgroundColor: "transparent",
+    borderWidth: 0,
+  },
   topBarTitle: { fontSize: 18, fontWeight: "800", color: c.text },
   topBarRight: { flexDirection: "row", alignItems: "center", gap: 10 },
 

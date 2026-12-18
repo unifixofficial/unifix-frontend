@@ -2,11 +2,13 @@ import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNetworkStore } from '@/store/networkStore';
+import { useAppTheme } from '@/theme';
 
 const HIDE_OFFSET = -120;
 
 export default function NetworkBanner() {
   const insets = useSafeAreaInsets();
+  const { colors } = useAppTheme();
   const { status } = useNetworkStore();
   const translateY = useRef(new Animated.Value(HIDE_OFFSET)).current;
   const prevStatus = useRef<string>('online');
@@ -61,14 +63,16 @@ export default function NetworkBanner() {
       style={[
         styles.pill,
         {
-          backgroundColor: isOffline ? '#8B0000' : '#14532d',
+          backgroundColor: colors.surfaceElevated,
+          borderColor: isOffline ? colors.dangerBorder : colors.accentBorder,
+          borderWidth: 1,
           top: insets.top + 14,
           transform: [{ translateY }],
         },
       ]}
       pointerEvents="none"
     >
-      <Text style={styles.text}>
+      <Text style={[styles.text, { color: isOffline ? colors.dangerText : colors.success }]}>
         {isOffline ? 'Network offline.' : 'Network restored.'}
       </Text>
     </Animated.View>
@@ -90,7 +94,6 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   text: {
-    color: '#ffffff',
     fontSize: 13,
     fontWeight: '600',
     letterSpacing: 0.15,
