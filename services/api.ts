@@ -641,6 +641,15 @@ export const erpAPI = {
       await erpHeaders()
     ),
 
+  getProfilePhoto: async (refresh = false) =>
+    request(
+      'GET',
+      `/erp/profile/photo${refresh ? '?refresh=true' : ''}`,
+      undefined,
+      true,
+      await erpHeaders()
+    ),
+
   logout: async () =>
     request('POST', '/erp/auth/logout', {}, true, await erpHeaders()),
 };

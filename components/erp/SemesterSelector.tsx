@@ -8,6 +8,8 @@ export interface TermOption {
   termId: string;
   name: string;
   isCurrent?: boolean;
+  startDate?: string | null;
+  endDate?: string | null;
 }
 
 export interface SemesterSelectorProps {

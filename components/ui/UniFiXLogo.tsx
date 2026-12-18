@@ -1,10 +1,8 @@
 import React, { memo } from 'react';
 import { Image, type ImageStyle, type StyleProp } from 'react-native';
-import { useAppTheme } from '@/theme';
 
-const LIGHT_LOGO = require('@/assets/images/logo.png');
-const LIGHT_SPLASH_LOGO = require('@/assets/1.png');
-const DARK_LOGO = require('@/assets/images/logo-dark.png');
+const ORIGINAL_LOGO = require('@/assets/images/logo.png');
+const ORIGINAL_SPLASH_LOGO = require('@/assets/1.png');
 
 export interface UniFiXLogoProps {
   size?: number;
@@ -14,8 +12,8 @@ export interface UniFiXLogoProps {
 }
 
 /**
- * Centralized theme-aware UniFiX logo.
- * Automatically resolves light/dark/system preference via `useAppTheme`.
+ * Reusable UniFiX logo component rendering the original logo asset in both
+ * light and dark modes.
  */
 export const UniFiXLogo = memo(function UniFiXLogo({
   size = 84,
@@ -23,16 +21,9 @@ export const UniFiXLogo = memo(function UniFiXLogo({
   style,
   accessibilityLabel = 'UniFiX',
 }: UniFiXLogoProps) {
-  const { isDark } = useAppTheme();
-  const source = isDark
-    ? DARK_LOGO
-    : variant === 'splash'
-    ? LIGHT_SPLASH_LOGO
-    : LIGHT_LOGO;
-
   return (
     <Image
-      source={source}
+      source={variant === 'splash' ? ORIGINAL_SPLASH_LOGO : ORIGINAL_LOGO}
       style={[{ width: size, height: size }, style]}
       resizeMode="contain"
       accessibilityLabel={accessibilityLabel}

@@ -231,8 +231,8 @@ const handleForgotPassword = async () => {
         bounces={false}
       >
         <View style={s.heroSection}>
-          <View style={[s.logoWrap, colors.isDark && s.logoWrapDark]}>
-            <UniFiXLogo size={colors.isDark ? 96 : 84} />
+          <View style={s.logoWrap}>
+            <UniFiXLogo size={84} />
           </View>
         </View>
 
@@ -357,10 +357,6 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
     width: 88, height: 88, borderRadius: 44, backgroundColor: "#FFFFFF",
     borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center",
     overflow: "hidden",
-  },
-  logoWrapDark: {
-    width: 96, height: 96, borderRadius: 0, backgroundColor: "transparent",
-    borderWidth: 0,
   },
   divider: { height: 1, backgroundColor: c.dividerLight, marginBottom: 24 },
   formSection: { width: "100%", marginBottom: 20 },

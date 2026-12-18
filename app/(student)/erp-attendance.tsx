@@ -600,6 +600,8 @@ export default memo(function ErpAttendanceScreen() {
       {/* Subject Calendar & Recovery Bottom Sheet */}
       <SubjectAttendanceCalendar
         subject={calendarSubject}
+        semesterStartDate={terms.find((t) => t.termId === selectedTermId)?.startDate}
+        semesterEndDate={terms.find((t) => t.termId === selectedTermId)?.endDate}
         onClose={() => setCalendarSubject(null)}
       />
 

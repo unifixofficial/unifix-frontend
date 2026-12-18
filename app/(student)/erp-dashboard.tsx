@@ -55,6 +55,7 @@ type OverviewPayload = {
     division: string | null;
     batch: string | null;
     semester: string | null;
+    photoUrl?: string | null;
   };
   metrics: {
     overallAttendancePercentage: number | null;
@@ -140,6 +141,15 @@ export default memo(function ErpDashboardScreen() {
     const cachedAtt = uid ? loadErpResourceCache<CachedAttendanceSummary>(uid, 'attendance')?.data : null;
     return cachedAtt?.overall ?? null;
   });
+  const [erpPhotoUrl, setErpPhotoUrl] = useState<string | null>(() => {
+    const cachedPhoto = uid
+      ? loadErpResourceCache<{ hasPhoto: boolean; photoDataUrl: string | null }>(uid, 'profile_photo')?.data
+      : null;
+    return cachedPhoto?.hasPhoto && cachedPhoto?.photoDataUrl ? cachedPhoto.photoDataUrl : null;
+  });
+  const erpPhotoRef = useRef<string | null>(erpPhotoUrl);
+  erpPhotoRef.current = erpPhotoUrl;
+
   const [terms, setTerms] = useState<TermOption[]>(() =>
     uid ? loadErpResourceCache<TermOption[]>(uid, 'terms')?.data ?? [] : []
   );
@@ -236,11 +246,13 @@ export default memo(function ErpDashboardScreen() {
         }
 
         const now = new Date();
-        const [ovRes, attRes, termsRes, updRes] = await Promise.all([
+        const shouldFetchPhoto = isRefresh || !erpPhotoRef.current;
+        const [ovRes, attRes, termsRes, updRes, photoRes] = await Promise.all([
           erpAPI.getOverview(isRefresh),
           erpAPI.getAttendance(isRefresh).catch(() => null),
           erpAPI.getTerms(false).catch(() => null),
           erpAPI.getUpdates(now.getMonth() + 1, now.getFullYear(), isRefresh).catch(() => null),
+          shouldFetchPhoto ? erpAPI.getProfilePhoto(isRefresh).catch(() => null) : Promise.resolve(null),
         ]);
 
         const ovData: OverviewPayload | null = ovRes?.overview ?? ovRes?.data?.overview ?? null;
@@ -267,6 +279,13 @@ export default memo(function ErpDashboardScreen() {
           const currentTerm = termsList.find((t) => t.isCurrent) || termsList[0];
           if (currentTerm) setSelectedTermId((prev) => prev || currentTerm.termId);
           if (uid) saveErpResourceCache(uid, 'terms', termsList);
+        }
+
+        const photoPayload = photoRes?.photo ?? null;
+        if (photoPayload) {
+          const nextPhoto = photoPayload.hasPhoto && photoPayload.photoDataUrl ? photoPayload.photoDataUrl : null;
+          setErpPhotoUrl(nextPhoto);
+          if (uid) saveErpResourceCache(uid, 'profile_photo', photoPayload);
         }
 
         const updates = updRes?.updates ?? null;
@@ -614,7 +633,7 @@ export default memo(function ErpDashboardScreen() {
                 semester={overview.student.semester}
                 batch={overview.student.batch}
                 email={cachedUser?.email ?? null}
-                photoUrl={cachedUser?.photoUrl ?? null}
+                photoUrl={erpPhotoUrl ?? overview.student.photoUrl ?? null}
                 onCopyEmail={handleCopyEmail}
               />
 

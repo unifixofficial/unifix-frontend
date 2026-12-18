@@ -1,4 +1,4 @@
-import React, { memo } from 'react';
+import React, { memo, useEffect, useState } from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '@/theme';
@@ -34,34 +34,46 @@ export const StudentIdentityCard = memo(function StudentIdentityCard({
   photoUrl,
   onCopyEmail,
 }: StudentIdentityCardProps) {
-  const { colors } = useAppTheme();
+  const { colors, theme } = useAppTheme();
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [photoUrl]);
+
+  const showPhoto = Boolean(photoUrl) && !imgError;
 
   return (
     <View
       style={[
         styles.card,
         {
-          backgroundColor: colors.idBg,
-          borderColor: colors.idBorder,
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
         },
+        theme.cardShadow,
       ]}
     >
-      <View style={[styles.topAccentBar, { backgroundColor: colors.idAccent }]} />
+      <View style={[styles.topAccentBar, { backgroundColor: colors.accent }]} />
 
       <View style={styles.topRow}>
         <View
           style={[
             styles.avatarWrap,
             {
-              backgroundColor: colors.idSurface,
-              borderColor: colors.accentBorder,
+              backgroundColor: colors.surfaceSubtle,
+              borderColor: showPhoto ? colors.accentBorder : colors.border,
             },
           ]}
         >
-          {photoUrl ? (
-            <Image source={{ uri: photoUrl }} style={styles.avatarImg} />
+          {showPhoto ? (
+            <Image
+              source={{ uri: photoUrl as string }}
+              style={styles.avatarImg}
+              onError={() => setImgError(true)}
+            />
           ) : (
-            <Text style={[styles.initials, { color: colors.idAccent }]}>
+            <Text style={[styles.initials, { color: colors.textSecondary }]}>
               {getInitials(name)}
             </Text>
           )}
@@ -69,58 +81,59 @@ export const StudentIdentityCard = memo(function StudentIdentityCard({
 
         <View style={styles.nameBlock}>
           <View style={styles.brandRow}>
-            <Text style={[styles.idLabel, { color: colors.idAccent }]}>
+            <Text style={[styles.idLabel, { color: colors.accent }]}>
               UNIFIX DIGITAL ID
             </Text>
             {!!rollNumber && (
-              <Text style={[styles.rollText, { color: colors.idMuted }]}>
+              <Text style={[styles.rollText, { color: colors.textSecondary }]}>
                 {rollNumber}
               </Text>
             )}
           </View>
-          <Text style={[styles.fullName, { color: colors.idText }]} numberOfLines={2}>
+          <Text style={[styles.fullName, { color: colors.text }]} numberOfLines={2}>
             {name || 'VCET Student'}
           </Text>
           {!!department && (
-            <Text style={[styles.program, { color: colors.idMuted }]} numberOfLines={1}>
+            <Text style={[styles.program, { color: colors.textSecondary }]} numberOfLines={1}>
               {department}
             </Text>
           )}
         </View>
       </View>
 
-      <View style={styles.grid}>
+      <View style={[styles.grid, { borderTopColor: colors.divider }]}>
         <View style={styles.gridCell}>
-          <Text style={[styles.cellLabel, { color: colors.idMuted }]}>DEPT</Text>
-          <Text style={[styles.cellValue, { color: colors.idText }]} numberOfLines={1}>
+          <Text style={[styles.cellLabel, { color: colors.textSecondary }]}>DEPT</Text>
+          <Text style={[styles.cellValue, { color: colors.text }]} numberOfLines={1}>
             {department ? department.split(' ')[0] : '—'}
           </Text>
         </View>
         <View style={styles.gridCell}>
-          <Text style={[styles.cellLabel, { color: colors.idMuted }]}>DIVISION</Text>
-          <Text style={[styles.cellValue, { color: colors.idText }]} numberOfLines={1}>
+          <Text style={[styles.cellLabel, { color: colors.textSecondary }]}>DIVISION</Text>
+          <Text style={[styles.cellValue, { color: colors.text }]} numberOfLines={1}>
             {division || '—'}
           </Text>
         </View>
         <View style={styles.gridCell}>
-          <Text style={[styles.cellLabel, { color: colors.idMuted }]}>SEMESTER</Text>
-          <Text style={[styles.cellValue, { color: colors.idText }]} numberOfLines={1}>
+          <Text style={[styles.cellLabel, { color: colors.textSecondary }]}>SEMESTER</Text>
+          <Text style={[styles.cellValue, { color: colors.text }]} numberOfLines={1}>
             {semester || '—'}
-          </Text>
-        </View>
-        <View style={styles.gridCell}>
-          <Text style={[styles.cellLabel, { color: colors.idMuted }]}>BATCH</Text>
-          <Text style={[styles.cellValue, { color: colors.idText }]} numberOfLines={1}>
-            {batch || '—'}
           </Text>
         </View>
       </View>
 
+      {!!batch && (
+        <View style={styles.batchRow}>
+          <Text style={[styles.cellLabel, { color: colors.textSecondary }]}>BATCH</Text>
+          <Text style={[styles.batchValue, { color: colors.text }]}>{batch}</Text>
+        </View>
+      )}
+
       {!!email && (
-        <View style={styles.footer}>
+        <View style={[styles.footer, { borderTopColor: colors.divider }]}>
           <View style={styles.emailRow}>
-            <Ionicons name="mail-outline" size={13} color={colors.idAccent} />
-            <Text style={[styles.emailText, { color: colors.idMuted }]} numberOfLines={1}>
+            <Ionicons name="mail-outline" size={13} color={colors.accent} />
+            <Text style={[styles.emailText, { color: colors.textSecondary }]} numberOfLines={1}>
               {email}
             </Text>
           </View>
@@ -138,7 +151,7 @@ export const StudentIdentityCard = memo(function StudentIdentityCard({
               accessibilityRole="button"
               accessibilityLabel="Copy email"
             >
-              <Text style={[styles.copyBtnText, { color: colors.idAccent }]}>Copy</Text>
+              <Text style={[styles.copyBtnText, { color: colors.accent }]}>Copy</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -221,7 +234,6 @@ const styles = StyleSheet.create({
     marginTop: 14,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.08)',
     gap: 8,
   },
   gridCell: {
@@ -238,11 +250,21 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginTop: 2,
   },
+  batchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 10,
+  },
+  batchValue: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    flexShrink: 1,
+  },
   footer: {
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.08)',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

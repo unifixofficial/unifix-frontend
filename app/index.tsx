@@ -21,8 +21,20 @@ function UnifixSplash() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
-      <Animated.View style={[styles.logoWrap, { opacity }]}>
-        <UniFiXLogo size={colors.isDark ? 188 : 164} variant="splash" />
+      <Animated.View
+        style={[
+          styles.logoWrap,
+          colors.isDark && {
+            backgroundColor: colors.white,
+            borderRadius: 28,
+            padding: 16,
+            borderWidth: 1,
+            borderColor: colors.border,
+          },
+          { opacity },
+        ]}
+      >
+        <UniFiXLogo size={164} variant="splash" />
       </Animated.View>
       <View style={styles.footer}>
         <Animated.Text style={[styles.from, { color: colors.textMuted, opacity }]}>from</Animated.Text>

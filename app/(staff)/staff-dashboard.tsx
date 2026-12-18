@@ -905,8 +905,8 @@ const BOTTOM_TABS = useMemo<{
           >
             <View style={s.topBar}>
               <View style={s.topBarLeft}>
-                <View style={[s.topBarLogoCircle, colors.isDark && s.topBarLogoCircleDark]}>
-                  <UniFiXLogo size={colors.isDark ? 34 : 32} />
+                <View style={s.topBarLogoCircle}>
+                  <UniFiXLogo size={32} />
                 </View>
                 <Text style={s.topBarTitle}>UniFiX</Text>
               </View>
@@ -1401,10 +1401,6 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
-  },
-  topBarLogoCircleDark: {
-    backgroundColor: "transparent",
-    borderWidth: 0,
   },
   topBarTitle: { fontSize: 18, fontWeight: "800", color: c.text },
   topBarRight: { flexDirection: "row", alignItems: "center", gap: 10 },
