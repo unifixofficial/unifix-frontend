@@ -48,7 +48,7 @@ const endExpiredSession = async (): Promise<void> => {
     try {
       const { router } = await import('expo-router');
       router.replace('/(auth)/login' as any);
-    } catch {}
+    } catch { }
   } finally {
     endingSession = false;
   }
@@ -541,6 +541,20 @@ export const erpAPI = {
       true,
       await erpHeaders()
     ),
+
+  getSubjectAttendanceLogs: async (subjectCode: string, termId?: string, refresh = false) => {
+    const qs = new URLSearchParams();
+    if (termId) qs.set('termId', termId);
+    if (refresh) qs.set('refresh', 'true');
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request(
+      'GET',
+      `/erp/attendance/logs/${encodeURIComponent(subjectCode)}${suffix}`,
+      undefined,
+      true,
+      await erpHeaders()
+    );
+  },
 
   getOverview: async (refresh = false) =>
     request(

@@ -19,7 +19,10 @@ import { AttendanceRecoveryCalculator } from '@/components/erp/AttendanceRecover
 import { AttendanceTrendChart } from '@/components/erp/AttendanceTrendChart';
 import { ErpStateView } from '@/components/erp/ErpStateView';
 import { SemesterSelector, type TermOption } from '@/components/erp/SemesterSelector';
-import { SubjectAttendanceCalendar } from '@/components/erp/SubjectAttendanceCalendar';
+import {
+  type DailyAttendanceLogMap,
+  SubjectAttendanceCalendar,
+} from '@/components/erp/SubjectAttendanceCalendar';
 import {
   inferSubjectType,
   type SubjectAttendanceItem,
@@ -99,6 +102,16 @@ export default memo(function ErpAttendanceScreen() {
   const [filterBy, setFilterBy] = useState<FilterKey>('all');
 
   const [calendarSubject, setCalendarSubject] = useState<SubjectAttendanceItem | null>(null);
+  const [calendarLogs, setCalendarLogs] = useState<DailyAttendanceLogMap | null>(null);
+  const [calendarMeta, setCalendarMeta] = useState<{
+    startDate?: string | null;
+    endDate?: string | null;
+  }>({});
+  const [loadingCalendarLogs, setLoadingCalendarLogs] = useState(false);
+  const [calendarLogsError, setCalendarLogsError] = useState<string | null>(null);
+  const logsCacheRef = useRef<
+    Map<string, { dailyLogs: DailyAttendanceLogMap; startDate?: string | null; endDate?: string | null }>
+  >(new Map());
   const [insightsOpen, setInsightsOpen] = useState(false);
   const [simAttend, setSimAttend] = useState(0);
   const [simMiss, setSimMiss] = useState(0);
@@ -195,6 +208,7 @@ export default memo(function ErpAttendanceScreen() {
         }
 
         if (isRefresh) {
+          logsCacheRef.current.clear();
           setToast({ visible: true, message: 'Attendance updated', type: 'success' });
         }
       } catch (err: any) {
@@ -225,6 +239,72 @@ export default memo(function ErpAttendanceScreen() {
   useEffect(() => {
     fetchAttendance(false);
   }, [fetchAttendance]);
+
+  const loadSubjectLogs = useCallback(
+    async (subject: SubjectAttendanceItem, forceRefresh = false) => {
+      if (!subject.code) {
+        setCalendarLogs(null);
+        setCalendarLogsError('Subject code unavailable for date-wise logs.');
+        return;
+      }
+      const cacheKey = `${selectedTermId || 'current'}:${subject.code.toUpperCase()}`;
+      if (!forceRefresh) {
+        const cached = logsCacheRef.current.get(cacheKey);
+        if (cached) {
+          setCalendarLogs(cached.dailyLogs);
+          setCalendarMeta({ startDate: cached.startDate, endDate: cached.endDate });
+          setCalendarLogsError(null);
+          setLoadingCalendarLogs(false);
+          return;
+        }
+      }
+
+      setLoadingCalendarLogs(true);
+      setCalendarLogsError(null);
+      setCalendarLogs(null);
+
+      try {
+        const res = await erpAPI.getSubjectAttendanceLogs(
+          subject.code,
+          selectedTermId,
+          forceRefresh
+        );
+        const logsPayload = res?.logs ?? res?.data?.logs ?? null;
+        if (!logsPayload || typeof logsPayload.dailyLogs !== 'object') {
+          setCalendarLogsError('Attendance logs are unavailable from VCET ERP.');
+          return;
+        }
+        const entry = {
+          dailyLogs: logsPayload.dailyLogs as DailyAttendanceLogMap,
+          startDate: logsPayload.semesterStartDate ?? null,
+          endDate: logsPayload.semesterEndDate ?? null,
+        };
+        logsCacheRef.current.set(cacheKey, entry);
+        setCalendarLogs(entry.dailyLogs);
+        setCalendarMeta({ startDate: entry.startDate, endDate: entry.endDate });
+      } catch (err: any) {
+        if (isErpSessionExpiredError(err)) {
+          clearErpLocalState();
+          await handleErpSessionExpired(
+            err?.code === 'ERP_CREDENTIALS_CHANGED' ? 'credentials_changed' : undefined
+          );
+          return;
+        }
+        setCalendarLogsError(err?.message || 'Unable to load lecture logs right now.');
+      } finally {
+        setLoadingCalendarLogs(false);
+      }
+    },
+    [handleErpSessionExpired, selectedTermId]
+  );
+
+  const handleOpenSubjectCalendar = useCallback(
+    (subject: SubjectAttendanceItem) => {
+      setCalendarSubject(subject);
+      void loadSubjectLogs(subject, false);
+    },
+    [loadSubjectLogs]
+  );
 
   const handleSelectTerm = useCallback(
     (term: TermOption) => {
@@ -542,7 +622,7 @@ export default memo(function ErpAttendanceScreen() {
               <SubjectAttendanceRow
                 item={item}
                 isLast={index === filteredSubjects.length - 1}
-                onPress={setCalendarSubject}
+                onPress={handleOpenSubjectCalendar}
               />
             </View>
           )}
@@ -600,9 +680,23 @@ export default memo(function ErpAttendanceScreen() {
       {/* Subject Calendar & Recovery Bottom Sheet */}
       <SubjectAttendanceCalendar
         subject={calendarSubject}
-        semesterStartDate={terms.find((t) => t.termId === selectedTermId)?.startDate}
-        semesterEndDate={terms.find((t) => t.termId === selectedTermId)?.endDate}
-        onClose={() => setCalendarSubject(null)}
+        semesterStartDate={
+          calendarMeta.startDate ?? terms.find((t) => t.termId === selectedTermId)?.startDate
+        }
+        semesterEndDate={
+          calendarMeta.endDate ?? terms.find((t) => t.termId === selectedTermId)?.endDate
+        }
+        dailyLogs={calendarLogs}
+        loadingLogs={loadingCalendarLogs}
+        logsError={calendarLogsError}
+        onRetryLogs={
+          calendarSubject ? () => void loadSubjectLogs(calendarSubject, true) : undefined
+        }
+        onClose={() => {
+          setCalendarSubject(null);
+          setCalendarLogs(null);
+          setCalendarLogsError(null);
+        }}
       />
 
       {/* Attendance Insights & Calculator Sheet */}

@@ -1,5 +1,6 @@
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Image,
   RefreshControl,
   ScrollView,
   StatusBar,
@@ -54,6 +55,14 @@ export default memo(function ErpProfileScreen() {
   const [profile, setProfile] = useState<ProfilePayload | null>(() =>
     uid ? loadErpResourceCache<ProfilePayload>(uid, 'profile')?.data ?? null : null
   );
+  const [photoUrl, setPhotoUrl] = useState<string | null>(() => {
+    const cachedPhoto = uid
+      ? loadErpResourceCache<{ hasPhoto: boolean; photoDataUrl: string | null }>(uid, 'profile_photo')?.data
+      : null;
+    return cachedPhoto?.hasPhoto && cachedPhoto?.photoDataUrl ? cachedPhoto.photoDataUrl : null;
+  });
+  const photoRef = useRef<string | null>(photoUrl);
+  photoRef.current = photoUrl;
   const profileRef = useRef<ProfilePayload | null>(profile);
   profileRef.current = profile;
   const [loading, setLoading] = useState(() => !profile);
@@ -67,11 +76,21 @@ export default memo(function ErpProfileScreen() {
       if (!isRefresh && !profileRef.current) setLoading(true);
       setError(null);
       try {
-        const res = await erpAPI.getProfile(isRefresh);
+        const shouldFetchPhoto = isRefresh || !photoRef.current;
+        const [res, photoRes] = await Promise.all([
+          erpAPI.getProfile(isRefresh),
+          shouldFetchPhoto ? erpAPI.getProfilePhoto(isRefresh).catch(() => null) : Promise.resolve(null),
+        ]);
         const nextProfile: ProfilePayload | null = res?.profile ?? null;
         if (nextProfile) {
           setProfile(nextProfile);
           if (uid) saveErpResourceCache(uid, 'profile', nextProfile);
+        }
+        const photoPayload = photoRes?.photo ?? null;
+        if (photoPayload) {
+          const nextPhoto = photoPayload.hasPhoto && photoPayload.photoDataUrl ? photoPayload.photoDataUrl : null;
+          setPhotoUrl(nextPhoto);
+          if (uid) saveErpResourceCache(uid, 'profile_photo', photoPayload);
         }
       } catch (err: any) {
         if (isErpSessionExpiredError(err)) {
@@ -223,12 +242,32 @@ export default memo(function ErpProfileScreen() {
                   { backgroundColor: palette.card, borderColor: palette.border, padding: 16 },
                 ]}
               >
-                <Text style={[styles.name, { color: palette.text }]}>
-                  {profile.name || 'VCET Student'}
-                </Text>
-                <Text style={[styles.institute, { color: palette.subtext }]}>
-                  {profile.instituteName}
-                </Text>
+                <View style={styles.identityRow}>
+                  {photoUrl ? (
+                    <Image
+                      source={{ uri: photoUrl }}
+                      style={[styles.avatar, { borderColor: palette.border }]}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View
+                      style={[
+                        styles.avatarPlaceholder,
+                        { backgroundColor: palette.accentSoft, borderColor: palette.accentBorder },
+                      ]}
+                    >
+                      <Ionicons name="person" size={24} color={palette.accent} />
+                    </View>
+                  )}
+                  <View style={styles.identityText}>
+                    <Text style={[styles.name, { color: palette.text }]}>
+                      {profile.name || 'VCET Student'}
+                    </Text>
+                    <Text style={[styles.institute, { color: palette.subtext }]}>
+                      {profile.instituteName}
+                    </Text>
+                  </View>
+                </View>
 
                 <View
                   style={[
@@ -353,6 +392,29 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     overflow: 'hidden',
+  },
+  identityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  avatar: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    borderWidth: 1,
+  },
+  avatarPlaceholder: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  identityText: {
+    flex: 1,
+    minWidth: 0,
   },
   name: {
     fontSize: 18,

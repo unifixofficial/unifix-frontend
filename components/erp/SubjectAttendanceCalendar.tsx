@@ -1,5 +1,5 @@
 import React, { memo, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ThemedBottomSheet } from '@/components/ui';
 import { useAppTheme } from '@/theme';
@@ -14,10 +14,13 @@ const MONTH_NAMES = [
 
 export type LectureAttendanceRecord = {
   id?: string;
+  date?: string;
   status: 'present' | 'absent';
   time?: string | null;
   type?: string | null;
+  sessionNo?: string | null;
   faculty?: string | null;
+  remark?: string | null;
   subjectCode?: string | null;
   subjectName?: string | null;
 };
@@ -61,12 +64,18 @@ export const SubjectAttendanceCalendar = memo(function SubjectAttendanceCalendar
   semesterStartDate,
   semesterEndDate,
   dailyLogs,
+  loadingLogs = false,
+  logsError = null,
+  onRetryLogs,
   onClose,
 }: {
   subject: SubjectAttendanceItem | null;
   semesterStartDate?: string | null;
   semesterEndDate?: string | null;
   dailyLogs?: DailyAttendanceLogMap | null;
+  loadingLogs?: boolean;
+  logsError?: string | null;
+  onRetryLogs?: () => void;
   onClose: () => void;
 }) {
   const { colors } = useAppTheme();
@@ -98,6 +107,31 @@ export const SubjectAttendanceCalendar = memo(function SubjectAttendanceCalendar
     const todayInView = init.year === today.year && init.month === today.month;
     setSelectedDateKey(todayInView ? today.key : null);
   }, [maxMonth, minMonth, subject, today.key, today.month, today.year]);
+
+  // Once dailyLogs arrive for a subject, if the current view month has no lectures,
+  // automatically jump to the most recent month that has recorded lectures.
+  useEffect(() => {
+    if (!subject || !dailyLogs) return;
+    const keys = Object.keys(dailyLogs).filter((k) => (dailyLogs[k]?.length ?? 0) > 0).sort();
+    if (keys.length === 0) return;
+    const currentPrefix = `${year}-${String(month + 1).padStart(2, '0')}-`;
+    const hasInCurrentMonth = keys.some((k) => k.startsWith(currentPrefix));
+    if (!hasInCurrentMonth) {
+      const latestKey = keys[keys.length - 1];
+      const parsed = parseDateKey(latestKey);
+      if (parsed) {
+        setYear(parsed.year);
+        setMonth(parsed.month);
+        setSelectedDateKey(latestKey);
+      }
+    } else if (!selectedDateKey) {
+      const monthKeys = keys.filter((k) => k.startsWith(currentPrefix));
+      if (monthKeys.length > 0) {
+        setSelectedDateKey(monthKeys[monthKeys.length - 1]);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dailyLogs, subject?.code]);
 
   const canGoPrev = !minMonth || compareMonth({ year, month }, minMonth) > 0;
   const canGoNext = !maxMonth || compareMonth({ year, month }, maxMonth) < 0;
@@ -196,7 +230,14 @@ export const SubjectAttendanceCalendar = memo(function SubjectAttendanceCalendar
 
         {/* Monthly Attendance Summary (strictly scoped to selected month) */}
         <View style={styles.summaryRow}>
-          {monthlySummary ? (
+          {loadingLogs ? (
+            <View style={styles.loadingRow}>
+              <ActivityIndicator size="small" color={colors.accent} />
+              <Text style={[styles.summaryHint, { color: colors.textSecondary }]}>
+                Loading lecture breakdown…
+              </Text>
+            </View>
+          ) : monthlySummary ? (
             <>
               <Text style={[styles.summaryText, { color: colors.textSecondary }]}>
                 <Text style={{ color: colors.success, fontWeight: '700' }}>{monthlySummary.present}</Text> Present
@@ -215,7 +256,7 @@ export const SubjectAttendanceCalendar = memo(function SubjectAttendanceCalendar
             </>
           ) : (
             <Text style={[styles.summaryHint, { color: colors.textTertiary }]}>
-              Monthly lecture breakdown unavailable from VCET ERP
+              {logsError || 'Monthly lecture breakdown unavailable from VCET ERP'}
             </Text>
           )}
         </View>
@@ -239,15 +280,21 @@ export const SubjectAttendanceCalendar = memo(function SubjectAttendanceCalendar
             const isSelected = selectedDateKey === dateKey;
             const isToday = today.key === dateKey;
             const records = dailyLogs ? dailyLogs[dateKey] ?? [] : null;
+            const isFuture = dateKey > today.key;
+            const outOfSemester =
+              (minMonth && compareMonth({ year, month }, minMonth) < 0) ||
+              (maxMonth && compareMonth({ year, month }, maxMonth) > 0);
 
             let dayState: 'unavailable' | 'none' | 'present' | 'absent' | 'mixed' = 'unavailable';
             if (records !== null) {
-              if (records.length === 0) {
-                dayState = 'none';
-              } else {
+              if (records.length > 0) {
                 const hasP = records.some((r) => r.status === 'present');
                 const hasA = records.some((r) => r.status === 'absent');
                 dayState = hasP && hasA ? 'mixed' : hasP ? 'present' : 'absent';
+              } else if (isFuture || outOfSemester) {
+                dayState = 'unavailable';
+              } else {
+                dayState = 'none';
               }
             }
 
@@ -258,6 +305,8 @@ export const SubjectAttendanceCalendar = memo(function SubjectAttendanceCalendar
                 ? colors.dangerSoft
                 : dayState === 'mixed'
                 ? colors.warningSoft
+                : dayState === 'none'
+                ? colors.surfaceSubtle
                 : 'transparent';
 
             const textColor =
@@ -279,8 +328,14 @@ export const SubjectAttendanceCalendar = memo(function SubjectAttendanceCalendar
                   style={[
                     styles.dayCell,
                     { backgroundColor: cellBg },
+                    dayState === 'unavailable' && {
+                      borderWidth: 1,
+                      borderStyle: 'dashed',
+                      borderColor: colors.borderSubtle,
+                    },
                     isSelected && {
                       borderWidth: 1.5,
+                      borderStyle: 'solid',
                       borderColor: colors.accent,
                     },
                   ]}
@@ -321,12 +376,24 @@ export const SubjectAttendanceCalendar = memo(function SubjectAttendanceCalendar
             <Text style={[styles.detailSub, { color: colors.textSecondary }]}>
               Select a date to view lecture details.
             </Text>
+          ) : loadingLogs ? (
+            <>
+              <Text style={[styles.detailTitle, { color: colors.text }]}>{selectedLabel}</Text>
+              <Text style={[styles.detailSub, { color: colors.textSecondary }]}>
+                Fetching lecture attendance records from VCET ERP…
+              </Text>
+            </>
           ) : !hasDailyLogs ? (
             <>
               <Text style={[styles.detailTitle, { color: colors.text }]}>{selectedLabel}</Text>
               <Text style={[styles.detailSub, { color: colors.textSecondary }]}>
-                Date-wise lecture logs are not exposed by the VCET ERP endpoints currently integrated. Semester cumulative totals are shown below.
+                {logsError || 'Attendance record unavailable for this date.'}
               </Text>
+              {onRetryLogs && (
+                <TouchableOpacity onPress={onRetryLogs} style={styles.retryBtn}>
+                  <Text style={[styles.retryText, { color: colors.accent }]}>Retry</Text>
+                </TouchableOpacity>
+              )}
             </>
           ) : selectedRecords && selectedRecords.length > 0 ? (
             <>
@@ -427,10 +494,30 @@ export const SubjectAttendanceCalendar = memo(function SubjectAttendanceCalendar
             <Text style={[styles.lgText, { color: colors.textSecondary }]}>Mixed</Text>
           </View>
           <View style={styles.legendItem}>
-            <View style={[styles.lgDot, { borderWidth: 1, borderColor: colors.textTertiary }]} />
-            <Text style={[styles.lgText, { color: colors.textSecondary }]}>
-              {hasDailyLogs ? 'No lecture' : 'Unavailable'}
-            </Text>
+            <View
+              style={[
+                styles.lgDot,
+                {
+                  backgroundColor: colors.surfaceSubtle,
+                  borderWidth: 1,
+                  borderColor: colors.divider,
+                },
+              ]}
+            />
+            <Text style={[styles.lgText, { color: colors.textSecondary }]}>No Class</Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View
+              style={[
+                styles.lgDot,
+                {
+                  borderWidth: 1,
+                  borderStyle: 'dashed',
+                  borderColor: colors.textTertiary,
+                },
+              ]}
+            />
+            <Text style={[styles.lgText, { color: colors.textSecondary }]}>Unavailable</Text>
           </View>
         </View>
       </View>
@@ -474,6 +561,19 @@ const styles = StyleSheet.create({
   summaryHint: {
     fontSize: 11.5,
     fontWeight: '500',
+  },
+  loadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  retryBtn: {
+    marginTop: 8,
+    alignSelf: 'flex-start',
+  },
+  retryText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   gridRow: {
     flexDirection: 'row',
