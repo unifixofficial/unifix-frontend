@@ -17,10 +17,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ConfirmModal from '@/components/ConfirmModal';
 import Toast from '@/components/Toast';
 import { ErpStateView } from '@/components/erp/ErpStateView';
-import {
-  AcademicQuickActions,
-  type QuickActionKey,
-} from '@/components/erp/AcademicQuickActions';
 import { AttendanceSummary } from '@/components/erp/AttendanceSummary';
 import { BulletinBoard } from '@/components/erp/BulletinBoard';
 import { decodeSafeText, type NoticeItem } from '@/components/erp/NoticeCard';
@@ -42,6 +38,7 @@ import {
   saveErpOverviewCache,
   saveErpResourceCache,
 } from '@/utils/erpCache';
+import { notifyErpScroll } from '@/utils/erpFabVisibility';
 import { openOrShareErpPdf, promptPdfRetry } from '@/utils/erpPdf';
 import {
   clearAllErpAuth,
@@ -66,6 +63,7 @@ type OverviewPayload = {
     latestSgpa: number | null;
     latestCgpa: number | null;
     latestResultExam: string | null;
+    latestResultDeclarationDate?: string | null;
     pendingAssignmentsCount: number;
     unreadAnnouncementsCount: number;
   };
@@ -77,6 +75,43 @@ type OverviewPayload = {
   }[];
   lastSyncedAt: string | null;
 };
+
+function isResultWithinSevenDaysIST(declarationDate?: string | null): boolean {
+  if (!declarationDate) return false;
+  const trimmed = declarationDate.trim();
+  let declaredDayIndex: number | null = null;
+
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
+  if (isoMatch) {
+    const y = Number(isoMatch[1]);
+    const m = Number(isoMatch[2]);
+    const d = Number(isoMatch[3]);
+    declaredDayIndex = Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+  } else {
+    const parsedMs = Date.parse(trimmed);
+    if (!Number.isNaN(parsedMs)) {
+      const istDeclared = new Date(parsedMs + 330 * 60 * 1000);
+      declaredDayIndex = Math.floor(
+        Date.UTC(
+          istDeclared.getUTCFullYear(),
+          istDeclared.getUTCMonth(),
+          istDeclared.getUTCDate()
+        ) / 86400000
+      );
+    }
+  }
+
+  if (declaredDayIndex === null) return false;
+
+  // Asia/Kolkata is fixed at UTC+05:30 (no DST).
+  const istNow = new Date(Date.now() + 330 * 60 * 1000);
+  const todayIstDayIndex = Math.floor(
+    Date.UTC(istNow.getUTCFullYear(), istNow.getUTCMonth(), istNow.getUTCDate()) / 86400000
+  );
+
+  const diffDays = todayIstDayIndex - declaredDayIndex;
+  return diffDays >= 0 && diffDays <= 7;
+}
 
 type CachedAttendanceSummary = {
   overall: {
@@ -90,7 +125,6 @@ type SheetState =
   | null
   | { type: 'notice'; notice: NoticeItem }
   | { type: 'allNotices' }
-  | { type: 'services' }
   | { type: 'notifications' }
   | { type: 'info'; title: string; body: string };
 
@@ -363,32 +397,6 @@ export default memo(function ErpDashboardScreen() {
     [handleErpSessionExpired, showToast]
   );
 
-  const handleQuickAction = useCallback(
-    (key: QuickActionKey) => {
-      switch (key) {
-        case 'attendance':
-          router.push('/(student)/erp-attendance' as any);
-          break;
-        case 'results':
-          router.push('/(student)/erp-results' as any);
-          break;
-        case 'assignments':
-          router.push('/(student)/erp-assignments' as any);
-          break;
-        case 'subjects':
-          router.push('/(student)/erp-subjects' as any);
-          break;
-        case 'fees':
-          router.push('/(student)/erp-fees' as any);
-          break;
-        case 'timetable':
-          router.push('/(student)/erp-timetable' as any);
-          break;
-      }
-    },
-    [router]
-  );
-
   const handleCopyEmail = useCallback(
     (email: string) => {
       try {
@@ -539,13 +547,14 @@ export default memo(function ErpDashboardScreen() {
       <ScrollView
         onScroll={(e) => {
           const y = e.nativeEvent.contentOffset.y;
+          notifyErpScroll(y);
           if (y > 8 && !scrolled) setScrolled(true);
           else if (y <= 8 && scrolled) setScrolled(false);
         }}
         scrollEventThrottle={32}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: Math.max(insets.bottom + 28, 36) },
+          { paddingBottom: Math.max(insets.bottom + 96, 108) },
         ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -605,81 +614,84 @@ export default memo(function ErpDashboardScreen() {
                 onOpenDetail={() => router.push('/(student)/erp-attendance' as any)}
               />
 
-              <AcademicQuickActions
-                onAction={handleQuickAction}
-                onViewAllServices={() => setSheet({ type: 'services' })}
-              />
-
-              {/* Academic Performance Card */}
-              <View
-                style={[
-                  styles.card,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: colors.border,
-                    borderRadius: theme.radii.lg,
-                  },
-                  theme.cardShadow,
-                ]}
-              >
-                <SectionHeader
-                  title="Academic Performance"
-                  actionLabel="View Results"
-                  onActionPress={() => router.push('/(student)/erp-results' as any)}
-                />
-                <View style={styles.perfRow}>
-                  <View
-                    style={[
-                      styles.perfItem,
-                      { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle },
-                    ]}
-                  >
-                    <Text style={[styles.perfLabel, { color: colors.textSecondary }]}>
-                      LATEST SGPA
-                    </Text>
-                    <Text style={[styles.perfVal, { color: colors.text }]}>
-                      {overview.metrics.latestSgpa !== null
-                        ? overview.metrics.latestSgpa.toFixed(2)
-                        : '—'}
-                    </Text>
-                  </View>
-                  <View
-                    style={[
-                      styles.perfItem,
-                      { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle },
-                    ]}
-                  >
-                    <Text style={[styles.perfLabel, { color: colors.textSecondary }]}>
-                      OVERALL CGPA
-                    </Text>
-                    <Text style={[styles.perfVal, { color: colors.text }]}>
-                      {overview.metrics.latestCgpa !== null
-                        ? overview.metrics.latestCgpa.toFixed(2)
-                        : '—'}
-                    </Text>
-                  </View>
-                  <View
-                    style={[
-                      styles.perfItem,
-                      { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle },
-                    ]}
-                  >
-                    <Text style={[styles.perfLabel, { color: colors.textSecondary }]}>
-                      RESULT STATUS
-                    </Text>
-                    {overview.metrics.latestSgpa !== null ? (
-                      <View style={styles.passRow}>
-                        <Ionicons name="checkmark-circle" size={14} color={colors.success} />
-                        <Text style={[styles.passText, { color: colors.success }]}>
-                          Published
-                        </Text>
-                      </View>
-                    ) : (
-                      <Text style={[styles.perfVal, { color: colors.textSecondary }]}>—</Text>
-                    )}
+              {/* Academic Performance Card (visible for 7 full calendar days IST after result declaration) */}
+              {overview.metrics.latestSgpa !== null &&
+                isResultWithinSevenDaysIST(overview.metrics.latestResultDeclarationDate) && (
+                <View
+                  style={[
+                    styles.card,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border,
+                      borderRadius: theme.radii.lg,
+                    },
+                    theme.cardShadow,
+                  ]}
+                >
+                  <SectionHeader
+                    title="Academic Performance"
+                    actionLabel="View Results"
+                    onActionPress={() => router.push('/(student)/erp-results' as any)}
+                  />
+                  <View style={styles.perfRow}>
+                    <View
+                      style={[
+                        styles.perfItem,
+                        { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle },
+                      ]}
+                    >
+                      <Text style={[styles.perfLabel, { color: colors.textSecondary }]}>
+                        LATEST SGPA
+                      </Text>
+                      <Text style={[styles.perfVal, { color: colors.text }]}>
+                        {overview.metrics.latestSgpa !== null
+                          ? overview.metrics.latestSgpa.toFixed(2)
+                          : '—'}
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.perfItem,
+                        { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle },
+                      ]}
+                    >
+                      <Text style={[styles.perfLabel, { color: colors.textSecondary }]}>
+                        OVERALL CGPA
+                      </Text>
+                      <Text style={[styles.perfVal, { color: colors.text }]}>
+                        {overview.metrics.latestCgpa !== null
+                          ? overview.metrics.latestCgpa.toFixed(2)
+                          : '—'}
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.perfItem,
+                        { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle },
+                      ]}
+                    >
+                      <Text style={[styles.perfLabel, { color: colors.textSecondary }]}>
+                        RESULT STATUS
+                      </Text>
+                      {overview.metrics.latestSgpa !== null ? (
+                        <View style={styles.passRow}>
+                          <Ionicons name="checkmark-circle" size={13} color={colors.success} />
+                          <Text
+                            style={[styles.passText, { color: colors.success }]}
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.8}
+                          >
+                            Published
+                          </Text>
+                        </View>
+                      ) : (
+                        <Text style={[styles.perfVal, { color: colors.textSecondary }]}>—</Text>
+                      )}
+                    </View>
                   </View>
                 </View>
-              </View>
+              )}
 
               {/* Upcoming Activities */}
               <View>
@@ -838,8 +850,6 @@ export default memo(function ErpDashboardScreen() {
             ? 'Notice Details'
             : sheet?.type === 'allNotices'
             ? 'All Notices'
-            : sheet?.type === 'services'
-            ? 'Academic Services'
             : sheet?.type === 'notifications'
             ? 'ERP Notifications'
             : sheet?.type === 'info'
@@ -996,64 +1006,6 @@ export default memo(function ErpDashboardScreen() {
           </View>
         )}
 
-        {sheet?.type === 'services' && (
-          <View style={{ gap: 8 }}>
-            <Text style={[styles.groupTitle, { color: colors.textSecondary }]}>ACADEMICS</Text>
-            {[
-              { label: 'Attendance Tracker', icon: 'calendar-outline', route: '/(student)/erp-attendance' },
-              { label: 'Class Timetable', icon: 'time-outline', route: '/(student)/erp-timetable' },
-              { label: 'Subjects, Credits & Syllabus', icon: 'book-outline', route: '/(student)/erp-subjects' },
-              { label: 'Assignments & Evaluations', icon: 'document-text-outline', route: '/(student)/erp-assignments' },
-            ].map((srv) => (
-              <TouchableOpacity
-                key={srv.route}
-                onPress={() => {
-                  setSheet(null);
-                  router.push(srv.route as any);
-                }}
-                style={[
-                  styles.serviceItem,
-                  { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle },
-                ]}
-              >
-                <View style={styles.serviceLeft}>
-                  <Ionicons name={srv.icon as any} size={17} color={colors.accent} />
-                  <Text style={[styles.serviceTitle, { color: colors.text }]}>{srv.label}</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={15} color={colors.textSecondary} />
-              </TouchableOpacity>
-            ))}
-
-            <Text style={[styles.groupTitle, { color: colors.textSecondary, marginTop: 10 }]}>
-              EXAMINATIONS & FEES
-            </Text>
-            {[
-              { label: 'Results & Grade Cards', icon: 'ribbon-outline', route: '/(student)/erp-results' },
-              { label: 'Fee Structure & Receipts', icon: 'receipt-outline', route: '/(student)/erp-fees' },
-              { label: 'Announcements & Calendar', icon: 'megaphone-outline', route: '/(student)/erp-updates' },
-              { label: 'Student ERP Profile', icon: 'person-outline', route: '/(student)/erp-profile' },
-            ].map((srv) => (
-              <TouchableOpacity
-                key={srv.route}
-                onPress={() => {
-                  setSheet(null);
-                  router.push(srv.route as any);
-                }}
-                style={[
-                  styles.serviceItem,
-                  { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle },
-                ]}
-              >
-                <View style={styles.serviceLeft}>
-                  <Ionicons name={srv.icon as any} size={17} color={colors.accent} />
-                  <Text style={[styles.serviceTitle, { color: colors.text }]}>{srv.label}</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={15} color={colors.textSecondary} />
-              </TouchableOpacity>
-            ))}
-          </View>
-        )}
-
         {sheet?.type === 'notifications' && (
           <View style={{ gap: 10 }}>
             {overallAttPct !== null && overallAttPct < 75 && (
@@ -1195,9 +1147,12 @@ const styles = StyleSheet.create({
   },
   perfItem: {
     flex: 1,
+    minWidth: 0,
     borderRadius: 10,
     borderWidth: 1,
-    padding: 10,
+    paddingHorizontal: 9,
+    paddingVertical: 10,
+    justifyContent: 'space-between',
   },
   perfLabel: {
     fontSize: 9.5,
@@ -1213,12 +1168,14 @@ const styles = StyleSheet.create({
   passRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    marginTop: 7,
+    gap: 3,
+    marginTop: 6,
+    minWidth: 0,
   },
   passText: {
-    fontSize: 12.5,
+    fontSize: 11.5,
     fontWeight: '700',
+    flexShrink: 1,
   },
   listCard: {
     borderWidth: 1,

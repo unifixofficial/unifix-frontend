@@ -22,19 +22,19 @@ export const SyncStatusIndicator = memo(function SyncStatusIndicator({
     state === 'syncing'
       ? colors.info
       : state === 'offline'
-      ? colors.warning
-      : state === 'error'
-      ? colors.danger
-      : colors.accent;
+        ? colors.warning
+        : state === 'error'
+          ? colors.danger
+          : colors.accent;
 
   const statusText =
     state === 'syncing'
       ? 'Syncing in background...'
       : state === 'offline'
-      ? 'Offline · Cached copy'
-      : state === 'error'
-      ? 'Sync failed · Showing cache'
-      : 'Cached · Up to date';
+        ? 'Offline · Cached copy'
+        : state === 'error'
+          ? 'Sync failed · Showing cache'
+          : 'Up to date';
 
   return (
     <View style={styles.container}>
