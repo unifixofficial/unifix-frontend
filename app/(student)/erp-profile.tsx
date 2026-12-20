@@ -134,27 +134,27 @@ export default memo(function ErpProfileScreen() {
 
   const enrollmentRows = profile
     ? [
-        { label: 'Roll Number', value: profile.rollNumber },
-        { label: 'GR / Student ID', value: profile.grNumber },
-        { label: 'University PRN', value: profile.universityPrn },
-        { label: 'Department', value: profile.department },
-        { label: 'Division', value: profile.division },
-        { label: 'Academic Batch', value: profile.batch },
-        { label: 'Current Semester', value: profile.semester },
-        { label: 'Passing Year', value: profile.passingYear },
-        { label: 'University', value: profile.universityName },
-      ].filter((r) => Boolean(r.value))
+      { label: 'Roll Number', value: profile.rollNumber },
+      { label: 'GR / Student ID', value: profile.grNumber },
+      { label: 'University PRN', value: profile.universityPrn },
+      { label: 'Department', value: profile.department },
+      { label: 'Division', value: profile.division },
+      { label: 'Academic Batch', value: profile.batch },
+      { label: 'Current Semester', value: profile.semester },
+      { label: 'Passing Year', value: profile.passingYear },
+      { label: 'University', value: profile.universityName },
+    ].filter((r) => Boolean(r.value))
     : [];
 
   const personalRows = profile
     ? [
-        { label: 'ERP Email', value: profile.email },
-        { label: 'Mobile', value: profile.mobile },
-        { label: 'Date of Birth', value: profile.dob },
-        { label: 'Gender', value: profile.gender },
-        { label: 'Blood Group', value: profile.bloodGroup },
-        { label: 'Category', value: profile.category },
-      ].filter((r) => Boolean(r.value))
+      { label: 'ERP Email', value: profile.email },
+      { label: 'Mobile', value: profile.mobile },
+      { label: 'Date of Birth', value: profile.dob },
+      { label: 'Gender', value: profile.gender },
+      { label: 'Blood Group', value: profile.bloodGroup },
+      { label: 'Category', value: profile.category },
+    ].filter((r) => Boolean(r.value))
     : [];
 
   return (
@@ -269,7 +269,7 @@ export default memo(function ErpProfileScreen() {
                   </View>
                 </View>
 
-                <View
+                {/* <View
                   style={[
                     styles.statusRow,
                     {
@@ -282,7 +282,7 @@ export default memo(function ErpProfileScreen() {
                   <Text style={[styles.statusText, { color: palette.accent }]}>
                     Connected to erp.vcet.edu.in (Read-only session)
                   </Text>
-                </View>
+                </View> */}
               </View>
 
               {/* Enrollment Details */}

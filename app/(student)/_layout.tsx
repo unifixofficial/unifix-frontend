@@ -20,6 +20,7 @@ export default function StudentLayout() {
         <Stack.Screen name="erp-syllabus" />
         <Stack.Screen name="erp-results" />
         <Stack.Screen name="erp-assignments" />
+        <Stack.Screen name="erp-quizzes" />
         <Stack.Screen name="erp-timetable" />
         <Stack.Screen name="erp-fees" />
         <Stack.Screen name="erp-updates" />

@@ -66,13 +66,20 @@ type OverviewPayload = {
     latestResultDeclarationDate?: string | null;
     pendingAssignmentsCount: number;
   };
-  upcomingAssignments: {
-    id: string;
-    title: string;
-    subjectName: string;
-    toDate: string | null;
-  }[];
   lastSyncedAt: string | null;
+};
+
+type DashboardCalendarEvent = {
+  id: string;
+  title: string;
+  startDate: string | null;
+  endDate: string | null;
+  category: 'holiday' | 'weekly_off' | 'academic';
+};
+
+type UpcomingEventItem = DashboardCalendarEvent & {
+  displayDate: string;
+  categoryLabel: string;
 };
 
 function isResultWithinSevenDaysIST(declarationDate?: string | null): boolean {
@@ -110,6 +117,47 @@ function isResultWithinSevenDaysIST(declarationDate?: string | null): boolean {
 
   const diffDays = todayIstDayIndex - declaredDayIndex;
   return diffDays >= 0 && diffDays <= 7;
+}
+
+function getTodayIstParts() {
+  const istNow = new Date(Date.now() + 330 * 60 * 1000);
+  const year = istNow.getUTCFullYear();
+  const month = istNow.getUTCMonth() + 1;
+  const day = istNow.getUTCDate();
+  const key = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  return { year, month, day, key };
+}
+
+function getEventCategoryLabel(ev: DashboardCalendarEvent): string {
+  if (ev.category === 'holiday') return 'Campus Holiday';
+  const lower = (ev.title || '').toLowerCase();
+  if (lower.includes('exam') || lower.includes('viva') || lower.includes('practical') || lower.includes('test')) {
+    return 'Examination';
+  }
+  return 'Academic Event';
+}
+
+function extractUpcomingEventsIST(rawEvents: DashboardCalendarEvent[]): UpcomingEventItem[] {
+  const { key: todayKey } = getTodayIstParts();
+  return rawEvents
+    .filter((ev) => {
+      if (!ev || !ev.startDate) return false;
+      if (ev.category === 'weekly_off' || /weekly\s*off|week\s*off/i.test(ev.title || '')) {
+        return false;
+      }
+      const endDate = ev.endDate || ev.startDate;
+      return endDate >= todayKey;
+    })
+    .map((ev) => ({
+      ...ev,
+      displayDate: ev.startDate! < todayKey ? todayKey : ev.startDate!,
+      categoryLabel: getEventCategoryLabel(ev),
+    }))
+    .sort((a, b) => {
+      if (a.displayDate !== b.displayDate) return a.displayDate.localeCompare(b.displayDate);
+      return a.title.localeCompare(b.title);
+    })
+    .slice(0, 3);
 }
 
 type CachedAttendanceSummary = {
@@ -190,6 +238,15 @@ export default memo(function ErpDashboardScreen() {
     uid ? loadErpResourceCache<TermOption[]>(uid, 'terms')?.data ?? [] : []
   );
   const [selectedTermId, setSelectedTermId] = useState<string | undefined>(undefined);
+  const [upcomingEvents, setUpcomingEvents] = useState<UpcomingEventItem[]>(() => {
+    if (!uid) return [];
+    const { year, month } = getTodayIstParts();
+    const cachedCal = loadErpResourceCache<{ events?: DashboardCalendarEvent[] }>(
+      uid,
+      `calendar_v3:${year}-${month}`
+    )?.data;
+    return Array.isArray(cachedCal?.events) ? extractUpcomingEventsIST(cachedCal.events) : [];
+  });
   const [notices, setNotices] = useState<NoticeItem[]>(() => {
     const cachedBulletin = uid
       ? loadErpResourceCache<{ posts?: NoticeItem[] }>(uid, 'bulletin:30:0')?.data
@@ -263,11 +320,13 @@ export default memo(function ErpDashboardScreen() {
         }
 
         const shouldFetchPhoto = isRefresh || !erpPhotoRef.current;
+        const { year: istYear, month: istMonth } = getTodayIstParts();
         setBulletinError(null);
-        const [ovRes, attRes, termsRes, bulletinRes, photoRes] = await Promise.all([
+        const [ovRes, attRes, termsRes, calRes, bulletinRes, photoRes] = await Promise.all([
           erpAPI.getOverview(isRefresh),
           erpAPI.getAttendance(isRefresh).catch(() => null),
           erpAPI.getTerms(false).catch(() => null),
+          erpAPI.getUpdates(istMonth, istYear, isRefresh).catch(() => null),
           erpAPI.getBulletinBoard(30, 0, isRefresh).catch((e) => ({ __err: e })),
           shouldFetchPhoto ? erpAPI.getProfilePhoto(isRefresh).catch(() => null) : Promise.resolve(null),
         ]);
@@ -303,6 +362,14 @@ export default memo(function ErpDashboardScreen() {
           const nextPhoto = photoPayload.hasPhoto && photoPayload.photoDataUrl ? photoPayload.photoDataUrl : null;
           setErpPhotoUrl(nextPhoto);
           if (uid) saveErpResourceCache(uid, 'profile_photo_v2', photoPayload);
+        }
+
+        const calPayload = calRes?.updates ?? null;
+        if (calPayload && Array.isArray(calPayload.events)) {
+          setUpcomingEvents(extractUpcomingEventsIST(calPayload.events));
+          if (uid) {
+            saveErpResourceCache(uid, `calendar_v3:${istYear}-${istMonth}`, calPayload);
+          }
         }
 
         if (bulletinRes && (bulletinRes as any).__err) {
@@ -691,23 +758,23 @@ export default memo(function ErpDashboardScreen() {
                 </View>
               )}
 
-              {/* Upcoming Activities */}
+              {/* Upcoming Events */}
               <View>
                 <SectionHeader
-                  title="Upcoming Activities"
+                  title="Upcoming Events"
                   actionLabel="Calendar"
                   onActionPress={() => router.push('/(student)/erp-updates' as any)}
                 />
-                {overview.upcomingAssignments.length === 0 ? (
+                {upcomingEvents.length === 0 ? (
                   <View
                     style={[
                       styles.emptyMini,
                       { backgroundColor: colors.surface, borderColor: colors.border },
                     ]}
                   >
-                    <Ionicons name="checkmark-done-outline" size={20} color={colors.accent} />
+                    <Ionicons name="calendar-outline" size={20} color={colors.accent} />
                     <Text style={[styles.emptyMiniText, { color: colors.textSecondary }]}>
-                      No pending assignments or upcoming deadlines right now.
+                      No upcoming campus events
                     </Text>
                   </View>
                 ) : (
@@ -721,24 +788,27 @@ export default memo(function ErpDashboardScreen() {
                       },
                     ]}
                   >
-                    {overview.upcomingAssignments.map((item, idx) => {
-                      const badge = parseBadgeDate(item.toDate);
+                    {upcomingEvents.map((ev, idx) => {
+                      const badge = parseBadgeDate(ev.displayDate);
+                      const isHoliday = ev.category === 'holiday';
                       return (
                         <TouchableOpacity
-                          key={`${item.id}-${idx}`}
+                          key={`${ev.id}-${ev.displayDate}-${idx}`}
                           onPress={() =>
                             setSheet({
                               type: 'info',
-                              title: item.title,
-                              body: `${item.subjectName ? `${item.subjectName} · ` : ''}${
-                                item.toDate ? `Due ${item.toDate}` : 'Deadline pending on VCET ERP'
+                              title: ev.title,
+                              body: `${ev.categoryLabel} · ${
+                                ev.endDate && ev.endDate !== ev.startDate
+                                  ? `${ev.startDate} to ${ev.endDate}`
+                                  : ev.displayDate
                               }`,
                             })
                           }
                           activeOpacity={0.78}
                           style={[
                             styles.activityRow,
-                            idx < overview.upcomingAssignments.length - 1 && {
+                            idx < upcomingEvents.length - 1 && {
                               borderBottomWidth: 1,
                               borderBottomColor: colors.borderSubtle,
                             },
@@ -757,15 +827,26 @@ export default memo(function ErpDashboardScreen() {
                           </View>
                           <View style={{ flex: 1, minWidth: 0 }}>
                             <Text style={[styles.activityTitle, { color: colors.text }]} numberOfLines={1}>
-                              {item.title}
+                              {ev.title}
                             </Text>
                             <Text style={[styles.activityMeta, { color: colors.textSecondary }]} numberOfLines={1}>
-                              {item.subjectName || 'Evaluation'}
-                              {item.toDate ? ` · Due ${item.toDate}` : ''}
+                              {ev.categoryLabel}
                             </Text>
                           </View>
-                          <View style={[styles.tagPill, { backgroundColor: colors.warningSoft }]}>
-                            <Text style={[styles.tagText, { color: colors.warning }]}>Due</Text>
+                          <View
+                            style={[
+                              styles.tagPill,
+                              { backgroundColor: isHoliday ? colors.warningSoft : colors.accentSoftBg },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.tagText,
+                                { color: isHoliday ? colors.warning : colors.accent },
+                              ]}
+                            >
+                              {isHoliday ? 'Holiday' : ev.categoryLabel === 'Examination' ? 'Exam' : 'Event'}
+                            </Text>
                           </View>
                         </TouchableOpacity>
                       );

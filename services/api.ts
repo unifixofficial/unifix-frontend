@@ -620,6 +620,14 @@ export const erpAPI = {
     return request('GET', `/erp/assignments${suffix}`, undefined, true, await erpHeaders());
   },
 
+  getQuizzes: async (termId?: string, refresh = false) => {
+    const qs = new URLSearchParams();
+    if (termId) qs.set('termId', termId);
+    if (refresh) qs.set('refresh', 'true');
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request('GET', `/erp/quizzes${suffix}`, undefined, true, await erpHeaders());
+  },
+
   getFees: async (refresh = false) =>
     request(
       'GET',

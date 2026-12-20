@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Skeleton } from 'moti/skeleton';
 import { ErpHeader } from '@/components/erp/ErpHeader';
@@ -106,6 +107,7 @@ const AssignmentCard = memo(function AssignmentCard({
 
 export default memo(function ErpAssignmentsScreen() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const palette = useErpTheme();
   const { handleBack, handleErpSessionExpired } = useErpScreenGuard();
 
@@ -210,6 +212,12 @@ export default memo(function ErpAssignmentsScreen() {
         title="Assessments"
         subtitle="Deadlines & submission status"
         onBack={handleBack}
+        rightAction={{
+          label: 'Quizzes',
+          icon: 'help-circle-outline',
+          onPress: () => router.push('/(student)/erp-quizzes' as any),
+          accessibilityLabel: 'Open Quizzes',
+        }}
       />
 
       {terms.length > 0 && (
