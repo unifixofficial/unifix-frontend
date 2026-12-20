@@ -4,6 +4,7 @@ import * as ImagePicker from "expo-image-picker";
 import React, { memo, useCallback, useMemo, useState } from "react";
 import { ThemeColors, useAppTheme } from "@/theme";
 import AttachmentPickerModal from "@/components/AttachmentPickerModal";
+import { PosterAvatar } from "@/components/PosterAvatar";
 
 import {
   ActivityIndicator,
@@ -34,6 +35,7 @@ type LostItem = {
   collectLocation: string;
   photoUrl: string | null;
   postedByName: string;
+  postedByPhoto?: string | null;
   createdAt: any;
   status: string;
   isMyPost: boolean;
@@ -68,8 +70,10 @@ type LostReport = {
     name?: string;
     role?: string;
     department?: string;
+    profilePhoto?: string | null;
   };
   postedByName?: string;
+  postedByPhoto?: string | null;
   postedAt: any;
   status: string;
   isMyPost: boolean;
@@ -593,12 +597,11 @@ await lostFoundAPI.postItem({
               {userLostReports.map((item) => (
                 <View key={item.id} style={s.lfCard}>
                   <View style={s.lfCardHeader}>
-                    <View style={s.lfAvatar}>
-                      <Text style={s.lfAvatarText}>
-                        {(item.postedBy?.name ||
-                          item.postedByName)?.[0]?.toUpperCase() ?? "?"}
-                      </Text>
-                    </View>
+                    <PosterAvatar
+                      photoUrl={item.postedByPhoto ?? item.postedBy?.profilePhoto}
+                      name={item.postedBy?.name || item.postedByName}
+                      size={36}
+                    />
                     <View style={{ flex: 1 }}>
                       <Text style={s.lfPosterName}>
                         {item.postedBy?.name || item.postedByName}
@@ -797,12 +800,11 @@ await lostFoundAPI.postItem({
             (lostReports ?? []).map((item) => (
               <View key={item.id} style={s.lfCard}>
                 <View style={s.lfCardHeader}>
-                  <View style={s.lfAvatar}>
-                    <Text style={s.lfAvatarText}>
-                      {(item.postedBy?.name ||
-                        item.postedByName)?.[0]?.toUpperCase() ?? "?"}
-                    </Text>
-                  </View>
+                  <PosterAvatar
+                    photoUrl={item.postedByPhoto ?? item.postedBy?.profilePhoto}
+                    name={item.postedBy?.name || item.postedByName}
+                    size={36}
+                  />
                   <View style={{ flex: 1 }}>
                     <Text style={s.lfPosterName}>
                       {item.postedBy?.name || item.postedByName}
@@ -910,11 +912,11 @@ await lostFoundAPI.postItem({
               return (
                 <View key={item.id} style={s.lfCard}>
                   <View style={s.lfCardHeader}>
-                    <View style={s.lfAvatar}>
-                      <Text style={s.lfAvatarText}>
-                        {item.postedByName?.[0]?.toUpperCase() ?? "?"}
-                      </Text>
-                    </View>
+                    <PosterAvatar
+                      photoUrl={item.postedByPhoto}
+                      name={item.postedByName}
+                      size={36}
+                    />
                     <View style={{ flex: 1 }}>
                       <Text style={s.lfPosterName}>{item.postedByName}</Text>
                       <Text style={s.lfPosterTime}>

@@ -152,6 +152,7 @@ const initLostFoundTablesInline = async (db: SQLite.SQLiteDatabase): Promise<voi
       postedBy TEXT,
       postedByName TEXT,
       postedByRole TEXT,
+      postedByPhoto TEXT,
       status TEXT,
       handedToName TEXT,
       handedAt INTEGER,
@@ -173,6 +174,7 @@ const initLostFoundTablesInline = async (db: SQLite.SQLiteDatabase): Promise<voi
       postedByUid TEXT,
       postedByName TEXT,
       postedByRole TEXT,
+      postedByPhoto TEXT,
       postedAt INTEGER,
       status TEXT,
       isMyPost INTEGER DEFAULT 0
@@ -196,6 +198,14 @@ const initLostFoundTablesInline = async (db: SQLite.SQLiteDatabase): Promise<voi
   await db.execAsync(`CREATE INDEX IF NOT EXISTS idx_lostfound_status ON lostfound_items (status, updatedAt);`);
   await db.execAsync(`CREATE INDEX IF NOT EXISTS idx_lostfound_postedBy ON lostfound_items (postedBy);`);
   await db.execAsync(`CREATE INDEX IF NOT EXISTS idx_lostreports_status ON lost_reports (status, postedAt);`);
+
+  for (const table of ['lostfound_items', 'lost_reports'] as const) {
+    const info = await db.getAllAsync<{ name: string }>(`PRAGMA table_info(${table});`);
+    const existing = new Set(info.map((c) => c.name));
+    if (!existing.has('postedByPhoto')) {
+      await db.execAsync(`ALTER TABLE ${table} ADD COLUMN postedByPhoto TEXT;`);
+    }
+  }
 };
 
 export const resetDb = async (): Promise<void> => {

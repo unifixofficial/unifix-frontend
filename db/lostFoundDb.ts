@@ -12,6 +12,7 @@ export type LocalLostFoundItem = {
   postedBy?: string;
   postedByName?: string;
   postedByRole?: string;
+  postedByPhoto?: string | null;
   status?: string;
   handedToName?: string | null;
   handedAt?: any;
@@ -32,6 +33,7 @@ export type LocalLostReport = {
   postedByUid?: string;
   postedByName?: string;
   postedByRole?: string;
+  postedByPhoto?: string | null;
   postedAt?: any;
   status?: string;
   isMyPost?: boolean;
@@ -73,15 +75,16 @@ export const upsertLostFoundItems = async (items: LocalLostFoundItem[]): Promise
     await db.runAsync(
   `INSERT INTO lostfound_items
         (id, itemName, category, description, roomNumber, roomLabel, collectLocation,
-        photoUrl, postedBy, postedByName, postedByRole, status, handedToName,
+        photoUrl, postedBy, postedByName, postedByRole, postedByPhoto, status, handedToName,
         handedAt, createdAt, updatedAt, isMyPost)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
        ON CONFLICT(id) DO UPDATE SET
         itemName=excluded.itemName, category=excluded.category,
         description=excluded.description, roomNumber=excluded.roomNumber,
         roomLabel=excluded.roomLabel, collectLocation=excluded.collectLocation,
         photoUrl=excluded.photoUrl, postedBy=excluded.postedBy,
         postedByName=excluded.postedByName, postedByRole=excluded.postedByRole,
+        postedByPhoto=excluded.postedByPhoto,
         status=excluded.status, handedToName=excluded.handedToName,
         handedAt=excluded.handedAt, createdAt=excluded.createdAt,
         updatedAt=excluded.updatedAt,
@@ -90,7 +93,7 @@ export const upsertLostFoundItems = async (items: LocalLostFoundItem[]): Promise
         i.id, i.itemName ?? null, i.category ?? null, i.description ?? null,
         i.roomNumber ?? null, i.roomLabel ?? null, i.collectLocation ?? null,
         i.photoUrl ?? null, i.postedBy ?? null, i.postedByName ?? null,
-        i.postedByRole ?? null, i.status ?? null, i.handedToName ?? null,
+        i.postedByRole ?? null, i.postedByPhoto ?? null, i.status ?? null, i.handedToName ?? null,
         toSeconds(i.handedAt), toSeconds(i.createdAt), toSeconds(i.updatedAt),
         i.isMyPost ? 1 : 0,
       ]
@@ -109,8 +112,8 @@ export const upsertLostReports = async (reports: LocalLostReport[]): Promise<voi
     await db.runAsync(
       `INSERT OR REPLACE INTO lost_reports
         (id, itemName, category, description, locationLost, dateLost, howToReach,
-        images, postedByUid, postedByName, postedByRole, postedAt, status, isMyPost)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        images, postedByUid, postedByName, postedByRole, postedByPhoto, postedAt, status, isMyPost)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         r.id, r.itemName ?? null, r.category ?? null, r.description ?? null,
         r.locationLost ?? null, r.dateLost ?? null, r.howToReach ?? null,
@@ -118,6 +121,7 @@ export const upsertLostReports = async (reports: LocalLostReport[]): Promise<voi
         (r.postedByUid ?? (r as any).postedBy?.uid ?? null),
         (r.postedByName ?? (r as any).postedBy?.name ?? null),
         (r.postedByRole ?? (r as any).postedBy?.role ?? null),
+        (r.postedByPhoto ?? (r as any).postedBy?.profilePhoto ?? null),
         toSeconds(r.postedAt), r.status ?? null, r.isMyPost ? 1 : 0,
       ]
     );

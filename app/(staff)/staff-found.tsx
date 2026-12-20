@@ -7,6 +7,7 @@ import { useRouter } from "expo-router";
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ThemeColors, useAppTheme } from "@/theme";
 import AttachmentPickerModal from "@/components/AttachmentPickerModal";
+import { PosterAvatar } from "@/components/PosterAvatar";
 import {
   ActivityIndicator,
   Animated,
@@ -44,6 +45,7 @@ type LostItem = {
   collectLocation: string;
   photoUrl?: string | null;
   postedByName: string;
+  postedByPhoto?: string | null;
   createdAt: any;
   status: string;
   isMyPost: boolean;
@@ -444,9 +446,11 @@ return () => {};
     return (
       <View key={item.id} style={s.lfCard}>
         <View style={s.lfCardHeader}>
-          <View style={s.lfAvatar}>
-            <Text style={s.lfAvatarText}>{item.postedByName?.[0]?.toUpperCase() ?? "?"}</Text>
-          </View>
+          <PosterAvatar
+            photoUrl={item.postedByPhoto}
+            name={item.postedByName}
+            size={38}
+          />
           <View style={{ flex: 1 }}>
             <Text style={s.lfPosterName}>{item.postedByName}</Text>
             <Text style={s.lfPosterTime}>{formatAgo(item.createdAt)}</Text>
