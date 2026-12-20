@@ -414,18 +414,10 @@ export default memo(function ErpDashboardScreen() {
           router.push('/(student)/erp-fees' as any);
           break;
         case 'timetable':
-          setSheet({
-            type: 'info',
-            title: 'Timetable',
-            body: 'Daily lecture schedules are not exposed by the VCET JUNO ERP endpoints currently integrated. Check the Bulletin Board or Subjects list for faculty details.',
-          });
+          router.push('/(student)/erp-timetable' as any);
           break;
         case 'hallTickets':
-          setSheet({
-            type: 'info',
-            title: 'Hall Tickets',
-            body: 'Examination hall ticket downloads are not currently exposed by the student ERP adapter. Examination dates and results remain available under Results.',
-          });
+          router.push('/(student)/erp-hall-tickets' as any);
           break;
       }
     },
@@ -950,6 +942,7 @@ export default memo(function ErpDashboardScreen() {
             <Text style={[styles.groupTitle, { color: colors.textSecondary }]}>ACADEMICS</Text>
             {[
               { label: 'Attendance Tracker', icon: 'calendar-outline', route: '/(student)/erp-attendance' },
+              { label: 'Class Timetable', icon: 'time-outline', route: '/(student)/erp-timetable' },
               { label: 'Subjects, Credits & Syllabus', icon: 'book-outline', route: '/(student)/erp-subjects' },
               { label: 'Assignments & Evaluations', icon: 'document-text-outline', route: '/(student)/erp-assignments' },
             ].map((srv) => (
@@ -977,6 +970,8 @@ export default memo(function ErpDashboardScreen() {
             </Text>
             {[
               { label: 'Results & Grade Cards', icon: 'ribbon-outline', route: '/(student)/erp-results' },
+              { label: 'Hall Tickets', icon: 'ticket-outline', route: '/(student)/erp-hall-tickets' },
+              { label: 'Academic Documents', icon: 'folder-open-outline', route: '/(student)/erp-documents' },
               { label: 'Fee Structure & Receipts', icon: 'receipt-outline', route: '/(student)/erp-fees' },
               { label: 'Announcements & Calendar', icon: 'megaphone-outline', route: '/(student)/erp-updates' },
               { label: 'Student ERP Profile', icon: 'person-outline', route: '/(student)/erp-profile' },

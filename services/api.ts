@@ -664,6 +664,83 @@ export const erpAPI = {
       await erpHeaders()
     ),
 
+  getDocuments: async (categoryId = '0', refresh = false) => {
+    const qs = new URLSearchParams();
+    if (categoryId && categoryId !== '0') qs.set('categoryId', categoryId);
+    if (refresh) qs.set('refresh', 'true');
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request('GET', `/erp/documents${suffix}`, undefined, true, await erpHeaders());
+  },
+
+  getDocumentDownloadAuthContext: async (params: {
+    source: 'dms' | 'office';
+    id: string;
+    type?: string;
+    name?: string;
+  }) => {
+    const token = await getToken();
+    const sessionId = await getErpSessionId();
+    const qs = new URLSearchParams({
+      source: params.source,
+      id: params.id,
+    });
+    if (params.type) qs.set('type', params.type);
+    if (params.name) qs.set('name', params.name);
+    return {
+      url: `${BASE_URL}/erp/documents/download?${qs.toString()}`,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(sessionId ? { 'x-erp-session': sessionId } : {}),
+      },
+    };
+  },
+
+  getHallTickets: async (examScheduleId?: string, refresh = false) => {
+    const qs = new URLSearchParams();
+    if (examScheduleId) qs.set('examScheduleId', examScheduleId);
+    if (refresh) qs.set('refresh', 'true');
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request('GET', `/erp/hall-tickets${suffix}`, undefined, true, await erpHeaders());
+  },
+
+  getHallTicketPdfAuthContext: async (params: {
+    examScheduleId: string;
+    examScheduleSyllabusId: string;
+    semesterId: string;
+    isHandicapExam?: boolean;
+  }) => {
+    const token = await getToken();
+    const sessionId = await getErpSessionId();
+    const qs = new URLSearchParams({
+      examScheduleId: params.examScheduleId,
+      examScheduleSyllabusId: params.examScheduleSyllabusId,
+      semesterId: params.semesterId,
+    });
+    if (params.isHandicapExam) qs.set('isHandicapExam', 'true');
+    return {
+      url: `${BASE_URL}/erp/hall-tickets/pdf?${qs.toString()}`,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(sessionId ? { 'x-erp-session': sessionId } : {}),
+      },
+    };
+  },
+
+  getTimetable: async (params?: {
+    termId?: string;
+    startDate?: string;
+    endDate?: string;
+    refresh?: boolean;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.termId) qs.set('termId', params.termId);
+    if (params?.startDate) qs.set('startDate', params.startDate);
+    if (params?.endDate) qs.set('endDate', params.endDate);
+    if (params?.refresh) qs.set('refresh', 'true');
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request('GET', `/erp/timetable${suffix}`, undefined, true, await erpHeaders());
+  },
+
   logout: async () =>
     request('POST', '/erp/auth/logout', {}, true, await erpHeaders()),
 };

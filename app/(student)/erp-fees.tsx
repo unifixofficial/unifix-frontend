@@ -1,7 +1,6 @@
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Platform,
   RefreshControl,
   ScrollView,
   StatusBar,
@@ -21,6 +20,7 @@ import { useErpScreenGuard } from '@/hooks/useErpScreenGuard';
 import { erpAPI, isErpSessionExpiredError } from '@/services/api';
 import { loadUserCache } from '@/utils/cache';
 import { loadErpResourceCache, saveErpResourceCache } from '@/utils/erpCache';
+import { ErpPdfMode, openOrShareErpPdf, promptPdfRetry } from '@/utils/erpPdf';
 
 type FeeStructure = {
   feeItemId: string;
@@ -91,6 +91,7 @@ export default memo(function ErpFeesScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [downloadingBillId, setDownloadingBillId] = useState<string | null>(null);
+  const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
   const [toast, setToast] = useState<{
     visible: boolean;
     message: string;
@@ -144,78 +145,21 @@ export default memo(function ErpFeesScreen() {
   }, [loadData]);
 
   const handleOpenReceipt = useCallback(
-    async (bill: FeeReceipt) => {
+    async (bill: FeeReceipt, mode: ErpPdfMode = 'view') => {
       if (downloadingBillId) return;
-      setDownloadingBillId(bill.studentBillId);
+      setDownloadingBillId(`${bill.studentBillId}:${mode}`);
+      setDownloadProgress(0);
       try {
-        let { url, headers } = await erpAPI.getReceiptAuthContext(bill.studentBillId);
-
-        if (Platform.OS === 'web') {
-          let res = await fetch(url, { headers });
-          if (res.status === 401) {
-            await erpAPI.renewSession();
-            ({ url, headers } = await erpAPI.getReceiptAuthContext(bill.studentBillId));
-            res = await fetch(url, { headers });
-          }
-          if (!res.ok) {
-            if (res.status === 401) {
-              await handleErpSessionExpired();
-              return;
-            }
-            throw new Error('Unable to download receipt PDF.');
-          }
-          const blob = await res.blob();
-          const objUrl = URL.createObjectURL(blob);
-          if (typeof window !== 'undefined') window.open(objUrl, '_blank');
-          return;
-        }
-
-        let ReactNativeBlobUtil: any;
-        try {
-          // eslint-disable-next-line @typescript-eslint/no-require-imports
-          ReactNativeBlobUtil = require('react-native-blob-util').default;
-        } catch {
-          ReactNativeBlobUtil = null;
-        }
-
-        if (!ReactNativeBlobUtil) {
-          setToast({
-            visible: true,
-            message: 'PDF preview requires a native development build.',
-            type: 'info',
-          });
-          return;
-        }
-
         const safeName = bill.billNo.replace(/[^a-zA-Z0-9_-]/g, '_');
-        const downloadReceipt = () =>
-          ReactNativeBlobUtil.config({
-            fileCache: true,
-            appendExt: 'pdf',
-            path: `${ReactNativeBlobUtil.fs.dirs.CacheDir}/VCET_${safeName}.pdf`,
-          }).fetch('GET', url, headers);
-
-        let res = await downloadReceipt();
-        let status = res.info()?.status;
-        if (status === 401) {
-          await erpAPI.renewSession();
-          ({ url, headers } = await erpAPI.getReceiptAuthContext(bill.studentBillId));
-          res = await downloadReceipt();
-          status = res.info()?.status;
-        }
-        if (status && status >= 400) {
-          if (status === 401) {
-            await handleErpSessionExpired();
-            return;
-          }
-          throw new Error('Unable to retrieve receipt PDF.');
-        }
-
-        const filePath = res.path();
-        if (Platform.OS === 'android') {
-          await ReactNativeBlobUtil.android.actionViewIntent(filePath, 'application/pdf');
-        } else {
-          await ReactNativeBlobUtil.ios.openDocument(filePath);
+        const result = await openOrShareErpPdf({
+          getAuthContext: () => erpAPI.getReceiptAuthContext(bill.studentBillId),
+          fileName: `VCET_${safeName}.pdf`,
+          mode,
+          onProgress: setDownloadProgress,
+          onSessionExpired: () => handleErpSessionExpired(),
+        });
+        if (!result.ok && result.message && !result.noViewer) {
+          setToast({ visible: true, message: result.message, type: 'info' });
         }
       } catch (err: any) {
         if (isErpSessionExpiredError(err)) {
@@ -224,13 +168,14 @@ export default memo(function ErpFeesScreen() {
           );
           return;
         }
-        setToast({
-          visible: true,
-          message: err?.message || 'Could not open receipt PDF.',
-          type: 'error',
+        const msg = err?.message || 'Could not open receipt PDF.';
+        setToast({ visible: true, message: msg, type: 'error' });
+        promptPdfRetry('Receipt PDF Error', msg, () => {
+          handleOpenReceipt(bill, mode);
         });
       } finally {
         setDownloadingBillId(null);
+        setDownloadProgress(null);
       }
     },
     [downloadingBillId, handleErpSessionExpired]
@@ -423,7 +368,13 @@ export default memo(function ErpFeesScreen() {
                   </View>
                 ) : (
                   fees.receipts.map((rcpt) => {
-                    const isDownloading = downloadingBillId === rcpt.studentBillId;
+                    const isViewing = downloadingBillId === `${rcpt.studentBillId}:view`;
+                    const isDownloading = downloadingBillId === `${rcpt.studentBillId}:download`;
+                    const isSharing = downloadingBillId === `${rcpt.studentBillId}:share`;
+                    const pctLabel =
+                      downloadProgress !== null && downloadProgress > 0 && downloadProgress < 100
+                        ? ` (${downloadProgress}%)`
+                        : '';
                     return (
                       <View
                         key={rcpt.studentBillId}
@@ -446,31 +397,85 @@ export default memo(function ErpFeesScreen() {
                           </Text>
                         </View>
 
-                        <TouchableOpacity
-                          style={[
-                            styles.pdfBtn,
-                            {
-                              backgroundColor: palette.accentSoft,
-                              borderColor: palette.accentBorder,
-                            },
-                          ]}
-                          onPress={() => handleOpenReceipt(rcpt)}
-                          disabled={Boolean(downloadingBillId)}
-                          activeOpacity={0.8}
-                        >
-                          {isDownloading ? (
-                            <ActivityIndicator size="small" color={palette.accent} />
-                          ) : (
-                            <Ionicons
-                              name="document-attach-outline"
-                              size={16}
-                              color={palette.accent}
-                            />
-                          )}
-                          <Text style={[styles.pdfBtnText, { color: palette.accent }]}>
-                            {isDownloading ? 'Opening Receipt PDF...' : 'View / Download Receipt PDF'}
-                          </Text>
-                        </TouchableOpacity>
+                        <View style={{ flexDirection: 'row', gap: 8 }}>
+                          <TouchableOpacity
+                            style={[
+                              styles.pdfBtn,
+                              {
+                                flex: 1,
+                                backgroundColor: palette.accentSoft,
+                                borderColor: palette.accentBorder,
+                              },
+                            ]}
+                            onPress={() => handleOpenReceipt(rcpt, 'view')}
+                            disabled={Boolean(downloadingBillId)}
+                            activeOpacity={0.8}
+                          >
+                            {isViewing ? (
+                              <ActivityIndicator size="small" color={palette.accent} />
+                            ) : (
+                              <Ionicons
+                                name="document-attach-outline"
+                                size={16}
+                                color={palette.accent}
+                              />
+                            )}
+                            <Text style={[styles.pdfBtnText, { color: palette.accent }]}>
+                              {isViewing ? `Opening${pctLabel}...` : 'View PDF'}
+                            </Text>
+                          </TouchableOpacity>
+
+                          <TouchableOpacity
+                            style={[
+                              styles.pdfBtn,
+                              {
+                                flex: 1,
+                                backgroundColor: palette.card,
+                                borderColor: palette.border,
+                              },
+                            ]}
+                            onPress={() => handleOpenReceipt(rcpt, 'download')}
+                            disabled={Boolean(downloadingBillId)}
+                            activeOpacity={0.8}
+                          >
+                            {isDownloading ? (
+                              <ActivityIndicator size="small" color={palette.text} />
+                            ) : (
+                              <Ionicons
+                                name="download-outline"
+                                size={16}
+                                color={palette.text}
+                              />
+                            )}
+                            <Text style={[styles.pdfBtnText, { color: palette.text }]}>
+                              {isDownloading ? `Saving${pctLabel}...` : 'Download'}
+                            </Text>
+                          </TouchableOpacity>
+
+                          <TouchableOpacity
+                            style={[
+                              styles.pdfBtn,
+                              {
+                                paddingHorizontal: 12,
+                                backgroundColor: palette.card,
+                                borderColor: palette.border,
+                              },
+                            ]}
+                            onPress={() => handleOpenReceipt(rcpt, 'share')}
+                            disabled={Boolean(downloadingBillId)}
+                            activeOpacity={0.8}
+                          >
+                            {isSharing ? (
+                              <ActivityIndicator size="small" color={palette.text} />
+                            ) : (
+                              <Ionicons
+                                name="share-outline"
+                                size={16}
+                                color={palette.text}
+                              />
+                            )}
+                          </TouchableOpacity>
+                        </View>
                       </View>
                     );
                   })
