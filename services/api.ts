@@ -599,6 +599,19 @@ export const erpAPI = {
     return request('GET', `/erp/results${suffix}`, undefined, true, await erpHeaders());
   },
 
+  getResultPdfAuthContext: async (examScheduleId?: string) => {
+    const token = await getToken();
+    const sessionId = await getErpSessionId();
+    const qs = examScheduleId ? `?examScheduleId=${encodeURIComponent(examScheduleId)}` : '';
+    return {
+      url: `${BASE_URL}/erp/results/pdf${qs}`,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(sessionId ? { 'x-erp-session': sessionId } : {}),
+      },
+    };
+  },
+
   getAssignments: async (termId?: string, refresh = false) => {
     const qs = new URLSearchParams();
     if (termId) qs.set('termId', termId);
@@ -625,11 +638,12 @@ export const erpAPI = {
       await erpHeaders()
     ),
 
-  getReceiptAuthContext: async (studentBillId: string) => {
+  getReceiptAuthContext: async (studentBillId: string, billNo?: string) => {
     const token = await getToken();
     const sessionId = await getErpSessionId();
+    const qs = billNo ? `?billNo=${encodeURIComponent(billNo)}` : '';
     return {
-      url: `${BASE_URL}/erp/fees/receipt/${encodeURIComponent(studentBillId)}`,
+      url: `${BASE_URL}/erp/fees/receipt/${encodeURIComponent(studentBillId)}${qs}`,
       headers: {
         Authorization: `Bearer ${token}`,
         ...(sessionId ? { 'x-erp-session': sessionId } : {}),

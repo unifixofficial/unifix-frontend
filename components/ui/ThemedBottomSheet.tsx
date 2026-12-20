@@ -17,6 +17,7 @@ export interface ThemedBottomSheetProps {
   title: string;
   subtitle?: string;
   onClose: () => void;
+  overlay?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -25,6 +26,7 @@ export const ThemedBottomSheet = memo(function ThemedBottomSheet({
   title,
   subtitle,
   onClose,
+  overlay,
   children,
 }: ThemedBottomSheetProps) {
   const { colors } = useAppTheme();
@@ -82,6 +84,7 @@ export const ThemedBottomSheet = memo(function ThemedBottomSheet({
             {children}
           </ScrollView>
         </View>
+        {overlay}
       </View>
     </Modal>
   );

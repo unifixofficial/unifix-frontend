@@ -20,7 +20,7 @@ import { useErpScreenGuard } from '@/hooks/useErpScreenGuard';
 import { erpAPI, isErpSessionExpiredError } from '@/services/api';
 import { loadUserCache } from '@/utils/cache';
 import { loadErpResourceCache, saveErpResourceCache } from '@/utils/erpCache';
-import { ErpPdfMode, openOrShareErpPdf, promptPdfRetry } from '@/utils/erpPdf';
+import { ErpPdfMode, openOrShareErpPdf } from '@/utils/erpPdf';
 
 type FeeStructure = {
   feeItemId: string;
@@ -152,14 +152,24 @@ export default memo(function ErpFeesScreen() {
       try {
         const safeName = bill.billNo.replace(/[^a-zA-Z0-9_-]/g, '_');
         const result = await openOrShareErpPdf({
-          getAuthContext: () => erpAPI.getReceiptAuthContext(bill.studentBillId),
+          getAuthContext: () => erpAPI.getReceiptAuthContext(bill.studentBillId, bill.billNo),
           fileName: `VCET_${safeName}.pdf`,
           mode,
           onProgress: setDownloadProgress,
           onSessionExpired: () => handleErpSessionExpired(),
         });
-        if (!result.ok && result.message && !result.noViewer) {
-          setToast({ visible: true, message: result.message, type: 'info' });
+        if (!result.ok && result.message) {
+          setToast({
+            visible: true,
+            message: result.message,
+            type: result.noViewer ? 'warning' : 'info',
+          });
+        } else if (result.ok && mode === 'download') {
+          setToast({
+            visible: true,
+            message: 'Receipt PDF saved to Downloads.',
+            type: 'success',
+          });
         }
       } catch (err: any) {
         if (isErpSessionExpiredError(err)) {
@@ -168,10 +178,10 @@ export default memo(function ErpFeesScreen() {
           );
           return;
         }
-        const msg = err?.message || 'Could not open receipt PDF.';
-        setToast({ visible: true, message: msg, type: 'error' });
-        promptPdfRetry('Receipt PDF Error', msg, () => {
-          handleOpenReceipt(bill, mode);
+        setToast({
+          visible: true,
+          message: err?.message || 'Could not download receipt PDF.',
+          type: 'error',
         });
       } finally {
         setDownloadingBillId(null);
@@ -370,10 +380,9 @@ export default memo(function ErpFeesScreen() {
                   fees.receipts.map((rcpt) => {
                     const isViewing = downloadingBillId === `${rcpt.studentBillId}:view`;
                     const isDownloading = downloadingBillId === `${rcpt.studentBillId}:download`;
-                    const isSharing = downloadingBillId === `${rcpt.studentBillId}:share`;
                     const pctLabel =
                       downloadProgress !== null && downloadProgress > 0 && downloadProgress < 100
-                        ? ` (${downloadProgress}%)`
+                        ? ` ${downloadProgress}%`
                         : '';
                     return (
                       <View
@@ -397,7 +406,7 @@ export default memo(function ErpFeesScreen() {
                           </Text>
                         </View>
 
-                        <View style={{ flexDirection: 'row', gap: 8 }}>
+                        <View style={{ flexDirection: 'row', gap: 10 }}>
                           <TouchableOpacity
                             style={[
                               styles.pdfBtn,
@@ -412,16 +421,30 @@ export default memo(function ErpFeesScreen() {
                             activeOpacity={0.8}
                           >
                             {isViewing ? (
-                              <ActivityIndicator size="small" color={palette.accent} />
+                              <ActivityIndicator
+                                size="small"
+                                color={palette.accent}
+                                style={styles.btnSpinner}
+                              />
                             ) : (
                               <Ionicons
                                 name="document-attach-outline"
                                 size={16}
                                 color={palette.accent}
+                                style={{ flexShrink: 0 }}
                               />
                             )}
-                            <Text style={[styles.pdfBtnText, { color: palette.accent }]}>
-                              {isViewing ? `Opening${pctLabel}...` : 'View PDF'}
+                            <Text
+                              style={[
+                                styles.pdfBtnText,
+                                { color: palette.accent },
+                                isViewing && styles.pdfBtnTextCompact,
+                              ]}
+                              numberOfLines={1}
+                              adjustsFontSizeToFit
+                              minimumFontScale={0.85}
+                            >
+                              {isViewing ? `Opening${pctLabel}` : 'View PDF'}
                             </Text>
                           </TouchableOpacity>
 
@@ -439,41 +462,31 @@ export default memo(function ErpFeesScreen() {
                             activeOpacity={0.8}
                           >
                             {isDownloading ? (
-                              <ActivityIndicator size="small" color={palette.text} />
+                              <ActivityIndicator
+                                size="small"
+                                color={palette.text}
+                                style={styles.btnSpinner}
+                              />
                             ) : (
                               <Ionicons
                                 name="download-outline"
                                 size={16}
                                 color={palette.text}
+                                style={{ flexShrink: 0 }}
                               />
                             )}
-                            <Text style={[styles.pdfBtnText, { color: palette.text }]}>
-                              {isDownloading ? `Saving${pctLabel}...` : 'Download'}
+                            <Text
+                              style={[
+                                styles.pdfBtnText,
+                                { color: palette.text },
+                                isDownloading && styles.pdfBtnTextCompact,
+                              ]}
+                              numberOfLines={1}
+                              adjustsFontSizeToFit
+                              minimumFontScale={0.85}
+                            >
+                              {isDownloading ? `Saving${pctLabel}` : 'Download'}
                             </Text>
-                          </TouchableOpacity>
-
-                          <TouchableOpacity
-                            style={[
-                              styles.pdfBtn,
-                              {
-                                paddingHorizontal: 12,
-                                backgroundColor: palette.card,
-                                borderColor: palette.border,
-                              },
-                            ]}
-                            onPress={() => handleOpenReceipt(rcpt, 'share')}
-                            disabled={Boolean(downloadingBillId)}
-                            activeOpacity={0.8}
-                          >
-                            {isSharing ? (
-                              <ActivityIndicator size="small" color={palette.text} />
-                            ) : (
-                              <Ionicons
-                                name="share-outline"
-                                size={16}
-                                color={palette.text}
-                              />
-                            )}
                           </TouchableOpacity>
                         </View>
                       </View>
@@ -627,17 +640,28 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   pdfBtn: {
-    minHeight: 42,
+    height: 42,
+    minWidth: 0,
+    paddingHorizontal: 12,
     borderRadius: 9,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 6,
+    overflow: 'hidden',
+  },
+  btnSpinner: {
+    transform: [{ scale: 0.8 }],
+    flexShrink: 0,
   },
   pdfBtnText: {
     fontSize: 13,
     fontWeight: '700',
+    flexShrink: 1,
+  },
+  pdfBtnTextCompact: {
+    fontSize: 12.5,
   },
   groupedCard: {
     borderRadius: 12,

@@ -39,7 +39,7 @@ import {
   saveErpResourceCache,
 } from '@/utils/erpCache';
 import { notifyErpScroll } from '@/utils/erpFabVisibility';
-import { openOrShareErpPdf, promptPdfRetry } from '@/utils/erpPdf';
+import { openOrShareErpPdf } from '@/utils/erpPdf';
 import {
   clearAllErpAuth,
   getErpSessionId,
@@ -437,7 +437,7 @@ export default memo(function ErpDashboardScreen() {
   return (
     <ScreenContainer>
       <Toast
-        visible={toast.visible}
+        visible={toast.visible && !sheet}
         message={toast.message}
         type={toast.type}
         onHide={() => setToast((prev) => ({ ...prev, visible: false }))}
@@ -855,6 +855,14 @@ export default memo(function ErpDashboardScreen() {
             : ''
         }
         onClose={() => setSheet(null)}
+        overlay={
+          <Toast
+            visible={toast.visible && Boolean(sheet)}
+            message={toast.message}
+            type={toast.type}
+            onHide={() => setToast((prev) => ({ ...prev, visible: false }))}
+          />
+        }
       >
         {sheet?.type === 'notice' && (
           <View style={{ gap: 12 }}>
@@ -912,6 +920,7 @@ export default memo(function ErpDashboardScreen() {
                       onPress={async () => {
                         if (!att.downloadable || busyAttId) return;
                         setBusyAttId(att.id);
+                        showToast('Downloading PDF...', 'info');
                         try {
                           const res = await openOrShareErpPdf({
                             getAuthContext: () =>
@@ -920,13 +929,17 @@ export default memo(function ErpDashboardScreen() {
                             mode: 'view',
                             onSessionExpired: () => handleErpSessionExpired(),
                           });
-                          if (!res.ok && res.message && !res.noViewer) {
-                            showToast(res.message, 'info');
+                          if (!res.ok && res.message) {
+                            showToast(res.message, res.noViewer ? 'warning' : 'info');
                           }
                         } catch (err: any) {
-                          const msg = err?.message || 'Could not open attachment.';
-                          showToast(msg, 'error');
-                          promptPdfRetry('Attachment Error', msg, () => {});
+                          if (isErpSessionExpiredError(err)) {
+                            await handleErpSessionExpired(
+                              err?.code === 'ERP_CREDENTIALS_CHANGED' ? 'credentials_changed' : undefined
+                            );
+                            return;
+                          }
+                          showToast(err?.message || 'Could not download attachment.', 'error');
                         } finally {
                           setBusyAttId(null);
                         }

@@ -1,4 +1,4 @@
-import { Alert, PermissionsAndroid, Platform, Share } from 'react-native';
+import { PermissionsAndroid, Platform } from 'react-native';
 import { erpAPI } from '@/services/api';
 
 type AuthContext = {
@@ -6,7 +6,7 @@ type AuthContext = {
   headers: Record<string, string>;
 };
 
-export type ErpPdfMode = 'view' | 'download' | 'share';
+export type ErpPdfMode = 'view' | 'download';
 
 export type ErpPdfResult = {
   ok: boolean;
@@ -15,14 +15,14 @@ export type ErpPdfResult = {
   message?: string;
 };
 
-async function ensureAndroidStoragePermission(): Promise<boolean> {
+const PDF_DOWNLOAD_TIMEOUT_MS = 45000;
+
+async function ensureLegacyAndroidStoragePermission(): Promise<boolean> {
   if (Platform.OS !== 'android') return true;
   const sdkVersion = typeof Platform.Version === 'number' ? Platform.Version : Number(Platform.Version);
-  // Android 10 (API 29) and above use scoped storage / DownloadManager without WRITE_EXTERNAL_STORAGE.
   if (!Number.isNaN(sdkVersion) && sdkVersion >= 29) {
     return true;
   }
-
   const granted = await PermissionsAndroid.request(
     PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE,
     {
@@ -40,11 +40,36 @@ function sanitizePdfFilename(fileName: string): string {
   return safe.toLowerCase().endsWith('.pdf') ? safe : `${safe}.pdf`;
 }
 
-export function promptPdfRetry(title: string, message: string, onRetry: () => void): void {
-  Alert.alert(title, message, [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Retry', onPress: onRetry },
-  ]);
+async function fetchWithTimeout(url: string, headers: Record<string, string>): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PDF_DOWNLOAD_TIMEOUT_MS);
+  try {
+    return await fetch(url, { method: 'GET', headers, signal: controller.signal });
+  } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      throw new Error('PDF download timed out. Please try again.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Failed to read downloaded PDF data.'));
+    reader.onloadend = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const commaIdx = result.indexOf(',');
+      if (commaIdx === -1) {
+        reject(new Error('Invalid PDF data received.'));
+        return;
+      }
+      resolve(result.slice(commaIdx + 1));
+    };
+    reader.readAsDataURL(blob);
+  });
 }
 
 export async function openOrShareErpPdf(options: {
@@ -57,29 +82,42 @@ export async function openOrShareErpPdf(options: {
   const { getAuthContext, fileName, mode = 'view', onProgress, onSessionExpired } = options;
   const targetName = sanitizePdfFilename(fileName);
 
-  onProgress?.(0);
+  onProgress?.(10);
   let { url, headers } = await getAuthContext();
 
-  if (Platform.OS === 'web') {
-    let res = await fetch(url, { headers });
+  let res = await fetchWithTimeout(url, headers);
+  if (res.status === 401) {
+    await erpAPI.renewSession();
+    ({ url, headers } = await getAuthContext());
+    res = await fetchWithTimeout(url, headers);
+  }
+
+  if (!res.ok) {
     if (res.status === 401) {
-      await erpAPI.renewSession();
-      ({ url, headers } = await getAuthContext());
-      res = await fetch(url, { headers });
+      await onSessionExpired();
+      return { ok: false };
     }
-    if (!res.ok) {
-      if (res.status === 401) {
-        await onSessionExpired();
-        return { ok: false };
-      }
-      throw new Error('Unable to download PDF from VCET ERP.');
+    let serverMsg = 'PDF is not available for download right now.';
+    try {
+      const errJson = await res.json();
+      if (errJson?.error) serverMsg = String(errJson.error);
+    } catch {
+      // Non-JSON error body
     }
-    onProgress?.(75);
-    const blob = await res.blob();
+    throw new Error(serverMsg);
+  }
+
+  onProgress?.(55);
+  const blob = await res.blob();
+  if (!blob || blob.size === 0) {
+    throw new Error('Downloaded PDF file is empty.');
+  }
+
+  if (Platform.OS === 'web') {
     const objUrl = URL.createObjectURL(blob);
     onProgress?.(100);
     if (typeof window !== 'undefined') {
-      if (mode === 'download' || mode === 'share') {
+      if (mode === 'download') {
         const a = document.createElement('a');
         a.href = objUrl;
         a.download = targetName;
@@ -106,109 +144,44 @@ export async function openOrShareErpPdf(options: {
     };
   }
 
-  if (mode === 'download') {
-    const hasPerm = await ensureAndroidStoragePermission();
-    if (!hasPerm) {
-      throw new Error('Storage permission was denied. Please grant storage access to download PDFs.');
+  onProgress?.(75);
+  const base64Data = await blobToBase64(blob);
+  const cachePath = `${ReactNativeBlobUtil.fs.dirs.CacheDir}/${targetName}`;
+  await ReactNativeBlobUtil.fs.writeFile(cachePath, base64Data, 'base64');
+
+  if (mode === 'download' && Platform.OS === 'android') {
+    try {
+      const hasLegacyPerm = await ensureLegacyAndroidStoragePermission();
+      if (hasLegacyPerm && ReactNativeBlobUtil.MediaCollection?.copyToMediaStore) {
+        await ReactNativeBlobUtil.MediaCollection.copyToMediaStore(
+          {
+            name: targetName,
+            parentFolder: '',
+            mimeType: 'application/pdf',
+          },
+          'Download',
+          cachePath
+        );
+      }
+    } catch {
+      // Best-effort copy to public Downloads; file is still opened from CacheDir below.
     }
   }
 
-  const destDir =
-    mode === 'download'
-      ? Platform.OS === 'android'
-        ? ReactNativeBlobUtil.fs.dirs.DownloadDir
-        : ReactNativeBlobUtil.fs.dirs.DocumentDir
-      : ReactNativeBlobUtil.fs.dirs.CacheDir;
-  const destPath = `${destDir}/${targetName}`;
-
-  const downloadFile = () => {
-    const task = ReactNativeBlobUtil.config({
-      fileCache: true,
-      appendExt: 'pdf',
-      path: destPath,
-      ...(mode === 'download' && Platform.OS === 'android'
-        ? {
-            addAndroidDownloads: {
-              useDownloadManager: false,
-              notification: true,
-              title: targetName,
-              description: 'VCET ERP PDF Document',
-              mime: 'application/pdf',
-              mediaScannable: true,
-              path: destPath,
-            },
-          }
-        : {}),
-    }).fetch('GET', url, headers);
-
-    if (typeof task.progress === 'function') {
-      task.progress({ interval: 100 }, (received: number, total: number) => {
-        if (total > 0) {
-          onProgress?.(Math.min(99, Math.round((received / total) * 100)));
-        }
-      });
-    }
-    return task;
-  };
-
-  let res = await downloadFile();
-  let status = res.info()?.status;
-  if (status === 401) {
-    await erpAPI.renewSession();
-    ({ url, headers } = await getAuthContext());
-    res = await downloadFile();
-    status = res.info()?.status;
-  }
-
-  if (status && status >= 400) {
-    if (status === 401) {
-      await onSessionExpired();
-      return { ok: false };
-    }
-    throw new Error('PDF is not available for download right now.');
-  }
-
-  const filePath = res.path();
   onProgress?.(100);
-
-  if (mode === 'share') {
-    await Share.share({
-      title: targetName,
-      url: Platform.OS === 'ios' ? filePath : `file://${filePath}`,
-      message: targetName,
-    });
-    return { ok: true, filePath };
-  }
 
   try {
     if (Platform.OS === 'android') {
-      await ReactNativeBlobUtil.android.actionViewIntent(filePath, 'application/pdf');
+      await ReactNativeBlobUtil.android.actionViewIntent(cachePath, 'application/pdf');
     } else {
-      await ReactNativeBlobUtil.ios.openDocument(filePath);
+      await ReactNativeBlobUtil.ios.openDocument(cachePath);
     }
-    return { ok: true, filePath };
+    return { ok: true, filePath: cachePath };
   } catch {
-    Alert.alert(
-      'No PDF Viewer Installed',
-      'No PDF viewer app was found on this device to open the file automatically. Would you like to share or save it instead?',
-      [
-        { text: 'Close', style: 'cancel' },
-        {
-          text: 'Share PDF',
-          onPress: () => {
-            Share.share({
-              title: targetName,
-              url: Platform.OS === 'ios' ? filePath : `file://${filePath}`,
-              message: targetName,
-            }).catch(() => {});
-          },
-        },
-      ]
-    );
     return {
       ok: false,
       noViewer: true,
-      filePath,
+      filePath: cachePath,
       message: 'No PDF viewer app is installed on this device.',
     };
   }

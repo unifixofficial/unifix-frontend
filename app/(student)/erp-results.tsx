@@ -1,5 +1,6 @@
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   Platform,
   RefreshControl,
@@ -10,8 +11,10 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Skeleton } from 'moti/skeleton';
+import Toast from '@/components/Toast';
 import { ErpHeader } from '@/components/erp/ErpHeader';
 import { ErpStateView } from '@/components/erp/ErpStateView';
 import { useErpTheme } from '@/constants/erpTheme';
@@ -19,6 +22,7 @@ import { useErpScreenGuard } from '@/hooks/useErpScreenGuard';
 import { erpAPI, isErpSessionExpiredError } from '@/services/api';
 import { loadUserCache } from '@/utils/cache';
 import { loadErpResourceCache, saveErpResourceCache } from '@/utils/erpCache';
+import { openOrShareErpPdf } from '@/utils/erpPdf';
 
 type ScheduleItem = {
   examScheduleId: string;
@@ -161,6 +165,13 @@ export default memo(function ErpResultsScreen() {
   const [selectedScheduleId, setSelectedScheduleId] = useState<string | undefined>(
     () => data?.selectedSchedule?.examScheduleId
   );
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
+  const [toast, setToast] = useState<{
+    visible: boolean;
+    message: string;
+    type: 'success' | 'error' | 'warning' | 'info';
+  }>({ visible: false, message: '', type: 'info' });
 
   const loadResults = useCallback(
     async (scheduleId?: string, isRefresh = false) => {
@@ -223,6 +234,54 @@ export default memo(function ErpResultsScreen() {
     [loadResults, selectedScheduleId]
   );
 
+  const handleDownloadResultPdf = useCallback(async () => {
+    if (downloadingPdf || !data?.selectedSchedule) return;
+    setDownloadingPdf(true);
+    setDownloadProgress(0);
+    try {
+      const schedId = selectedScheduleId || data.selectedSchedule.examScheduleId;
+      const examLabel = (data.selectedSchedule.examName || 'Result').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const semLabel = (data.selectedSchedule.semesterName || '').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const fileName = `VCET_Result_${examLabel}${semLabel ? `_Sem_${semLabel}` : ''}.pdf`;
+
+      const result = await openOrShareErpPdf({
+        getAuthContext: () => erpAPI.getResultPdfAuthContext(schedId),
+        fileName,
+        mode: 'download',
+        onProgress: setDownloadProgress,
+        onSessionExpired: () => handleErpSessionExpired(),
+      });
+      if (!result.ok && result.message) {
+        setToast({
+          visible: true,
+          message: result.message,
+          type: result.noViewer ? 'warning' : 'info',
+        });
+      } else if (result.ok) {
+        setToast({
+          visible: true,
+          message: 'Result PDF saved to Downloads.',
+          type: 'success',
+        });
+      }
+    } catch (err: any) {
+      if (isErpSessionExpiredError(err)) {
+        await handleErpSessionExpired(
+          err?.code === 'ERP_CREDENTIALS_CHANGED' ? 'credentials_changed' : undefined
+        );
+        return;
+      }
+      setToast({
+        visible: true,
+        message: err?.message || 'Could not download result PDF.',
+        type: 'error',
+      });
+    } finally {
+      setDownloadingPdf(false);
+      setDownloadProgress(null);
+    }
+  }, [data?.selectedSchedule, downloadingPdf, handleErpSessionExpired, selectedScheduleId]);
+
   const colorMode = palette.isDark ? 'dark' : 'light';
 
   return (
@@ -230,6 +289,13 @@ export default memo(function ErpResultsScreen() {
       <StatusBar
         barStyle={palette.isDark ? 'light-content' : 'dark-content'}
         backgroundColor={palette.card}
+      />
+
+      <Toast
+        visible={toast.visible}
+        message={toast.message}
+        type={toast.type}
+        onHide={() => setToast((t) => ({ ...t, visible: false }))}
       />
 
       <ErpHeader
@@ -431,6 +497,54 @@ export default memo(function ErpResultsScreen() {
                       </Text>
                     </View>
                   </View>
+
+                  <TouchableOpacity
+                    onPress={handleDownloadResultPdf}
+                    disabled={downloadingPdf}
+                    activeOpacity={0.8}
+                    style={[
+                      styles.pdfBtn,
+                      {
+                        backgroundColor: palette.accentSoft,
+                        borderColor: palette.accentBorder,
+                      },
+                    ]}
+                  >
+                    {downloadingPdf ? (
+                      <ActivityIndicator
+                        size="small"
+                        color={palette.accent}
+                        style={styles.btnSpinner}
+                      />
+                    ) : (
+                      <Ionicons
+                        name="download-outline"
+                        size={16}
+                        color={palette.accent}
+                        style={{ flexShrink: 0 }}
+                      />
+                    )}
+                    <Text
+                      style={[
+                        styles.pdfBtnText,
+                        { color: palette.accent },
+                        downloadingPdf && styles.pdfBtnTextCompact,
+                      ]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.85}
+                    >
+                      {downloadingPdf
+                        ? `Saving${
+                            downloadProgress !== null &&
+                            downloadProgress > 0 &&
+                            downloadProgress < 100
+                              ? ` ${downloadProgress}%`
+                              : ''
+                          }`
+                        : 'Download Result PDF'}
+                    </Text>
+                  </TouchableOpacity>
                 </View>
 
                 <Text style={[styles.sectionLabel, { color: palette.subtext }]}>
@@ -648,5 +762,31 @@ const styles = StyleSheet.create({
   historyCgpa: {
     fontSize: 11.5,
     marginTop: 2,
+  },
+  pdfBtn: {
+    width: '100%',
+    height: 44,
+    minWidth: 0,
+    marginTop: 16,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    overflow: 'hidden',
+  },
+  btnSpinner: {
+    transform: [{ scale: 0.8 }],
+    flexShrink: 0,
+  },
+  pdfBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  pdfBtnTextCompact: {
+    fontSize: 12.5,
   },
 });
