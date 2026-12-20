@@ -385,9 +385,6 @@ export default memo(function ErpDashboardScreen() {
         case 'timetable':
           router.push('/(student)/erp-timetable' as any);
           break;
-        case 'hallTickets':
-          router.push('/(student)/erp-hall-tickets' as any);
-          break;
       }
     },
     [router]
@@ -1033,8 +1030,6 @@ export default memo(function ErpDashboardScreen() {
             </Text>
             {[
               { label: 'Results & Grade Cards', icon: 'ribbon-outline', route: '/(student)/erp-results' },
-              { label: 'Hall Tickets', icon: 'ticket-outline', route: '/(student)/erp-hall-tickets' },
-              { label: 'Academic Documents', icon: 'folder-open-outline', route: '/(student)/erp-documents' },
               { label: 'Fee Structure & Receipts', icon: 'receipt-outline', route: '/(student)/erp-fees' },
               { label: 'Announcements & Calendar', icon: 'megaphone-outline', route: '/(student)/erp-updates' },
               { label: 'Student ERP Profile', icon: 'person-outline', route: '/(student)/erp-profile' },

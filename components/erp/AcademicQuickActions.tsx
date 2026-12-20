@@ -11,8 +11,7 @@ export type QuickActionKey =
   | 'timetable'
   | 'internalMarks'
   | 'subjects'
-  | 'fees'
-  | 'hallTickets';
+  | 'fees';
 
 export interface QuickActionItem {
   key: QuickActionKey;
@@ -28,7 +27,6 @@ const QUICK_ACTIONS: QuickActionItem[] = [
   { key: 'internalMarks', label: 'Internal Marks', icon: 'bar-chart-outline' },
   { key: 'subjects', label: 'Subjects', icon: 'book-outline' },
   { key: 'fees', label: 'Fee Details', icon: 'receipt-outline' },
-  { key: 'hallTickets', label: 'Hall Tickets', icon: 'ticket-outline' },
 ];
 
 export const AcademicQuickActions = memo(function AcademicQuickActions({
