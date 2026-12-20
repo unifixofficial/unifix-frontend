@@ -741,6 +741,29 @@ export const erpAPI = {
     return request('GET', `/erp/timetable${suffix}`, undefined, true, await erpHeaders());
   },
 
+  getBulletinBoard: async (limit = 30, offset = 0, refresh = false) => {
+    const qs = new URLSearchParams({
+      limit: String(limit),
+      offset: String(offset),
+    });
+    if (refresh) qs.set('refresh', 'true');
+    return request('GET', `/erp/bulletin?${qs.toString()}`, undefined, true, await erpHeaders());
+  },
+
+  getBulletinAttachmentAuthContext: async (id: string, name?: string) => {
+    const token = await getToken();
+    const sessionId = await getErpSessionId();
+    const qs = new URLSearchParams({ id });
+    if (name) qs.set('name', name);
+    return {
+      url: `${BASE_URL}/erp/bulletin/attachment?${qs.toString()}`,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(sessionId ? { 'x-erp-session': sessionId } : {}),
+      },
+    };
+  },
+
   logout: async () =>
     request('POST', '/erp/auth/logout', {}, true, await erpHeaders()),
 };

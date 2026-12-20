@@ -151,7 +151,7 @@ export default memo(function ErpResultsScreen() {
 
   const [uid] = useState(() => loadUserCache()?.uid ?? '');
   const [data, setData] = useState<ResultsPayload | null>(() =>
-    uid ? loadErpResourceCache<ResultsPayload>(uid, 'results:latest')?.data ?? null : null
+    uid ? loadErpResourceCache<ResultsPayload>(uid, 'results:v2:latest')?.data ?? null : null
   );
   const dataRef = useRef<ResultsPayload | null>(data);
   dataRef.current = data;
@@ -164,7 +164,7 @@ export default memo(function ErpResultsScreen() {
 
   const loadResults = useCallback(
     async (scheduleId?: string, isRefresh = false) => {
-      const cacheKey = `results:${scheduleId || 'latest'}`;
+      const cacheKey = `results:v2:${scheduleId || 'latest'}`;
       const cached = uid ? loadErpResourceCache<ResultsPayload>(uid, cacheKey)?.data : null;
       if (cached && !isRefresh) {
         setData(cached);
@@ -188,7 +188,7 @@ export default memo(function ErpResultsScreen() {
           if (uid) {
             saveErpResourceCache(uid, cacheKey, payload);
             if (payload.selectedSchedule?.examScheduleId) {
-              saveErpResourceCache(uid, `results:${payload.selectedSchedule.examScheduleId}`, payload);
+              saveErpResourceCache(uid, `results:v2:${payload.selectedSchedule.examScheduleId}`, payload);
             }
           }
         }

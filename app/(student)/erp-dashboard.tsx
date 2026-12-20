@@ -1,6 +1,8 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
+  Linking,
   Platform,
   RefreshControl,
   ScrollView,
@@ -40,6 +42,7 @@ import {
   saveErpOverviewCache,
   saveErpResourceCache,
 } from '@/utils/erpCache';
+import { openOrShareErpPdf, promptPdfRetry } from '@/utils/erpPdf';
 import {
   clearAllErpAuth,
   getErpSessionId,
@@ -143,7 +146,7 @@ export default memo(function ErpDashboardScreen() {
   });
   const [erpPhotoUrl, setErpPhotoUrl] = useState<string | null>(() => {
     const cachedPhoto = uid
-      ? loadErpResourceCache<{ hasPhoto: boolean; photoDataUrl: string | null }>(uid, 'profile_photo')?.data
+      ? loadErpResourceCache<{ hasPhoto: boolean; photoDataUrl: string | null }>(uid, 'profile_photo_v2')?.data
       : null;
     return cachedPhoto?.hasPhoto && cachedPhoto?.photoDataUrl ? cachedPhoto.photoDataUrl : null;
   });
@@ -155,33 +158,14 @@ export default memo(function ErpDashboardScreen() {
   );
   const [selectedTermId, setSelectedTermId] = useState<string | undefined>(undefined);
   const [notices, setNotices] = useState<NoticeItem[]>(() => {
-    const cachedUpdates = uid
-      ? loadErpResourceCache<any>(uid, `updates:${new Date().getFullYear()}-${new Date().getMonth() + 1}`)?.data
+    const cachedBulletin = uid
+      ? loadErpResourceCache<{ posts?: NoticeItem[] }>(uid, 'bulletin:30:0')?.data
       : null;
-    if (!cachedUpdates) return [];
-    const rawAnns = Array.isArray(cachedUpdates.announcements) ? cachedUpdates.announcements : [];
-    const rawMsgs = Array.isArray(cachedUpdates.messages) ? cachedUpdates.messages : [];
-    return [
-      ...rawAnns.map((a: any) => ({
-        id: `a-${a.id}`,
-        author: a.postedBy || 'VCET Administration',
-        date: a.date || null,
-        title: a.title || 'Notice',
-        body: a.body || null,
-        isNew: Boolean(cachedUpdates.unreadAnnouncementsCount > 0),
-        attachmentName: null,
-      })),
-      ...rawMsgs.map((m: any) => ({
-        id: `m-${m.id}`,
-        author: m.sender || 'Faculty Message',
-        date: m.date || null,
-        title: m.title || 'Message',
-        body: m.body || null,
-        isNew: false,
-        attachmentName: null,
-      })),
-    ];
+    return Array.isArray(cachedBulletin?.posts) ? cachedBulletin.posts : [];
   });
+  const [bulletinLoading, setBulletinLoading] = useState(() => notices.length === 0);
+  const [bulletinError, setBulletinError] = useState<string | null>(null);
+  const [busyAttId, setBusyAttId] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(() => !overview);
   const [refreshing, setRefreshing] = useState(false);
@@ -245,13 +229,13 @@ export default memo(function ErpDashboardScreen() {
           return;
         }
 
-        const now = new Date();
         const shouldFetchPhoto = isRefresh || !erpPhotoRef.current;
-        const [ovRes, attRes, termsRes, updRes, photoRes] = await Promise.all([
+        setBulletinError(null);
+        const [ovRes, attRes, termsRes, bulletinRes, photoRes] = await Promise.all([
           erpAPI.getOverview(isRefresh),
           erpAPI.getAttendance(isRefresh).catch(() => null),
           erpAPI.getTerms(false).catch(() => null),
-          erpAPI.getUpdates(now.getMonth() + 1, now.getFullYear(), isRefresh).catch(() => null),
+          erpAPI.getBulletinBoard(30, 0, isRefresh).catch((e) => ({ __err: e })),
           shouldFetchPhoto ? erpAPI.getProfilePhoto(isRefresh).catch(() => null) : Promise.resolve(null),
         ]);
 
@@ -285,36 +269,21 @@ export default memo(function ErpDashboardScreen() {
         if (photoPayload) {
           const nextPhoto = photoPayload.hasPhoto && photoPayload.photoDataUrl ? photoPayload.photoDataUrl : null;
           setErpPhotoUrl(nextPhoto);
-          if (uid) saveErpResourceCache(uid, 'profile_photo', photoPayload);
+          if (uid) saveErpResourceCache(uid, 'profile_photo_v2', photoPayload);
         }
 
-        const updates = updRes?.updates ?? null;
-        if (updates) {
-          const merged: NoticeItem[] = [
-            ...(Array.isArray(updates.announcements) ? updates.announcements : []).map((a: any, idx: number) => ({
-              id: `a-${a.id || idx}`,
-              author: a.postedBy || 'VCET Administration',
-              date: a.date || null,
-              title: a.title || 'Notice',
-              body: a.body || null,
-              isNew: idx === 0 && updates.unreadAnnouncementsCount > 0,
-              attachmentName: null,
-            })),
-            ...(Array.isArray(updates.messages) ? updates.messages : []).map((m: any, idx: number) => ({
-              id: `m-${m.id || idx}`,
-              author: m.sender || 'Faculty Message',
-              date: m.date || null,
-              title: m.title || 'Message',
-              body: m.body || null,
-              isNew: false,
-              attachmentName: null,
-            })),
-          ];
-          setNotices(merged);
-          if (uid) {
-            saveErpResourceCache(uid, `updates:${now.getFullYear()}-${now.getMonth() + 1}`, updates);
+        if (bulletinRes && (bulletinRes as any).__err) {
+          setBulletinError((bulletinRes as any).__err?.message || 'Unable to load Bulletin Board posts.');
+        } else {
+          const bulletinPayload = (bulletinRes as any)?.bulletin ?? null;
+          if (bulletinPayload && Array.isArray(bulletinPayload.posts)) {
+            setNotices(bulletinPayload.posts);
+            if (uid) {
+              saveErpResourceCache(uid, 'bulletin:30:0', bulletinPayload);
+            }
           }
         }
+        setBulletinLoading(false);
 
         setSyncState(networkStatus === 'offline' ? 'offline' : 'synced');
         if (isRefresh) showToast('ERP data synchronized', 'success');
@@ -801,6 +770,9 @@ export default memo(function ErpDashboardScreen() {
 
               <BulletinBoard
                 notices={notices}
+                loading={bulletinLoading}
+                error={bulletinError}
+                onRetry={() => loadDashboardData(true)}
                 onSelectNotice={(notice) => setSheet({ type: 'notice', notice })}
                 onViewAll={() => setSheet({ type: 'allNotices' })}
               />
@@ -881,17 +853,108 @@ export default memo(function ErpDashboardScreen() {
         onClose={() => setSheet(null)}
       >
         {sheet?.type === 'notice' && (
-          <View style={{ gap: 10 }}>
-            <Text style={[styles.sheetMeta, { color: colors.textSecondary }]}>
-              {sheet.notice.author}
-              {sheet.notice.date ? ` · ${sheet.notice.date}` : ''}
-            </Text>
+          <View style={{ gap: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              {sheet.notice.authorPhotoUrl ? (
+                <Image
+                  source={{ uri: sheet.notice.authorPhotoUrl }}
+                  style={{ width: 34, height: 34, borderRadius: 17 }}
+                  resizeMode="cover"
+                />
+              ) : null}
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.serviceTitle, { color: colors.text }]}>
+                  {sheet.notice.author}
+                </Text>
+                {!!sheet.notice.date && (
+                  <Text style={[styles.sheetMeta, { color: colors.textSecondary }]}>
+                    {sheet.notice.date}
+                  </Text>
+                )}
+              </View>
+            </View>
             <Text style={[styles.sheetHeading, { color: colors.text }]}>
               {decodeSafeText(sheet.notice.title)}
             </Text>
             <Text style={[styles.sheetBodyText, { color: colors.textSecondary }]}>
-              {decodeSafeText(sheet.notice.body) || 'No additional notice body was provided.'}
+              {sheet.notice.body || 'No additional post content was provided.'}
             </Text>
+
+            {(sheet.notice.links?.length ?? 0) > 0 && (
+              <View style={{ gap: 6 }}>
+                {sheet.notice.links!.map((lnk, idx) => (
+                  <TouchableOpacity
+                    key={`${lnk.url}-${idx}`}
+                    onPress={() => Linking.openURL(lnk.url).catch(() => {})}
+                    style={[styles.sheetPrimaryLink, { backgroundColor: colors.accentSoftBg }]}
+                  >
+                    <Text style={[styles.sheetPrimaryLinkText, { color: colors.accent }]}>
+                      {lnk.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+
+            {(sheet.notice.attachments?.length ?? 0) > 0 && (
+              <View style={{ gap: 8 }}>
+                <Text style={[styles.groupTitle, { color: colors.textSecondary }]}>ATTACHMENTS</Text>
+                {sheet.notice.attachments!.map((att) => {
+                  const isBusy = busyAttId === att.id;
+                  return (
+                    <TouchableOpacity
+                      key={att.id}
+                      disabled={!att.downloadable || Boolean(busyAttId)}
+                      onPress={async () => {
+                        if (!att.downloadable || busyAttId) return;
+                        setBusyAttId(att.id);
+                        try {
+                          const res = await openOrShareErpPdf({
+                            getAuthContext: () =>
+                              erpAPI.getBulletinAttachmentAuthContext(att.id, att.name),
+                            fileName: att.name,
+                            mode: 'view',
+                            onSessionExpired: () => handleErpSessionExpired(),
+                          });
+                          if (!res.ok && res.message && !res.noViewer) {
+                            showToast(res.message, 'info');
+                          }
+                        } catch (err: any) {
+                          const msg = err?.message || 'Could not open attachment.';
+                          showToast(msg, 'error');
+                          promptPdfRetry('Attachment Error', msg, () => {});
+                        } finally {
+                          setBusyAttId(null);
+                        }
+                      }}
+                      style={[
+                        styles.serviceItem,
+                        { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle },
+                      ]}
+                    >
+                      <View style={styles.serviceLeft}>
+                        {isBusy ? (
+                          <ActivityIndicator size="small" color={colors.accent} />
+                        ) : (
+                          <Ionicons
+                            name={att.isPdf ? 'document-text-outline' : 'attach-outline'}
+                            size={17}
+                            color={colors.accent}
+                          />
+                        )}
+                        <Text
+                          style={[styles.serviceTitle, { color: colors.text, flex: 1 }]}
+                          numberOfLines={1}
+                        >
+                          {att.name}
+                        </Text>
+                      </View>
+                      <Ionicons name="download-outline" size={16} color={colors.accent} />
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
           </View>
         )}
 

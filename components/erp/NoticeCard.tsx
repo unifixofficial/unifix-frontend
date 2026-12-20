@@ -1,5 +1,5 @@
-import React, { memo } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { memo, useState } from 'react';
+import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '@/theme';
 
@@ -16,14 +16,30 @@ export function decodeSafeText(raw?: string | null): string {
     .trim();
 }
 
+export interface BulletinAttachment {
+  id: string;
+  name: string;
+  ext: string;
+  isPdf: boolean;
+  downloadable: boolean;
+}
+
+export interface BulletinLink {
+  label: string;
+  url: string;
+}
+
 export interface NoticeItem {
   id: string;
   author: string;
+  authorPhotoUrl?: string | null;
   date: string | null;
   title: string;
   body: string | null;
   isNew?: boolean;
   attachmentName?: string | null;
+  attachments?: BulletinAttachment[];
+  links?: BulletinLink[];
 }
 
 function getInitials(name: string): string {
@@ -41,8 +57,11 @@ export const NoticeCard = memo(function NoticeCard({
   onPress: (notice: NoticeItem) => void;
 }) {
   const { colors, theme } = useAppTheme();
-  const titleText = decodeSafeText(notice.title) || 'College Notice';
-  const bodyText = decodeSafeText(notice.body);
+  const [expanded, setExpanded] = useState(false);
+  const titleText = decodeSafeText(notice.title) || 'Bulletin Post';
+  const bodyText = notice.body ? notice.body.trim() : '';
+  const hasLongBody = bodyText.length > 140;
+  const attachmentCount = notice.attachments?.length ?? (notice.attachmentName ? 1 : 0);
 
   return (
     <TouchableOpacity
@@ -64,16 +83,24 @@ export const NoticeCard = memo(function NoticeCard({
     >
       <View style={styles.headerRow}>
         <View style={styles.authorRow}>
-          <View
-            style={[
-              styles.avatar,
-              { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-            ]}
-          >
-            <Text style={[styles.avatarText, { color: colors.text }]}>
-              {getInitials(notice.author || 'VCET ERP')}
-            </Text>
-          </View>
+          {notice.authorPhotoUrl ? (
+            <Image
+              source={{ uri: notice.authorPhotoUrl }}
+              style={[styles.avatarImg, { borderColor: colors.border }]}
+              resizeMode="cover"
+            />
+          ) : (
+            <View
+              style={[
+                styles.avatar,
+                { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+              ]}
+            >
+              <Text style={[styles.avatarText, { color: colors.text }]}>
+                {getInitials(notice.author || 'VCET ERP')}
+              </Text>
+            </View>
+          )}
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={[styles.authorName, { color: colors.text }]} numberOfLines={1}>
               {notice.author || 'VCET Administration'}
@@ -92,27 +119,44 @@ export const NoticeCard = memo(function NoticeCard({
         )}
       </View>
 
-      <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
+      <Text style={[styles.title, { color: colors.text }]} numberOfLines={expanded ? undefined : 2}>
         {titleText}
       </Text>
       {!!bodyText && (
-        <Text style={[styles.preview, { color: colors.textSecondary }]} numberOfLines={2}>
+        <Text
+          style={[styles.preview, { color: colors.textSecondary }]}
+          numberOfLines={expanded ? undefined : 3}
+        >
           {bodyText}
         </Text>
       )}
 
       <View style={styles.footer}>
-        {notice.attachmentName ? (
+        {attachmentCount > 0 ? (
           <View style={styles.attachChip}>
             <Ionicons name="attach-outline" size={13} color={colors.textSecondary} />
             <Text style={[styles.attachText, { color: colors.textSecondary }]} numberOfLines={1}>
-              Attachment
+              {attachmentCount === 1 ? '1 attachment' : `${attachmentCount} attachments`}
             </Text>
           </View>
         ) : (
           <View />
         )}
-        <Text style={[styles.readMore, { color: colors.accent }]}>Read more</Text>
+        <TouchableOpacity
+          onPress={(e) => {
+            if (hasLongBody) {
+              e.stopPropagation();
+              setExpanded((prev) => !prev);
+            } else {
+              onPress(notice);
+            }
+          }}
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+        >
+          <Text style={[styles.readMore, { color: colors.accent }]}>
+            {hasLongBody ? (expanded ? 'Show less' : 'Read more') : 'View post'}
+          </Text>
+        </TouchableOpacity>
       </View>
     </TouchableOpacity>
   );
@@ -144,6 +188,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  avatarImg: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1,
   },
   avatarText: {
     fontSize: 11,

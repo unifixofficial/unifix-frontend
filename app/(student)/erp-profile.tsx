@@ -57,7 +57,7 @@ export default memo(function ErpProfileScreen() {
   );
   const [photoUrl, setPhotoUrl] = useState<string | null>(() => {
     const cachedPhoto = uid
-      ? loadErpResourceCache<{ hasPhoto: boolean; photoDataUrl: string | null }>(uid, 'profile_photo')?.data
+      ? loadErpResourceCache<{ hasPhoto: boolean; photoDataUrl: string | null }>(uid, 'profile_photo_v2')?.data
       : null;
     return cachedPhoto?.hasPhoto && cachedPhoto?.photoDataUrl ? cachedPhoto.photoDataUrl : null;
   });
@@ -90,7 +90,7 @@ export default memo(function ErpProfileScreen() {
         if (photoPayload) {
           const nextPhoto = photoPayload.hasPhoto && photoPayload.photoDataUrl ? photoPayload.photoDataUrl : null;
           setPhotoUrl(nextPhoto);
-          if (uid) saveErpResourceCache(uid, 'profile_photo', photoPayload);
+          if (uid) saveErpResourceCache(uid, 'profile_photo_v2', photoPayload);
         }
       } catch (err: any) {
         if (isErpSessionExpiredError(err)) {
