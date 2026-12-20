@@ -75,7 +75,7 @@ export const ErpRadialFAB = memo(function ErpRadialFAB() {
   const { colors, isDark } = useAppTheme();
 
   // Compact, balanced semicircular arc scaled to screen width with comfortable edge margins.
-  const arcRadius = Math.min(126, Math.max(106, Math.round(screenWidth * 0.31)));
+  const arcRadius = Math.min(136, Math.max(115, Math.round(screenWidth * 0.335)));
 
   const [open, setOpen] = useState(false);
   const [revealed, setRevealed] = useState(() => getErpFabVisible());

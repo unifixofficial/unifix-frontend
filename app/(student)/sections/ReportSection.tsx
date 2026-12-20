@@ -3,6 +3,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import React, { memo, useCallback, useMemo, useState } from "react";
 import AttachmentPickerModal from "@/components/AttachmentPickerModal";
+import { CategoryIcon } from "@/components/CategoryIcon";
 import {
   ActivityIndicator,
   ScrollView,
@@ -244,10 +245,10 @@ const freshToken = await getValidAccessToken();
                   }}
                   activeOpacity={0.85}
                 >
-                  <Ionicons
-                    name={cat.iconName as keyof typeof Ionicons.glyphMap}
-                    size={15}
-                    color={active ? colors.onPrimary : colors.textSecondary}
+                  <CategoryIcon
+                    category={cat.name}
+                    size={18}
+                    color={active ? colors.onPrimary : undefined}
                   />
                   <Text style={[styles.categoryText, active && styles.categoryTextActive]}>
                     {cat.name}

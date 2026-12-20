@@ -1,5 +1,6 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ThemeColors, useAppTheme } from "@/theme";
+import { CategoryIcon } from "@/components/CategoryIcon";
 import {
   ActivityIndicator,
   Animated,
@@ -27,16 +28,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { complaintsAPI } from "../../services/api";
 
 const { width: SW, height: SH } = Dimensions.get("window");
-
-const CAT_ICON_MAP: Record<string, keyof typeof Ionicons.glyphMap> = {
-  electrical: "flash-outline",
-  plumbing: "water-outline",
-  carpentry: "hammer-outline",
-  cleaning: "sparkles-outline",
-  technician: "desktop-outline",
-  safety: "shield-outline",
-  others: "clipboard-outline",
-};
 
 type Complaint = {
   id: string;
@@ -319,7 +310,6 @@ export default memo(function StaffHistoryScreen({
 
   const renderTaskCard = (c: Complaint) => {
     const sc = STATUS_CONFIG[c.status] || STATUS_CONFIG.pending;
-    const catIconName = CAT_ICON_MAP[c.category] || "clipboard-outline";
     const catLabel = c.category.charAt(0).toUpperCase() + c.category.slice(1);
     const title = c.subIssue || c.customIssue || "Issue";
     const location = c.building || "Campus";
@@ -353,7 +343,7 @@ export default memo(function StaffHistoryScreen({
             {title}
           </Text>
           <View style={s.taskCatBadge}>
-            <Ionicons name={catIconName} size={12} color={colors.accent} />
+            <CategoryIcon category={c.category} size={16} />
             <Text style={s.taskCatText}>{catLabel.toUpperCase()}</Text>
           </View>
           <View style={s.taskLocationRow}>
@@ -406,7 +396,6 @@ export default memo(function StaffHistoryScreen({
   };
 
   const renderRejectedCard = (c: Complaint) => {
-    const catIconName = CAT_ICON_MAP[c.category] || "clipboard-outline";
     const catLabel = c.category.charAt(0).toUpperCase() + c.category.slice(1);
     const title = c.subIssue || c.customIssue || "Issue";
     const myRejection = Array.isArray(c.rejectedBy)
@@ -441,7 +430,7 @@ export default memo(function StaffHistoryScreen({
             {title}
           </Text>
           <View style={s.taskCatBadge}>
-            <Ionicons name={catIconName} size={12} color={colors.accent} />
+            <CategoryIcon category={c.category} size={16} />
             <Text style={s.taskCatText}>{catLabel.toUpperCase()}</Text>
           </View>
           <View style={s.taskLocationRow}>
@@ -888,10 +877,10 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: c.accentSoft,
+    backgroundColor: "transparent",
     borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 0,
+    paddingVertical: 2,
     alignSelf: "flex-start",
     marginBottom: 10,
   },

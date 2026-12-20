@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { CategoryIcon } from "@/components/CategoryIcon";
 import { useRouter } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -57,16 +58,6 @@ interface ComplaintsSectionProps {
 onComplaintsRefreshed?: (fresh: Complaint[]) => void;
   onReportIssue?: () => void;
 }
-const CAT_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
-  electrical: "flash-outline",
-  plumbing: "water-outline",
-  carpentry: "hammer-outline",
-  cleaning: "sparkles-outline",
-  technician: "desktop-outline",
-  safety: "shield-outline",
-  others: "clipboard-outline",
-};
-
 function formatDateShort(ts: any): string {
   if (!ts) return "—";
   let ms: number | null = null;
@@ -434,8 +425,6 @@ const handleSubmitRating = useCallback(async () => {
                   complaint.subIssue ||
                   complaint.customIssue ||
                   "Issue reported";
-                const catIcon =
-                  CAT_ICONS[complaint.category] || "clipboard-outline";
                 const isCompleted = complaint.status === "completed";
                 const resolvedByAdmin =
                   (complaint as any).flagResolvedBy === "admin";
@@ -449,7 +438,7 @@ const handleSubmitRating = useCallback(async () => {
                   <View key={complaint.id} style={styles.complaintCard}>
                     <View style={styles.complaintCardTop}>
                       <View style={styles.complaintCatIcon}>
-                        <Ionicons name={catIcon} size={18} color={colors.accent} />
+                        <CategoryIcon category={complaint.category} size={35} />
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.complaintTitle} numberOfLines={2}>
@@ -671,8 +660,6 @@ const handleSubmitRating = useCallback(async () => {
                 const sc =
                   statusConfig[selectedComplaint.status] ||
                   statusConfig.pending;
-                const catIcon =
-                  CAT_ICONS[selectedComplaint.category] || "clipboard-outline";
                 const currentIdx = PROGRESS_STEPS.indexOf(
                   selectedComplaint.status,
                 );
@@ -696,14 +683,12 @@ const handleSubmitRating = useCallback(async () => {
                           width: 48,
                           height: 48,
                           borderRadius: 12,
-                          backgroundColor: colors.accentSoft,
-                          borderWidth: 1.5,
-                          borderColor: colors.accentBorder,
+                          backgroundColor: "transparent",
                           alignItems: "center",
                           justifyContent: "center",
                         }}
                       >
-                        <Ionicons name={catIcon} size={22} color={colors.accent} />
+                        <CategoryIcon category={selectedComplaint.category} size={42} />
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text
@@ -1118,9 +1103,7 @@ tabHeader: {
     width: 40,
     height: 40,
     borderRadius: 10,
-    backgroundColor: c.accentSoft,
-    borderWidth: 1,
-    borderColor: c.accentBorder,
+    backgroundColor: "transparent",
     alignItems: "center",
     justifyContent: "center",
   },

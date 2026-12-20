@@ -1,8 +1,10 @@
 import ScreenWrapper from "@/wrappers/ScreenWrapper";
 import { Ionicons } from "@expo/vector-icons";
 import Toast from "@/components/Toast";
+import { CategoryIcon } from "@/components/CategoryIcon";
 import ConfirmModal from "@/components/ConfirmModal";
 import CallConfirmationModal from "@/components/CallConfirmationModal";
+import { Image as ExpoImage } from "expo-image";
 import * as Notifications from "expo-notifications";
 import { useLocalSearchParams, useRouter } from "expo-router";
 
@@ -156,16 +158,6 @@ type LfActiveTab = "lostreports" | "feed" | "lost-history" | "claims";
 
 const PROGRESS_STEPS = ["pending", "assigned", "in_progress", "completed"];
 const STEP_LABELS = ["Pending", "Assigned", "In Progress", "Done"];
-
-const CAT_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
-  electrical: "flash-outline",
-  plumbing: "water-outline",
-  carpentry: "hammer-outline",
-  cleaning: "sparkles-outline",
-  technician: "desktop-outline",
-  safety: "shield-outline",
-  others: "clipboard-outline",
-};
 
 function formatAgo(ts: any): string {
   if (!ts) return "";
@@ -1007,13 +999,17 @@ return (
                 <View
                   style={[
                     s.erpIconWrap,
-                    { backgroundColor: colors.accentSoft },
+                    {
+                      backgroundColor: "#FFFFFF",
+                      borderColor: colors.border,
+                    },
                   ]}
                 >
-                  <Ionicons
-                    name="school-outline"
-                    size={22}
-                    color={colors.accent}
+                  <ExpoImage
+                    source={require("../../assets/images/vcet.jpeg")}
+                    style={s.erpIconImage}
+                    contentFit="contain"
+                    accessibilityLabel="VCET Logo"
                   />
                 </View>
                 <View style={s.erpCardTextWrap}>
@@ -1065,11 +1061,7 @@ return (
                     >
                       <View style={s.activityLeft}>
                         <View style={s.activityIconWrap}>
-                          <Ionicons
-                            name={CAT_ICONS[c.category] || "construct-outline"}
-                            size={18}
-                            color={colors.accent}
-                          />
+                          <CategoryIcon category={c.category} size={35} />
                         </View>
                         <View style={{ flex: 1 }}>
                           <Text style={s.activityTitle} numberOfLines={1}>
@@ -1237,8 +1229,15 @@ container: { paddingHorizontal: 20, paddingTop: 20 },
     width: 44,
     height: 44,
     borderRadius: 12,
+    padding: 3,
+    borderWidth: 1,
+    overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
+  },
+  erpIconImage: {
+    width: "100%",
+    height: "100%",
   },
   erpCardTextWrap: {
     flex: 1,
@@ -1288,7 +1287,7 @@ container: { paddingHorizontal: 20, paddingTop: 20 },
     width: 40,
     height: 40,
     borderRadius: 10,
-    backgroundColor: c.accentSoft,
+    backgroundColor: "transparent",
     alignItems: "center",
     justifyContent: "center",
   },

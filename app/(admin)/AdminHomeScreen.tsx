@@ -13,18 +13,9 @@ import {
   View
 } from "react-native";
 import { ThemeColors, useAppTheme } from "@/theme";
+import { CategoryIcon } from "@/components/CategoryIcon";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
-
-const CATEGORY_ICONS: Record<string, string> = {
-  Electrical: "flash",
-  Plumbing: "water",
-  Cleaning: "sparkles",
-  "IT / Technical": "wifi",
-  Civil: "construct",
-  Carpentry: "hammer",
-  Lab: "flask",
-};
 
 function formatTimeAgo(ts: any): string {
   if (!ts) return "";
@@ -101,13 +92,6 @@ export default memo(function AdminHomeScreen({
   }, [allComplaints]);
 
   const recentActivity = useMemo(() => allComplaints.slice(0, 5), [allComplaints]);
-
-  const getCategoryIcon = useCallback((category: string): string => {
-    for (const key of Object.keys(CATEGORY_ICONS)) {
-      if (category?.toLowerCase().includes(key.toLowerCase())) return CATEGORY_ICONS[key];
-    }
-    return "alert-circle";
-  }, []);
 
   return (
     <View style={styles.root}>
@@ -262,8 +246,8 @@ export default memo(function AdminHomeScreen({
             const statusBg = STATUS_BG[item.status] || colors.surfaceMuted;
             return (
               <View key={item.id} style={[styles.activityCard, isFlagged && styles.activityCardFlagged]}>
-                <View style={[styles.activityIcon, { backgroundColor: statusBg }]}>
-                  <Ionicons name={getCategoryIcon(item.category) as any} size={18} color={statusColor} />
+                <View style={styles.activityIcon}>
+                  <CategoryIcon category={item.category} size={36} />
                 </View>
                 <View style={styles.activityContent}>
                   <Text style={styles.activityTitle} numberOfLines={1}>
@@ -455,6 +439,7 @@ const createStyles = (c: ThemeColors, isDark: boolean) => StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 12,
+    backgroundColor: "transparent",
     alignItems: "center",
     justifyContent: "center",
   },

@@ -6,6 +6,7 @@ import { uploadPhotoViaBackend } from '@/services/photoUpload';
 import { useEffect, useMemo, useState } from "react";
 import { useAppTheme, ThemeColors } from "@/theme";
 import AttachmentPickerModal from "@/components/AttachmentPickerModal";
+import { CategoryIcon } from "@/components/CategoryIcon";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -340,10 +341,10 @@ const selectedCategoryObj = masterData?.categories.find(
                     }}
                     activeOpacity={0.85}
                   >
-                    <Ionicons
-                      name={cat.iconName as keyof typeof Ionicons.glyphMap}
-                      size={15}
-                      color={active ? colors.white : colors.text}
+                    <CategoryIcon
+                      category={cat.name}
+                      size={18}
+                      color={active ? colors.white : undefined}
                     />
                     <Text style={[s.catChipText, active && s.catChipTextActive]}>
                       {cat.name}

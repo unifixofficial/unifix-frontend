@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
+import { CategoryIcon } from "@/components/CategoryIcon";
 
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -52,18 +53,6 @@ const formatTs = (ts: any): string => {
     hour: "2-digit", minute: "2-digit", second: "2-digit",
     hour12: true,
   });
-};
-
-const CAT_ICON_MAP: Record<string, keyof typeof Ionicons.glyphMap> = {
-
-
-  electrical: "flash-outline",
-  plumbing: "water-outline",
-  carpentry: "hammer-outline",
-  cleaning: "sparkles-outline",
-  technician: "desktop-outline",
-  safety: "shield-outline",
-  others: "clipboard-outline",
 };
 
 type Complaint = {
@@ -706,7 +695,6 @@ subColor: colors.accent,
 
   const renderTaskCard = (c: Complaint) => {
     const sc = STATUS_CONFIG[c.status] || STATUS_CONFIG.pending;
-    const catIconName = CAT_ICON_MAP[c.category] || "clipboard-outline";
     const catLabel = c.category.charAt(0).toUpperCase() + c.category.slice(1);
     const title = c.subIssue || c.customIssue || "Issue";
     const location = c.building || "Campus";
@@ -740,7 +728,7 @@ subColor: colors.accent,
             {title}
           </Text>
           <View style={s.taskCatBadge}>
-            <Ionicons name={catIconName} size={12} color={colors.accent} />
+            <CategoryIcon category={c.category} size={16} />
             <Text style={s.taskCatText}>{catLabel.toUpperCase()}</Text>
           </View>
           <View style={s.taskLocationRow}>
@@ -1554,10 +1542,10 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: c.accentSoft,
+    backgroundColor: "transparent",
     borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 0,
+    paddingVertical: 2,
     alignSelf: "flex-start",
     marginBottom: 10,
   },
