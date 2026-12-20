@@ -207,7 +207,7 @@ export default memo(function ErpAssignmentsScreen() {
       />
 
       <ErpHeader
-        title="Assignments & Evaluations"
+        title="Assessments"
         subtitle="Deadlines & submission status"
         onBack={handleBack}
       />

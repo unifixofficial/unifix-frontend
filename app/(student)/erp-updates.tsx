@@ -23,6 +23,7 @@ import {
   MONTH_NAMES,
   parseBoundaryMonth,
   parseDateKey,
+  parseFlexibleDate,
   toDateKey,
   WEEKDAYS,
 } from '@/utils/calendarGrid';
@@ -65,22 +66,6 @@ type AcademicCalendarPayload = {
   lastSyncedAt?: string;
 };
 
-function parseTermFullDate(raw?: string | null): { year: number; month: number; day: number } | null {
-  if (!raw) return null;
-  const trimmed = raw.trim();
-  const iso = parseDateKey(trimmed);
-  if (iso) return iso;
-  const parsed = new Date(trimmed);
-  if (!isNaN(parsed.getTime())) {
-    return {
-      year: parsed.getFullYear(),
-      month: parsed.getMonth(),
-      day: parsed.getDate(),
-    };
-  }
-  return null;
-}
-
 function getTodayInIST() {
   const ist = new Date(Date.now() + 330 * 60 * 1000);
   const year = ist.getUTCFullYear();
@@ -110,7 +95,7 @@ export default memo(function ErpAcademicCalendarScreen() {
     uid
       ? loadErpResourceCache<AcademicCalendarPayload>(
           uid,
-          `calendar_v2:${today.year}-${today.month + 1}`
+          `calendar_v3:${today.year}-${today.month + 1}`
         )?.data ?? null
       : null
   );
@@ -133,15 +118,13 @@ export default memo(function ErpAcademicCalendarScreen() {
 
   const loadCalendar = useCallback(
     async (m: number, y: number, isRefresh = false) => {
-      const cacheKey = `calendar_v2:${y}-${m}`;
-      if (!isRefresh && !dataRef.current) {
-        const cached = uid ? loadErpResourceCache<AcademicCalendarPayload>(uid, cacheKey)?.data : null;
-        if (cached) {
-          setData(cached);
-          dataRef.current = cached;
-        } else {
-          setLoading(true);
-        }
+      const cacheKey = `calendar_v3:${y}-${m}`;
+      const cached = !isRefresh && uid ? loadErpResourceCache<AcademicCalendarPayload>(uid, cacheKey)?.data : null;
+      if (cached) {
+        setData(cached);
+        dataRef.current = cached;
+      } else if (!isRefresh && !dataRef.current) {
+        setLoading(true);
       }
       setError(null);
       try {
@@ -205,7 +188,8 @@ export default memo(function ErpAcademicCalendarScreen() {
       jumpToToday();
       return;
     }
-    const endFull = parseTermFullDate(term.teachingEndDate) || parseTermFullDate(term.teachingStartDate);
+    const endFull =
+      parseFlexibleDate(term.teachingEndDate) || parseFlexibleDate(term.teachingStartDate);
     if (endFull) {
       setViewYear(endFull.year);
       setViewMonth(endFull.month);
@@ -267,7 +251,7 @@ export default memo(function ErpAcademicCalendarScreen() {
   const colorMode = palette.isDark ? 'dark' : 'light';
 
   return (
-    <View style={[styles.root, { backgroundColor: palette.bg, paddingTop: insets.top }]}>
+    <View style={[styles.root, { backgroundColor: palette.bg }]}>
       <StatusBar barStyle={palette.isDark ? 'light-content' : 'dark-content'} />
       <ErpHeader
         title="Academic Calendar"

@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -30,18 +31,18 @@ interface RadialOption {
 
 const RADIAL_OPTIONS: RadialOption[] = [
   {
+    key: 'assignments',
+    label: 'Assessments',
+    icon: 'document-text-outline',
+    route: '/(student)/erp-assignments',
+    angleDeg: -154,
+  },
+  {
     key: 'results',
     label: 'Results',
     icon: 'ribbon-outline',
     route: '/(student)/erp-results',
-    angleDeg: -160,
-  },
-  {
-    key: 'assignments',
-    label: 'Assignments',
-    icon: 'document-text-outline',
-    route: '/(student)/erp-assignments',
-    angleDeg: -125,
+    angleDeg: -122,
   },
   {
     key: 'timetable',
@@ -55,24 +56,26 @@ const RADIAL_OPTIONS: RadialOption[] = [
     label: 'Subjects',
     icon: 'book-outline',
     route: '/(student)/erp-subjects',
-    angleDeg: -55,
+    angleDeg: -58,
   },
   {
     key: 'fees',
     label: 'Fee Details',
     icon: 'receipt-outline',
     route: '/(student)/erp-fees',
-    angleDeg: -20,
+    angleDeg: -26,
   },
 ];
-
-const ARC_RADIUS = 122;
 
 export const ErpRadialFAB = memo(function ErpRadialFAB() {
   const pathname = usePathname();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width: screenWidth } = useWindowDimensions();
   const { colors, isDark } = useAppTheme();
+
+  // Compact, balanced semicircular arc scaled to screen width with comfortable edge margins.
+  const arcRadius = Math.min(126, Math.max(106, Math.round(screenWidth * 0.31)));
 
   const [open, setOpen] = useState(false);
   const [revealed, setRevealed] = useState(() => getErpFabVisible());
@@ -224,8 +227,8 @@ export const ErpRadialFAB = memo(function ErpRadialFAB() {
         {/* Radial Semicircular Options */}
         {RADIAL_OPTIONS.map((opt) => {
           const rad = (opt.angleDeg * Math.PI) / 180;
-          const targetX = Math.cos(rad) * ARC_RADIUS;
-          const targetY = Math.sin(rad) * ARC_RADIUS;
+          const targetX = Math.cos(rad) * arcRadius;
+          const targetY = Math.sin(rad) * arcRadius;
 
           const translateX = progress.interpolate({
             inputRange: [0, 1],
@@ -272,7 +275,7 @@ export const ErpRadialFAB = memo(function ErpRadialFAB() {
                 >
                   <Ionicons
                     name={opt.icon}
-                    size={20}
+                    size={18}
                     color={isActive ? '#FFFFFF' : colors.accent}
                   />
                 </View>
@@ -335,12 +338,12 @@ const styles = StyleSheet.create({
   },
   radialItemBtn: {
     alignItems: 'center',
-    gap: 4,
+    gap: 3,
   },
   optionCircle: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -351,13 +354,13 @@ const styles = StyleSheet.create({
     shadowRadius: 5,
   },
   labelPill: {
-    paddingHorizontal: 7,
+    paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: 8,
+    borderRadius: 7,
     borderWidth: 1,
   },
   optionLabel: {
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: '700',
   },
   mainFab: {

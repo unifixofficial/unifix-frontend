@@ -933,27 +933,45 @@ export default memo(function ErpDashboardScreen() {
                       }}
                       style={[
                         styles.serviceItem,
-                        { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle },
+                        {
+                          backgroundColor: colors.surfaceSubtle,
+                          borderColor: colors.borderSubtle,
+                          paddingHorizontal: 14,
+                          paddingVertical: 12,
+                          gap: 10,
+                          alignItems: 'center',
+                        },
                       ]}
                     >
-                      <View style={styles.serviceLeft}>
+                      <View style={[styles.serviceLeft, { flex: 1, minWidth: 0 }]}>
                         {isBusy ? (
-                          <ActivityIndicator size="small" color={colors.accent} />
+                          <ActivityIndicator
+                            size="small"
+                            color={colors.accent}
+                            style={{ flexShrink: 0 }}
+                          />
                         ) : (
                           <Ionicons
                             name={att.isPdf ? 'document-text-outline' : 'attach-outline'}
                             size={17}
                             color={colors.accent}
+                            style={{ flexShrink: 0 }}
                           />
                         )}
                         <Text
-                          style={[styles.serviceTitle, { color: colors.text, flex: 1 }]}
+                          style={[styles.serviceTitle, { color: colors.text, flex: 1, minWidth: 0 }]}
                           numberOfLines={1}
+                          ellipsizeMode="tail"
                         >
                           {att.name}
                         </Text>
                       </View>
-                      <Ionicons name="download-outline" size={16} color={colors.accent} />
+                      <Ionicons
+                        name="download-outline"
+                        size={18}
+                        color={colors.accent}
+                        style={{ flexShrink: 0 }}
+                      />
                     </TouchableOpacity>
                   );
                 })}

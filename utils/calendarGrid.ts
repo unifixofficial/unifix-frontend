@@ -25,15 +25,57 @@ export function parseDateKey(dateKey: string): { year: number; month: number; da
   return { year: Number(m[1]), month: Number(m[2]) - 1, day: Number(m[3]) };
 }
 
+const SHORT_MONTH_MAP: Record<string, number> = {
+  jan: 0,
+  feb: 1,
+  mar: 2,
+  apr: 3,
+  may: 4,
+  jun: 5,
+  jul: 6,
+  aug: 7,
+  sep: 8,
+  oct: 9,
+  nov: 10,
+  dec: 11,
+};
+
+export function parseFlexibleDate(
+  raw?: string | null
+): { year: number; month: number; day: number } | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  const iso = parseDateKey(trimmed);
+  if (iso) return iso;
+
+  const mmmMatch = /^([A-Za-z]{3})[a-z]*\s+(\d{1,2}),\s*(\d{4})$/.exec(trimmed);
+  if (mmmMatch) {
+    const month = SHORT_MONTH_MAP[mmmMatch[1].toLowerCase()];
+    const day = Number(mmmMatch[2]);
+    const year = Number(mmmMatch[3]);
+    if (month !== undefined && Number.isFinite(day) && Number.isFinite(year)) {
+      return { year, month, day };
+    }
+  }
+
+  const parsed = new Date(trimmed);
+  if (!isNaN(parsed.getTime())) {
+    return {
+      year: parsed.getFullYear(),
+      month: parsed.getMonth(),
+      day: parsed.getDate(),
+    };
+  }
+  return null;
+}
+
 export function parseBoundaryMonth(raw?: string | null): { year: number; month: number } | null {
   if (!raw) return null;
+  const full = parseFlexibleDate(raw);
+  if (full) return { year: full.year, month: full.month };
   const isoMatch = /^(\d{4})-(\d{2})/.exec(raw.trim());
   if (isoMatch) {
     return { year: Number(isoMatch[1]), month: Number(isoMatch[2]) - 1 };
-  }
-  const parsed = new Date(raw);
-  if (!isNaN(parsed.getTime())) {
-    return { year: parsed.getFullYear(), month: parsed.getMonth() };
   }
   return null;
 }
