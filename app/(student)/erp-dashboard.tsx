@@ -65,7 +65,6 @@ type OverviewPayload = {
     latestResultExam: string | null;
     latestResultDeclarationDate?: string | null;
     pendingAssignmentsCount: number;
-    unreadAnnouncementsCount: number;
   };
   upcomingAssignments: {
     id: string;
@@ -433,8 +432,7 @@ export default memo(function ErpDashboardScreen() {
 
   const overallAttPct =
     attTotals?.percentage ?? overview?.metrics.overallAttendancePercentage ?? null;
-  const hasUnreadDot =
-    !bellSeen && ((overview?.metrics.unreadAnnouncementsCount ?? 0) > 0 || notices.some((n) => n.isNew));
+  const hasUnreadDot = !bellSeen && notices.some((n) => n.isNew);
 
   return (
     <ScreenContainer>
@@ -1000,7 +998,7 @@ export default memo(function ErpDashboardScreen() {
               style={[styles.sheetPrimaryLink, { backgroundColor: colors.accentSoftBg }]}
             >
               <Text style={[styles.sheetPrimaryLinkText, { color: colors.accent }]}>
-                Open Full Campus Updates & Calendar
+                Open Full Academic Calendar
               </Text>
             </TouchableOpacity>
           </View>
