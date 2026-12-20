@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Skeleton } from 'moti/skeleton';
 import { ErpHeader } from '@/components/erp/ErpHeader';
@@ -80,6 +81,19 @@ type TimetablePayload = {
   lastSyncedAt?: string;
 };
 
+function getTodayInIST() {
+  const ist = new Date(Date.now() + 330 * 60 * 1000);
+  const year = ist.getUTCFullYear();
+  const month = ist.getUTCMonth();
+  const day = ist.getUTCDate();
+  return {
+    year,
+    month,
+    day,
+    key: toDateKey(year, month, day),
+  };
+}
+
 export default memo(function ErpTimetableScreen() {
   const insets = useSafeAreaInsets();
   const palette = useErpTheme();
@@ -88,24 +102,25 @@ export default memo(function ErpTimetableScreen() {
   const [uid] = useState(() => loadUserCache()?.uid ?? '');
   const [selectedTermId, setSelectedTermId] = useState<string | undefined>(undefined);
   const [data, setData] = useState<TimetablePayload | null>(() =>
-    uid ? loadErpResourceCache<TimetablePayload>(uid, 'timetable:active')?.data ?? null : null
+    uid ? loadErpResourceCache<TimetablePayload>(uid, 'timetable_v2:active')?.data ?? null : null
   );
   const dataRef = useRef<TimetablePayload | null>(data);
   dataRef.current = data;
 
-  const [today] = useState(() => {
-    const d = new Date();
-    return {
-      year: d.getFullYear(),
-      month: d.getMonth(),
-      day: d.getDate(),
-      key: toDateKey(d.getFullYear(), d.getMonth(), d.getDate()),
-    };
-  });
-
+  const [today, setToday] = useState(() => getTodayInIST());
   const [viewYear, setViewYear] = useState(today.year);
   const [viewMonth, setViewMonth] = useState(today.month);
   const [selectedDateKey, setSelectedDateKey] = useState<string>(today.key);
+
+  useFocusEffect(
+    useCallback(() => {
+      const nextToday = getTodayInIST();
+      setToday(nextToday);
+      setViewYear(nextToday.year);
+      setViewMonth(nextToday.month);
+      setSelectedDateKey(nextToday.key);
+    }, [])
+  );
 
   const [loading, setLoading] = useState(() => !data);
   const [refreshing, setRefreshing] = useState(false);
@@ -121,7 +136,7 @@ export default memo(function ErpTimetableScreen() {
         if (next) {
           setData(next);
           if (uid) {
-            saveErpResourceCache(uid, `timetable:${termId || 'active'}`, next);
+            saveErpResourceCache(uid, `timetable_v2:${termId || 'active'}`, next);
           }
         }
       } catch (err: any) {
@@ -143,34 +158,6 @@ export default memo(function ErpTimetableScreen() {
   useEffect(() => {
     loadData(selectedTermId, false);
   }, [selectedTermId, loadData]);
-
-  // When timetable data arrives, if the currently viewed month has no lectures,
-  // automatically jump to the most recent month that has scheduled lectures.
-  useEffect(() => {
-    if (!data?.byDate) return;
-    const keys = Object.keys(data.byDate)
-      .filter((k) => (data.byDate[k]?.length ?? 0) > 0)
-      .sort();
-    if (keys.length === 0) return;
-
-    const currentPrefix = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-`;
-    const hasInCurrentMonth = keys.some((k) => k.startsWith(currentPrefix));
-    if (!hasInCurrentMonth) {
-      const latestKey = keys[keys.length - 1];
-      const parsed = parseDateKey(latestKey);
-      if (parsed) {
-        setViewYear(parsed.year);
-        setViewMonth(parsed.month);
-        setSelectedDateKey(latestKey);
-      }
-    } else if (!data.byDate[selectedDateKey]?.length) {
-      const monthKeys = keys.filter((k) => k.startsWith(currentPrefix));
-      if (monthKeys.length > 0 && selectedDateKey !== today.key) {
-        setSelectedDateKey(monthKeys[monthKeys.length - 1]);
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data?.termId, data?.summary.totalLectures]);
 
   const handleRefresh = useCallback(() => {
     setRefreshing(true);
@@ -206,9 +193,11 @@ export default memo(function ErpTimetableScreen() {
   };
 
   const jumpToToday = () => {
-    setViewYear(today.year);
-    setViewMonth(today.month);
-    setSelectedDateKey(today.key);
+    const nextToday = getTodayInIST();
+    setToday(nextToday);
+    setViewYear(nextToday.year);
+    setViewMonth(nextToday.month);
+    setSelectedDateKey(nextToday.key);
   };
 
   const cells = useMemo(() => buildMonthCells(viewYear, viewMonth), [viewYear, viewMonth]);
@@ -469,7 +458,9 @@ export default memo(function ErpTimetableScreen() {
               <View style={styles.emptyDayWrap}>
                 <Ionicons name="calendar-clear-outline" size={24} color={palette.textTertiary} />
                 <Text style={[styles.emptyDayTitle, { color: palette.text }]}>
-                  No lectures scheduled
+                  {selectedDateKey === today.key
+                    ? 'No lectures scheduled for today.'
+                    : 'No lectures scheduled'}
                 </Text>
                 <Text style={[styles.emptyDaySub, { color: palette.textSecondary }]}>
                   {data?.summary.totalLectures
