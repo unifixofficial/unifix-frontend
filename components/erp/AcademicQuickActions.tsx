@@ -9,7 +9,6 @@ export type QuickActionKey =
   | 'results'
   | 'assignments'
   | 'timetable'
-  | 'internalMarks'
   | 'subjects'
   | 'fees';
 
@@ -24,7 +23,6 @@ const QUICK_ACTIONS: QuickActionItem[] = [
   { key: 'results', label: 'Results', icon: 'ribbon-outline' },
   { key: 'assignments', label: 'Assignments', icon: 'document-text-outline' },
   { key: 'timetable', label: 'Timetable', icon: 'time-outline' },
-  { key: 'internalMarks', label: 'Internal Marks', icon: 'bar-chart-outline' },
   { key: 'subjects', label: 'Subjects', icon: 'book-outline' },
   { key: 'fees', label: 'Fee Details', icon: 'receipt-outline' },
 ];

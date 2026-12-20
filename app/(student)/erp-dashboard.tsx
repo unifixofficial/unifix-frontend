@@ -370,7 +370,6 @@ export default memo(function ErpDashboardScreen() {
           router.push('/(student)/erp-attendance' as any);
           break;
         case 'results':
-        case 'internalMarks':
           router.push('/(student)/erp-results' as any);
           break;
         case 'assignments':
