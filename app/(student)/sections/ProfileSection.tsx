@@ -1,9 +1,9 @@
 import { uploadPhotoViaBackend } from '@/services/photoUpload';
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from "@/components/AppIcon";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { getValidAccessToken } from '@/utils/secureAuth';
-import React, { memo, useCallback, useMemo, useState } from "react";
+import React, { memo, useCallback, useMemo, useRef, useState } from "react";
 import ConfirmModal from "@/components/ConfirmModal";
 import {
   ActivityIndicator,
@@ -92,20 +92,21 @@ export default memo(function ProfileSection({
   const s = useMemo(() => createStyles(colors), [colors]);
   const appearanceLabel = mode === "light" ? "Light" : mode === "dark" ? "Dark" : "System Default";
  const [profileScreen, setProfileScreen] = useState<ProfileScreen>("main");
-  const [screenHistory, setScreenHistory] = useState<ProfileScreenHistory>([]);
+  // Navigation history for the profile sub-screens. Kept in a ref instead of
+  // state: it is never rendered, so storing it in state only produced an extra
+  // full re-render of this large section on every push/back.
+  const screenHistoryRef = useRef<ProfileScreenHistory>([]);
 
   const navigateTo = useCallback((screen: ProfileScreen) => {
-    setScreenHistory((prev) => [...prev, profileScreen]);
+    screenHistoryRef.current = [...screenHistoryRef.current, profileScreen];
     setProfileScreen(screen);
   }, [profileScreen]);
 
   const goBack = useCallback(() => {
-    setScreenHistory((prev) => {
-      const newHistory = [...prev];
-      const lastScreen = newHistory.pop();
-      setProfileScreen(lastScreen || "main");
-      return newHistory;
-    });
+    const history = screenHistoryRef.current;
+    const lastScreen = history[history.length - 1];
+    screenHistoryRef.current = lastScreen ? history.slice(0, -1) : [];
+    setProfileScreen(lastScreen || "main");
   }, []);
 
   // Personal Info state
@@ -154,7 +155,6 @@ const [idCardUploading, setIdCardUploading] = useState(false);
   };
 
   const bottomNavHeight = 60 + insets.bottom;
-  const firstName = useMemo(() => userData?.fullName?.split(" ")[0] ?? "User", [userData?.fullName]);
   const idCardUrl = useMemo(
     () => userData?.studentIdCardUrl || userData?.teacherIdCardUrl || null,
     [userData?.studentIdCardUrl, userData?.teacherIdCardUrl]
@@ -369,18 +369,6 @@ const handleDeleteAccount = useCallback(() => {
     }
   }, [userData?.role, onIdCardUpdate]);
 
-  const renderStars = useCallback((count: number, size: number = 28) => (
-    <View style={{ flexDirection: "row", gap: 6 }}>
-      {[1, 2, 3, 4, 5].map((star) => (
-        <Ionicons
-          key={star}
-          name={star <= count ? "star" : "star-outline"}
-          size={size}
-          color={star <= count ? colors.warning : colors.border}
-        />
-      ))}
-    </View>
-  ), []);
 const renderProfileMain = () => (
     <ScrollView
       style={s.scroll}
@@ -417,13 +405,13 @@ const renderProfileMain = () => (
             {photoUploading ? (
               <ActivityIndicator size="small" color={colors.white} />
             ) : (
-              <Ionicons name="camera-outline" size={14} color={colors.white} />
+              <AppIcon name="camera-outline" size={14} color={colors.white} />
             )}
           </View>
         </TouchableOpacity>
         <Text style={s.profileName}>{userData?.fullName ?? "—"}</Text>
         <View style={s.profileRoleBadge}>
-          <Ionicons
+          <AppIcon
             name={
               userData?.role === "student" ? "school-outline" : "person-outline"
             }
@@ -453,11 +441,11 @@ const renderProfileMain = () => (
       >
         <View style={s.menuCardLeft}>
           <View style={s.menuIconWrap}>
-            <Ionicons name="person-outline" size={18} color={colors.accent} />
+            <AppIcon name="person-outline" size={18} color={colors.accent} />
           </View>
           <Text style={s.menuLabel}>Personal Information</Text>
         </View>
-        <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+        <AppIcon name="chevron-forward" size={20} color={colors.textMuted} />
       </TouchableOpacity>
 
       {userData?.role === "student" && (
@@ -468,7 +456,7 @@ const renderProfileMain = () => (
         >
           <View style={s.menuCardLeft}>
             <View style={[s.menuIconWrap, { backgroundColor: colors.dangerSoft }]}>
-              <Ionicons name="warning-outline" size={18} color={colors.danger} />
+              <AppIcon name="warning-outline" size={18} color={colors.danger} />
             </View>
             <View>
               <Text style={[s.menuLabel, { color: colors.danger }]}>
@@ -479,7 +467,7 @@ const renderProfileMain = () => (
               </Text>
             </View>
           </View>
-          <Ionicons name="chevron-forward" size={20} color={colors.danger} />
+          <AppIcon name="chevron-forward" size={20} color={colors.danger} />
         </TouchableOpacity>
       )}
 
@@ -490,11 +478,11 @@ const renderProfileMain = () => (
       >
         <View style={s.menuCardLeft}>
           <View style={[s.menuIconWrap, { backgroundColor: colors.surfaceAlt }]}>
-            <Ionicons name="settings-outline" size={18} color={colors.textSecondary} />
+            <AppIcon name="settings-outline" size={18} color={colors.textSecondary} />
           </View>
           <Text style={s.menuLabel}>Settings</Text>
         </View>
-        <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+        <AppIcon name="chevron-forward" size={20} color={colors.textMuted} />
       </TouchableOpacity>
    <TouchableOpacity
         style={s.menuCard}
@@ -503,11 +491,11 @@ const renderProfileMain = () => (
       >
         <View style={s.menuCardLeft}>
           <View style={[s.menuIconWrap, { backgroundColor: colors.infoSoft }]}>
-            <Ionicons name="information-circle-outline" size={18} color={colors.info} />
+            <AppIcon name="information-circle-outline" size={18} color={colors.info} />
           </View>
           <Text style={s.menuLabel}>Legal</Text>
         </View>
-        <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+        <AppIcon name="chevron-forward" size={20} color={colors.textMuted} />
       </TouchableOpacity>
 
 <TouchableOpacity
@@ -519,7 +507,7 @@ const renderProfileMain = () => (
         {isLoggingOut ? (
           <ActivityIndicator size="small" color={colors.danger} style={{ marginRight: 8 }} />
         ) : (
-          <Ionicons
+          <AppIcon
             name="log-out-outline"
             size={18}
             color={colors.danger}
@@ -540,7 +528,7 @@ const renderPersonalInfo = () => (
     >
       <View style={s.subPageHeader}>
        <TouchableOpacity style={s.backBtn} onPress={goBack}>
-          <Ionicons name="arrow-back" size={20} color={colors.text} />
+          <AppIcon name="arrow-back" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={s.subPageTitle}>Personal Information</Text>
       </View>
@@ -699,7 +687,7 @@ const renderPersonalInfo = () => (
             />
           ) : (
             <View style={s.idCardEmpty}>
-              <Ionicons
+              <AppIcon
                 name="id-card-outline"
                 size={36}
                 color={colors.textMuted}
@@ -709,14 +697,14 @@ const renderPersonalInfo = () => (
             </View>
           )}
           <View style={s.privacyNote}>
-            <Ionicons name="lock-closed-outline" size={16} color={colors.textSecondary} />
+            <AppIcon name="lock-closed-outline" size={16} color={colors.textSecondary} />
             <Text style={s.privacyNoteText}>
               Your ID card is only visible to you and the Admin.
             </Text>
           </View>
           {hasPendingIdCard ? (
             <View style={s.pendingBadge}>
-              <Ionicons
+              <AppIcon
                 name="time-outline"
                 size={14}
                 color={colors.warningText}
@@ -736,7 +724,7 @@ const renderPersonalInfo = () => (
                 <ActivityIndicator color={colors.accent} />
               ) : (
                 <>
-                  <Ionicons
+                  <AppIcon
                     name="cloud-upload-outline"
                     size={16}
                     color={colors.accent}
@@ -758,7 +746,7 @@ const renderPersonalInfo = () => (
       <View style={s.formCard}>
         <Text style={s.formSectionLabel}>ACCOUNT PRIVACY</Text>
         <View style={s.privacyNote}>
-          <Ionicons name="shield-checkmark-outline" size={16} color={colors.textSecondary} />
+          <AppIcon name="shield-checkmark-outline" size={16} color={colors.textSecondary} />
           <Text style={s.privacyNoteText}>
             Your personal data is securely stored and accessible only to Admin.
           </Text>
@@ -777,14 +765,14 @@ const renderChangePassword = () => {
         >
           <View style={s.subPageHeader}>
             <TouchableOpacity style={s.backBtn} onPress={goBack}>
-              <Ionicons name="arrow-back" size={20} color={colors.text} />
+              <AppIcon name="arrow-back" size={20} color={colors.text} />
             </TouchableOpacity>
             <Text style={s.subPageTitle}>Change Password</Text>
           </View>
           <View style={s.formCard}>
             <Text style={s.formSectionLabel}>ACCOUNT SECURITY</Text>
             <View style={s.googleInfoIconWrap}>
-              <Ionicons name="logo-google" size={32} color={colors.accent} />
+              <AppIcon name="logo-google" size={32} color={colors.accent} />
             </View>
             <Text style={s.googleInfoTitle}>Your account uses Google Sign-In</Text>
             <Text style={s.googleInfoText}>
@@ -809,7 +797,7 @@ const renderChangePassword = () => {
       >
         <View style={s.subPageHeader}>
           <TouchableOpacity style={s.backBtn} onPress={goBack}>
-          <Ionicons name="arrow-back" size={20} color={colors.text} />
+          <AppIcon name="arrow-back" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={s.subPageTitle}>Change Password</Text>
         </View>
@@ -829,7 +817,7 @@ const renderChangePassword = () => {
               <TouchableOpacity
                 onPress={() => setShowCurrentPw(!showCurrentPw)}
               >
-                <Ionicons
+                <AppIcon
                   name={showCurrentPw ? "eye-off-outline" : "eye-outline"}
                   size={20}
                   color={colors.textSecondary}
@@ -849,7 +837,7 @@ const renderChangePassword = () => {
                 secureTextEntry={!showNewPw}
               />
               <TouchableOpacity onPress={() => setShowNewPw(!showNewPw)}>
-                <Ionicons
+                <AppIcon
                   name={showNewPw ? "eye-off-outline" : "eye-outline"}
                   size={20}
                   color={colors.textSecondary}
@@ -871,7 +859,7 @@ const renderChangePassword = () => {
               <TouchableOpacity
                 onPress={() => setShowConfirmPw(!showConfirmPw)}
               >
-                <Ionicons
+                <AppIcon
                   name={showConfirmPw ? "eye-off-outline" : "eye-outline"}
                   size={20}
                   color={colors.textSecondary}
@@ -894,7 +882,7 @@ const renderChangePassword = () => {
               },
             ].map((r) => (
               <View key={r.rule} style={s.pwRuleRow}>
-                <Ionicons
+                <AppIcon
                   name={r.ok ? "checkmark-circle" : "ellipse-outline"}
                   size={16}
                   color={r.ok ? colors.accent : colors.textMuted}
@@ -949,7 +937,7 @@ const renderChangePassword = () => {
       >
         <View style={s.subPageHeader}>
          <TouchableOpacity style={s.backBtn} onPress={goBack}>
-          <Ionicons name="arrow-back" size={20} color={colors.text} />
+          <AppIcon name="arrow-back" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={s.subPageTitle}>Report Security Issue</Text>
         </View>
@@ -1032,7 +1020,7 @@ const renderSettings = () => (
     >
       <View style={s.subPageHeader}>
        <TouchableOpacity style={[s.backBtn, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]} onPress={goBack}>
-          <Ionicons name="arrow-back" size={20} color={colors.text} />
+          <AppIcon name="arrow-back" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={[s.subPageTitle, { color: colors.text }]}>Settings</Text>
       </View>
@@ -1067,10 +1055,10 @@ const renderSettings = () => (
           }}
         >
           <View style={[s.menuIconWrap, { backgroundColor: colors.accentSoft }]}>
-            <Ionicons name="lock-closed-outline" size={18} color={colors.accent} />
+            <AppIcon name="lock-closed-outline" size={18} color={colors.accent} />
           </View>
           <Text style={s.securityRowLabel}>Change Password</Text>
-          <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+          <AppIcon name="chevron-forward" size={20} color={colors.textMuted} />
         </TouchableOpacity>
         <View style={s.securityDivider} />
         <TouchableOpacity
@@ -1079,10 +1067,10 @@ const renderSettings = () => (
           onPress={handleLogoutAllDevices}
         >
           <View style={[s.menuIconWrap, { backgroundColor: colors.accentSoft }]}>
-            <Ionicons name="phone-portrait-outline" size={18} color={colors.accent} />
+            <AppIcon name="phone-portrait-outline" size={18} color={colors.accent} />
           </View>
           <Text style={s.securityRowLabel}>Logout from All Devices</Text>
-          <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+          <AppIcon name="chevron-forward" size={20} color={colors.textMuted} />
         </TouchableOpacity>
         <View style={s.securityDivider} />
         <TouchableOpacity
@@ -1097,10 +1085,10 @@ const renderSettings = () => (
           }}
         >
           <View style={[s.menuIconWrap, { backgroundColor: colors.warningSoft }]}>
-            <Ionicons name="shield-outline" size={18} color={colors.warningText} />
+            <AppIcon name="shield-outline" size={18} color={colors.warningText} />
           </View>
           <Text style={s.securityRowLabel}>Report Security Issue</Text>
-          <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+          <AppIcon name="chevron-forward" size={20} color={colors.textMuted} />
         </TouchableOpacity>
         <View style={s.securityDivider} />
         <TouchableOpacity
@@ -1109,12 +1097,12 @@ const renderSettings = () => (
           onPress={handleDeleteAccount}
         >
           <View style={[s.menuIconWrap, { backgroundColor: colors.dangerSoft }]}>
-            <Ionicons name="trash-outline" size={18} color={colors.danger} />
+            <AppIcon name="trash-outline" size={18} color={colors.danger} />
           </View>
           <Text style={[s.securityRowLabel, { color: colors.danger }]}>
             Delete Account
           </Text>
-          <Ionicons name="chevron-forward" size={20} color={colors.danger} />
+          <AppIcon name="chevron-forward" size={20} color={colors.danger} />
         </TouchableOpacity>
       </View>
     </ScrollView>
@@ -1128,7 +1116,7 @@ const renderLegal = () => (
     >
       <View style={s.subPageHeader}>
        <TouchableOpacity style={s.backBtn} onPress={goBack}>
-          <Ionicons name="arrow-back" size={20} color={colors.text} />
+          <AppIcon name="arrow-back" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={s.subPageTitle}>Legal</Text>
       </View>
@@ -1146,11 +1134,11 @@ const renderLegal = () => (
         >
           <View style={s.menuCardLeft}>
             <View style={[s.menuIconWrap, { backgroundColor: colors.infoSoft }]}>
-              <Ionicons name={item.icon as any} size={18} color={colors.info} />
+              <AppIcon name={item.icon as any} size={18} color={colors.info} />
             </View>
             <Text style={s.menuLabel}>{item.label}</Text>
           </View>
-          <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+          <AppIcon name="chevron-forward" size={20} color={colors.textMuted} />
         </TouchableOpacity>
       ))}
 

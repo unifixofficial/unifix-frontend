@@ -1,6 +1,6 @@
 import React, { memo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from "@/components/AppIcon";
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '@/theme';
 
@@ -47,7 +47,7 @@ export const AppHeader = memo(function AppHeader({
             accessibilityLabel="Go back"
             activeOpacity={0.75}
           >
-            <Ionicons name="chevron-back" size={19} color={colors.text} />
+            <AppIcon name="chevron-back" size={19} color={colors.text} />
           </TouchableOpacity>
         )}
         <View style={styles.titleWrap}>

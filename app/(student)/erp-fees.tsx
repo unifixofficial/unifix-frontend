@@ -9,7 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from "@/components/AppIcon";
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Skeleton } from 'moti/skeleton';
 import Toast from '@/components/Toast';
@@ -19,7 +19,7 @@ import { useErpTheme } from '@/constants/erpTheme';
 import { useErpScreenGuard } from '@/hooks/useErpScreenGuard';
 import { erpAPI, isErpSessionExpiredError } from '@/services/api';
 import { loadUserCache } from '@/utils/cache';
-import { loadErpResourceCache, saveErpResourceCache } from '@/utils/erpCache';
+import { isErpCacheFresh, loadErpResourceCache, saveErpResourceCache } from '@/utils/erpCache';
 import { ErpPdfMode, openOrShareErpPdf } from '@/utils/erpPdf';
 
 type FeeStructure = {
@@ -102,6 +102,14 @@ export default memo(function ErpFeesScreen() {
     async (isRefresh = false) => {
       if (!isRefresh && !feesRef.current) setLoading(true);
       setError(null);
+      const feesEntry = uid ? loadErpResourceCache<FeesPayload>(uid, 'fees') : null;
+      // Fresh cache: skip the ERP round-trip. Pull-to-refresh (isRefresh) and
+      // stale/missing cache still hit the upstream, exactly like the dashboard.
+      if (!isRefresh && feesEntry?.data && isErpCacheFresh(feesEntry.savedAt)) {
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
       try {
         const [feesRes, txRes] = await Promise.all([
           erpAPI.getFees(isRefresh),
@@ -427,7 +435,7 @@ export default memo(function ErpFeesScreen() {
                                 style={styles.btnSpinner}
                               />
                             ) : (
-                              <Ionicons
+                              <AppIcon
                                 name="document-attach-outline"
                                 size={16}
                                 color={palette.accent}
@@ -468,7 +476,7 @@ export default memo(function ErpFeesScreen() {
                                 style={styles.btnSpinner}
                               />
                             ) : (
-                              <Ionicons
+                              <AppIcon
                                 name="download-outline"
                                 size={16}
                                 color={palette.text}

@@ -8,7 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from "@/components/AppIcon";
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '@/theme';
 
@@ -73,7 +73,7 @@ export const ThemedBottomSheet = memo(function ThemedBottomSheet({
               accessibilityRole="button"
               accessibilityLabel="Close"
             >
-              <Ionicons name="close" size={17} color={colors.text} />
+              <AppIcon name="close" size={17} color={colors.text} />
             </TouchableOpacity>
           </View>
           <ScrollView

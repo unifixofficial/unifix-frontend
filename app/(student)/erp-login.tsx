@@ -12,15 +12,18 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from "@/components/AppIcon";
+import { Image as ExpoImage } from "expo-image";
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isErpFeatureEnabled } from '@/constants/erpConfig';
 import { useErpTheme } from '@/constants/erpTheme';
 import { erpAPI } from '@/services/api';
 import { loadUserCache } from '@/utils/cache';
-import { setErpSessionId, setSavedErpCredentials, getAccessToken } from '@/utils/secureAuth';
+import { setErpSessionId, setSavedErpCredentials, getAccessToken, getAccessTokenUid } from '@/utils/secureAuth';
 import { resolveUnauthorizedErpRoute } from '@/hooks/useErpScreenGuard';
+
+const VCET_LOGO = require('@/assets/images/vcet.jpeg');
 
 export default function ErpLoginScreen() {
   const router = useRouter();
@@ -113,7 +116,7 @@ export default function ErpLoginScreen() {
         return;
       }
       await setErpSessionId(sessionId);
-      const cachedUid = loadUserCache()?.uid;
+      const cachedUid = loadUserCache()?.uid ?? (await getAccessTokenUid());
       if (cachedUid) {
         await setSavedErpCredentials(cachedUid, trimmedId, password);
       }
@@ -155,7 +158,7 @@ export default function ErpLoginScreen() {
           accessibilityRole="button"
           accessibilityLabel="Go back"
         >
-          <Ionicons name="arrow-back" size={20} color={palette.text} />
+          <AppIcon name="arrow-back" size={20} color={palette.text} />
         </TouchableOpacity>
         <View style={styles.headerTextWrap}>
           <Text style={[styles.headerTitle, { color: palette.text }]}>VCET ERP Login</Text>
@@ -179,15 +182,23 @@ export default function ErpLoginScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.contentColumn}>
-            {/* Hero Icon & Title */}
+            {/* Hero Logo & Title */}
             <View style={styles.heroWrap}>
               <View
                 style={[
                   styles.heroIconWrap,
-                  { backgroundColor: palette.accentSoft, borderColor: palette.accentBorder },
+                  {
+                    backgroundColor: '#FFFFFF',
+                    borderColor: palette.isDark ? palette.border : palette.accentBorder,
+                  },
                 ]}
               >
-                <Ionicons name="school-outline" size={32} color={palette.accent} />
+                <ExpoImage
+                  source={VCET_LOGO}
+                  style={styles.heroLogo}
+                  contentFit="contain"
+                  accessibilityLabel="VCET College Logo"
+                />
               </View>
               <Text style={[styles.title, { color: palette.text }]}>
                 Sign in with VCET ERP
@@ -204,7 +215,7 @@ export default function ErpLoginScreen() {
                   { backgroundColor: palette.warningSoft, borderColor: palette.warning },
                 ]}
               >
-                <Ionicons name="information-circle-outline" size={18} color={palette.warning} />
+                <AppIcon name="information-circle-outline" size={18} color={palette.warning} />
                 <Text style={[styles.noticeText, { color: palette.text }]}>
                   VCET ERP integration is currently disabled until official portal verification is completed.
                 </Text>
@@ -218,7 +229,7 @@ export default function ErpLoginScreen() {
                   { backgroundColor: palette.warningSoft, borderColor: palette.warning },
                 ]}
               >
-                <Ionicons name="key-outline" size={18} color={palette.warning} />
+                <AppIcon name="key-outline" size={18} color={palette.warning} />
                 <Text style={[styles.noticeText, { color: palette.text }]}>
                   Your VCET ERP credentials were rejected by the portal (your password may have changed). Saved credentials were cleared — please sign in with your updated password.
                 </Text>
@@ -239,7 +250,7 @@ export default function ErpLoginScreen() {
                     { backgroundColor: palette.dangerSoft, borderColor: palette.danger },
                   ]}
                 >
-                  <Ionicons name="alert-circle-outline" size={18} color={palette.danger} />
+                  <AppIcon name="alert-circle-outline" size={18} color={palette.danger} />
                   <Text style={[styles.errorText, { color: palette.danger }]}>{error}</Text>
                 </View>
               )}
@@ -251,7 +262,7 @@ export default function ErpLoginScreen() {
                   { backgroundColor: palette.inputBg, borderColor: palette.inputBorder },
                 ]}
               >
-                <Ionicons
+                <AppIcon
                   name="person-outline"
                   size={18}
                   color={palette.muted}
@@ -284,7 +295,7 @@ export default function ErpLoginScreen() {
                   { backgroundColor: palette.inputBg, borderColor: palette.inputBorder },
                 ]}
               >
-                <Ionicons
+                <AppIcon
                   name="lock-closed-outline"
                   size={18}
                   color={palette.muted}
@@ -314,7 +325,7 @@ export default function ErpLoginScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
                 >
-                  <Ionicons
+                  <AppIcon
                     name={showPassword ? 'eye-off-outline' : 'eye-outline'}
                     size={20}
                     color={palette.subtext}
@@ -353,7 +364,7 @@ export default function ErpLoginScreen() {
                 { backgroundColor: palette.card, borderColor: palette.border },
               ]}
             >
-              <Ionicons name="shield-checkmark-outline" size={18} color={palette.accent} />
+              <AppIcon name="shield-checkmark-outline" size={18} color={palette.accent} />
               <Text style={[styles.privacyText, { color: palette.subtext }]}>
                 Read-only access. Credentials stay encrypted on this device (Expo SecureStore) solely for automatic ERP session renewal and are never saved on UniFiX servers, databases, or logs. Disconnecting ERP clears saved credentials immediately while keeping UniFiX active.
               </Text>
@@ -412,13 +423,19 @@ const styles = StyleSheet.create({
     marginBottom: 22,
   },
   heroIconWrap: {
-    width: 64,
-    height: 64,
+    width: 72,
+    height: 72,
     borderRadius: 18,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    padding: 6,
+    overflow: 'hidden',
     marginBottom: 14,
+  },
+  heroLogo: {
+    width: '100%',
+    height: '100%',
   },
   title: {
     fontSize: 22,

@@ -1,6 +1,6 @@
 import React, { memo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from "@/components/AppIcon";
 import { ThemedBottomSheet } from '@/components/ui';
 import { useAppTheme } from '@/theme';
 import { computeAttendanceRecovery } from './AttendanceProgress';
@@ -106,7 +106,7 @@ export const AttendanceRecoveryCalculator = memo(function AttendanceRecoveryCalc
                 style={styles.stepBtn}
                 accessibilityLabel="Decrease lectures to attend"
               >
-                <Ionicons name="remove" size={16} color={colors.text} />
+                <AppIcon name="remove" size={16} color={colors.text} />
               </TouchableOpacity>
               <Text style={[styles.stepVal, { color: colors.text }]}>{simAttend}</Text>
               <TouchableOpacity
@@ -114,7 +114,7 @@ export const AttendanceRecoveryCalculator = memo(function AttendanceRecoveryCalc
                 style={styles.stepBtn}
                 accessibilityLabel="Increase lectures to attend"
               >
-                <Ionicons name="add" size={16} color={colors.text} />
+                <AppIcon name="add" size={16} color={colors.text} />
               </TouchableOpacity>
             </View>
           </View>
@@ -132,7 +132,7 @@ export const AttendanceRecoveryCalculator = memo(function AttendanceRecoveryCalc
                 style={styles.stepBtn}
                 accessibilityLabel="Decrease lectures to miss"
               >
-                <Ionicons name="remove" size={16} color={colors.text} />
+                <AppIcon name="remove" size={16} color={colors.text} />
               </TouchableOpacity>
               <Text style={[styles.stepVal, { color: colors.text }]}>{simMiss}</Text>
               <TouchableOpacity
@@ -140,7 +140,7 @@ export const AttendanceRecoveryCalculator = memo(function AttendanceRecoveryCalc
                 style={styles.stepBtn}
                 accessibilityLabel="Increase lectures to miss"
               >
-                <Ionicons name="add" size={16} color={colors.text} />
+                <AppIcon name="add" size={16} color={colors.text} />
               </TouchableOpacity>
             </View>
           </View>

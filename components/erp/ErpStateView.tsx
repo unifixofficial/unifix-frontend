@@ -1,10 +1,10 @@
 import React, { memo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon, type AppIconName } from "@/components/AppIcon";
 import { useErpTheme } from '@/constants/erpTheme';
 
 interface ErpStateViewProps {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: AppIconName;
   title: string;
   message: string;
   tone?: 'neutral' | 'error';
@@ -40,7 +40,7 @@ export const ErpStateView = memo(function ErpStateView({
           { backgroundColor: isError ? palette.dangerSoft : palette.accentSoft },
         ]}
       >
-        <Ionicons
+        <AppIcon
           name={icon}
           size={28}
           color={isError ? palette.danger : palette.accent}

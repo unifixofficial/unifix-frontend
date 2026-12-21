@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from "@/components/AppIcon";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import React, { memo, useCallback, useMemo, useState } from "react";
@@ -24,14 +24,6 @@ import { useMasterData, resolveRoom as resolveRoomFromMaster } from "../../../ho
 interface ReportSectionProps {
   bottomNavHeight: number;
   onBackToHome: () => void;
-}
-
-async function uploadToCloudinary(
-  uri: string,
-  folder: string,
-): Promise<string> {
-  const kind = folder.includes('complaint') ? 'complaint' : (folder.includes('lost') || folder.includes('Found')) ? 'lostfound' : folder.includes('idcard') || folder.includes('IdCard') ? 'idcard' : (folder.includes('profile') || folder.includes('avatar')) ? 'profile' : 'general';
-  return uploadPhotoViaBackend(uri, kind);
 }
 
 export default memo(function ReportSection({
@@ -60,7 +52,7 @@ export default memo(function ReportSection({
   const [reportUploadingPhoto, setReportUploadingPhoto] = useState(false);
   const [reportError, setReportError] = useState("");
 
-const { data: masterData, loading: masterLoading, error: masterError } = useMasterData();
+const { data: masterData, loading: masterLoading } = useMasterData();
   const reportSubIssues = useMemo(() => {
     const cat = masterData?.categories.find(c => c.name.toLowerCase() === reportCategory.toLowerCase());
     return cat?.subCategories.map(s => s.name) ?? [];
@@ -184,7 +176,7 @@ const freshToken = await getValidAccessToken();
       setReportPhoto(null);
       setReportError("");
       router.replace(`/complaint-success?ticketId=${data.ticketId}` as any);
-    } catch (err: any) {
+    } catch {
       setReportError("Failed to submit. Please check your connection.");
     } finally {
       setReportSubmitting(false);
@@ -207,7 +199,7 @@ const freshToken = await getValidAccessToken();
               <View style={[styles.header, { paddingTop: insets.top }]}>
           <View style={styles.headerRow}>
             <TouchableOpacity onPress={onBackToHome} style={styles.backButton}>
-              <Ionicons name="arrow-back" size={18} color={colors.text} />
+              <AppIcon name="arrow-back" size={18} color={colors.text} />
             </TouchableOpacity>
             <Text style={styles.headerTitle}>Report Issue</Text>
             <View style={{ width: 36 }} />
@@ -261,7 +253,7 @@ const freshToken = await getValidAccessToken();
 
      {reportCategory === "washroom" && masterData && (
           <View style={styles.washroomNote}>
-            <Ionicons
+            <AppIcon
               name="information-circle-outline"
               size={14}
               color={colors.infoText}
@@ -318,7 +310,7 @@ const freshToken = await getValidAccessToken();
                 : null,
           ]}
         >
-          <Ionicons
+          <AppIcon
             name="location-outline"
             size={16}
             color={reportResolvedRoom ? colors.accent : colors.textMuted}
@@ -337,7 +329,7 @@ const freshToken = await getValidAccessToken();
         </View>
         {reportResolvedRoom && (
           <View style={styles.resolvedRoomContainer}>
-            <Ionicons
+            <AppIcon
               name="checkmark-circle"
               size={14}
               color={colors.accent}
@@ -351,7 +343,7 @@ const freshToken = await getValidAccessToken();
         )}
         {reportRoomError && (
           <View style={styles.errorContainer}>
-            <Ionicons
+            <AppIcon
               name="alert-circle-outline"
               size={13}
               color={colors.danger}
@@ -383,7 +375,7 @@ const freshToken = await getValidAccessToken();
           {reportPhoto ? (
             <View style={styles.photoPreview}>
               <View style={styles.photoPreviewIcon}>
-                <Ionicons name="image-outline" size={22} color={colors.accent} />
+                <AppIcon name="image-outline" size={22} color={colors.accent} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.photoPreviewName} numberOfLines={1}>
@@ -396,7 +388,7 @@ const freshToken = await getValidAccessToken();
           ) : (
             <View style={styles.photoPlaceholder}>
               <View style={styles.photoPlaceholderIcon}>
-                <Ionicons name="camera-outline" size={22} color={colors.textSecondary} />
+                <AppIcon name="camera-outline" size={22} color={colors.textSecondary} />
               </View>
               <Text style={styles.photoPlaceholderText}>
                 Upload photo or take a picture
@@ -407,7 +399,7 @@ const freshToken = await getValidAccessToken();
 
         {reportError && (
           <View style={styles.errorContainer}>
-            <Ionicons
+            <AppIcon
               name="alert-circle-outline"
               size={15}
               color={colors.danger}
@@ -440,7 +432,7 @@ const freshToken = await getValidAccessToken();
               style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
             >
               <Text style={styles.submitButtonText}>Submit Report</Text>
-              <Ionicons name="arrow-forward" size={16} color={colors.onPrimary} />
+              <AppIcon name="arrow-forward" size={16} color={colors.onPrimary} />
             </View>
           )}
         </TouchableOpacity>

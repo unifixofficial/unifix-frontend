@@ -1,16 +1,10 @@
-import { Ionicons } from "@expo/vector-icons"
+import { AppIcon } from "@/components/AppIcon";
 import { useRouter } from "expo-router"
 import { useEffect, useMemo, useState } from "react"
 import { useAppTheme, ThemeColors } from "@/theme"
 import { ActivityIndicator, FlatList, RefreshControl, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native"
-import { getValidAccessToken } from "@/utils/secureAuth"
+import { apiGet, apiPost } from "@/services/api"
 import ConfirmModal from "@/components/ConfirmModal"
-
-async function getToken() {
- const token = await getValidAccessToken()
-  if (!token) throw new Error("Not authenticated")
-  return token
-}
 
 export default function DeletionsScreen() {
   const router = useRouter()
@@ -26,11 +20,7 @@ const [actionLoading, setActionLoading] = useState<string | null>(null)
   async function fetchData(silent = false) {
     try {
       if (!silent) setLoading(true)
-      const token = await getToken()
-      const res = await fetch(`${process.env.EXPO_PUBLIC_BASE_URL}/admin/deletion-requests?_=${Date.now()}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      const result = await res.json()
+      const result = await apiGet(`/admin/deletion-requests?_=${Date.now()}`)
       setData({ staffRequests: result.staffRequests ?? [], userDeletions: result.userDeletions ?? [] })
     } catch {}
     finally { setLoading(false) }
@@ -46,13 +36,8 @@ function handleAction(requestId: string, action: "approve" | "reject") {
     setConfirmModal(null)
     try {
       setActionLoading(requestId)
-      const token = await getToken()
       const endpoint = action === "approve" ? "/admin/approve-deletion" : "/admin/reject-deletion"
-      await fetch(`${process.env.EXPO_PUBLIC_BASE_URL}${endpoint}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ requestId, reason: "Processed by admin." }),
-      })
+      await apiPost(endpoint, { requestId, reason: "Processed by admin." })
       await fetchData(true)
     } catch {}
     finally { setActionLoading(null) }
@@ -66,7 +51,7 @@ function handleAction(requestId: string, action: "approve" | "reject") {
       <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
-          <Ionicons name="arrow-back" size={22} color={colors.text} />
+          <AppIcon name="arrow-back" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={s.title}>Deletion Requests</Text>
         {pending.length > 0 && <View style={s.headerBadge}><Text style={s.headerBadgeText}>{pending.length}</Text></View>}
@@ -86,7 +71,7 @@ function handleAction(requestId: string, action: "approve" | "reject") {
           keyExtractor={i => i.id}
           contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await fetchData(true); setRefreshing(false) }} colors={[colors.accent]} tintColor={colors.accent} />}
-          ListEmptyComponent={<View style={s.empty}><Ionicons name="trash-outline" size={40} color={colors.textTertiary} /><Text style={s.emptyText}>No {tab === "pending" ? "pending requests" : "deletion logs"}</Text></View>}
+          ListEmptyComponent={<View style={s.empty}><AppIcon name="trash-outline" size={40} color={colors.textTertiary} /><Text style={s.emptyText}>No {tab === "pending" ? "pending requests" : "deletion logs"}</Text></View>}
  renderItem={({ item }) => {
             const dateTs = item.requestedAt ?? item.deletedAt ?? null
             const dateStr = dateTs?._seconds
@@ -110,7 +95,7 @@ function handleAction(requestId: string, action: "approve" | "reject") {
                 </View>
 
                 <View style={s.metaRow}>
-                  <Ionicons name="time-outline" size={13} color={colors.textMuted} />
+                  <AppIcon name="time-outline" size={13} color={colors.textMuted} />
                   <Text style={s.metaText}>
                     {tab === "pending" ? "Requested" : "Deleted"}: {dateStr}
                   </Text>
@@ -118,14 +103,14 @@ function handleAction(requestId: string, action: "approve" | "reject") {
 
                 {item.designation && (
                   <View style={s.metaRow}>
-                    <Ionicons name="briefcase-outline" size={13} color={colors.textMuted} />
+                    <AppIcon name="briefcase-outline" size={13} color={colors.textMuted} />
                     <Text style={s.metaText}>Designation: {item.designation}</Text>
                   </View>
                 )}
 
                 {item.reason && (
                   <View style={s.metaRow}>
-                    <Ionicons name="alert-circle-outline" size={13} color={colors.danger} />
+                    <AppIcon name="alert-circle-outline" size={13} color={colors.danger} />
                     <Text style={[s.metaText, { color: colors.danger }]}>Reason: {item.reason}</Text>
                   </View>
                 )}
@@ -136,7 +121,7 @@ function handleAction(requestId: string, action: "approve" | "reject") {
                       <Text style={s.rejectBtnText}>{actionLoading === item.id ? "…" : "Reject"}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={s.approveBtn} onPress={() => handleAction(item.id, "approve")} disabled={actionLoading === item.id}>
-                      <Ionicons name="trash-outline" size={14} color={colors.white} />
+                      <AppIcon name="trash-outline" size={14} color={colors.white} />
                       <Text style={s.approveBtnText}>{actionLoading === item.id ? "…" : "Approve & Delete"}</Text>
                     </TouchableOpacity>
                   </View>
@@ -144,7 +129,7 @@ function handleAction(requestId: string, action: "approve" | "reject") {
 
                 {tab === "logs" && (
                   <View style={s.deletedBadge}>
-                    <Ionicons name="checkmark-circle" size={13} color={colors.accent} />
+                    <AppIcon name="checkmark-circle" size={13} color={colors.accent} />
                     <Text style={s.deletedBadgeText}>Account Deleted</Text>
                   </View>
                 )}

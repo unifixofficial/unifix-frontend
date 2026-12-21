@@ -1,13 +1,15 @@
 import { uploadPhotoViaBackend } from '@/services/photoUpload';
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from "@/components/AppIcon";
 import * as ImagePicker from "expo-image-picker";
 import React, { memo, useCallback, useMemo, useState } from "react";
 import { ThemeColors, useAppTheme } from "@/theme";
 import AttachmentPickerModal from "@/components/AttachmentPickerModal";
 import { PosterAvatar } from "@/components/PosterAvatar";
+import { Image as ExpoImage } from "expo-image";
 
 import {
   ActivityIndicator,
+  FlatList,
   Image,
   KeyboardAvoidingView,
   Modal,
@@ -119,13 +121,316 @@ function isValidLostDate(dateStr: string): boolean {
   return inputDate >= fourteenDaysAgo;
 }
 
-async function uploadToCloudinary(
-  uri: string,
-  folder: string,
-): Promise<string> {
-  const kind = folder.includes('complaint') ? 'complaint' : (folder.includes('lost') || folder.includes('Found')) ? 'lostfound' : folder.includes('idcard') || folder.includes('IdCard') ? 'idcard' : (folder.includes('profile') || folder.includes('avatar')) ? 'profile' : 'general';
-  return uploadPhotoViaBackend(uri, kind);
-}
+const LostReportCard = memo(function LostReportCard({
+  item,
+  s,
+  colors,
+  showActions,
+  deletingReportId,
+  formatAgo,
+  onImageViewer,
+  onMarkFound,
+  onDeleteLostReport,
+}: {
+  item: LostReport;
+  s: ReturnType<typeof createStyles>;
+  colors: ThemeColors;
+  showActions: boolean;
+  deletingReportId: string | null;
+  formatAgo: (ts: any) => string;
+  onImageViewer: (uri: string) => void;
+  onMarkFound: (id: string) => void;
+  onDeleteLostReport: (id: string) => void;
+}) {
+  return (
+    <View style={s.lfCard}>
+      <View style={s.lfCardHeader}>
+        <PosterAvatar
+          photoUrl={item.postedByPhoto ?? item.postedBy?.profilePhoto}
+          name={item.postedBy?.name || item.postedByName}
+          size={36}
+        />
+        <View style={{ flex: 1 }}>
+          <Text style={s.lfPosterName}>
+            {item.postedBy?.name || item.postedByName}
+          </Text>
+          <Text style={s.lfPosterTime}>
+            {item.postedBy?.role ?? ""} · {formatAgo(item.postedAt)}
+          </Text>
+        </View>
+        {item.isMyPost && (
+          <View style={s.myPostBadge}>
+            <Text style={s.myPostBadgeText}>MY POST</Text>
+          </View>
+        )}
+        <View
+          style={[
+            s.foundBadge,
+            item.status === "found"
+              ? { backgroundColor: colors.infoSoft, borderColor: colors.infoBorder, borderWidth: 1 }
+              : { backgroundColor: colors.dangerSoft, borderColor: colors.dangerBorder, borderWidth: 1 },
+          ]}
+        >
+          <Text
+            style={[
+              s.foundBadgeText,
+              { color: item.status === "found" ? colors.infoText : colors.dangerText },
+            ]}
+          >
+            {item.status === "found" ? "FOUND" : "LOST"}
+          </Text>
+        </View>
+      </View>
+      {item.images?.length > 0 ? (
+        <TouchableOpacity onPress={() => onImageViewer(item.images[0])}>
+          <ExpoImage
+            source={{ uri: item.images[0] }}
+            style={s.lfImage}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+          />
+        </TouchableOpacity>
+      ) : null}
+      <View style={s.lfBody}>
+        <Text style={s.lfTitle}>{item.itemName}</Text>
+        <View
+          style={[
+            s.myPostBadge,
+            {
+              alignSelf: "flex-start",
+              marginBottom: 8,
+              backgroundColor: colors.warningSoft,
+              borderColor: colors.warningBorder,
+            },
+          ]}
+        >
+          <Text style={[s.myPostBadgeText, { color: colors.warningText }]}>
+            {item.category}
+          </Text>
+        </View>
+        {item.description ? <Text style={s.lfDesc}>{item.description}</Text> : null}
+        <View style={s.lfMetaRow}>
+          <AppIcon name="location-outline" size={13} color={colors.textSecondary} />
+          <Text style={s.lfLocText}>{item.locationLost}</Text>
+        </View>
+        <View style={s.lfMetaRow}>
+          <AppIcon name="calendar-outline" size={13} color={colors.textSecondary} />
+          <Text style={s.lfLocText}>Lost: {item.dateLost}</Text>
+        </View>
+        <View style={s.lfMetaRow}>
+          <AppIcon name="call-outline" size={13} color={colors.accent} />
+          <Text style={s.lfCollectText}>{item.howToReach}</Text>
+        </View>
+        {showActions && item.isMyPost && (
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "space-between",
+              marginTop: 12,
+              alignItems: "flex-end",
+            }}
+          >
+            {item.status !== "found" && (
+              <TouchableOpacity
+                style={[
+                  s.handoverBtn,
+                  {
+                    width: "48%",
+                    flexDirection: "row",
+                    justifyContent: "center",
+                    alignItems: "center",
+                  },
+                ]}
+                onPress={() => onMarkFound(item.id)}
+                activeOpacity={0.85}
+              >
+                <AppIcon
+                  name="checkmark-circle-outline"
+                  size={16}
+                  color={colors.white}
+                  style={{ marginRight: 6 }}
+                />
+                <Text style={s.handoverBtnText}>Mark as Found</Text>
+              </TouchableOpacity>
+            )}
+
+            <TouchableOpacity
+              style={{
+                width: item.status === "found" ? "100%" : "48%",
+                backgroundColor: colors.danger,
+                paddingVertical: 12,
+                borderRadius: 12,
+                flexDirection: "row",
+                justifyContent: "center",
+                alignItems: "center",
+                opacity: deletingReportId === item.id ? 0.6 : 1,
+              }}
+              onPress={() => onDeleteLostReport(item.id)}
+              disabled={deletingReportId === item.id}
+            >
+              {deletingReportId === item.id ? (
+                <ActivityIndicator size="small" color={colors.white} />
+              ) : (
+                <>
+                  <AppIcon
+                    name="trash-outline"
+                    size={16}
+                    color={colors.white}
+                    style={{ marginRight: 6 }}
+                  />
+                  <Text style={{ color: colors.white, fontWeight: "700", fontSize: 15 }}>
+                    Delete
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
+        )}
+      </View>
+    </View>
+  );
+});
+
+const FeedItemCard = memo(function FeedItemCard({
+  item,
+  s,
+  colors,
+  formatAgo,
+  onImageViewer,
+  onOpenHandover,
+}: {
+  item: LostItem;
+  s: ReturnType<typeof createStyles>;
+  colors: ThemeColors;
+  formatAgo: (ts: any) => string;
+  onImageViewer: (uri: string) => void;
+  onOpenHandover: (item: LostItem) => void;
+}) {
+  const isHandedOver = item.status === "handed_over";
+  return (
+    <View style={s.lfCard}>
+      <View style={s.lfCardHeader}>
+        <PosterAvatar photoUrl={item.postedByPhoto} name={item.postedByName} size={36} />
+        <View style={{ flex: 1 }}>
+          <Text style={s.lfPosterName}>{item.postedByName}</Text>
+          <Text style={s.lfPosterTime}>{formatAgo(item.createdAt)}</Text>
+        </View>
+        {item.isMyPost && (
+          <View style={s.myPostBadge}>
+            <Text style={s.myPostBadgeText}>MY POST</Text>
+          </View>
+        )}
+        {!isHandedOver && (
+          <View style={s.foundBadge}>
+            <Text style={s.foundBadgeText}>FOUND</Text>
+          </View>
+        )}
+      </View>
+      {item.photoUrl ? (
+        <TouchableOpacity onPress={() => onImageViewer(item.photoUrl!)} activeOpacity={0.9}>
+          <ExpoImage source={{ uri: item.photoUrl }} style={s.lfImage} contentFit="cover" cachePolicy="memory-disk" />
+        </TouchableOpacity>
+      ) : null}
+      <View style={s.lfBody}>
+        <Text style={s.lfTitle}>{item.itemName}</Text>
+        {item.description ? <Text style={s.lfDesc}>{item.description}</Text> : null}
+        <View style={s.lfMetaRow}>
+          <AppIcon name="location-outline" size={13} color={colors.textSecondary} />
+          <Text style={s.lfLocText}>
+            Room {item.roomNumber}
+            {item.roomLabel ? `, ${item.roomLabel}` : ""}
+          </Text>
+        </View>
+        {item.collectLocation ? (
+          <View style={s.lfMetaRow}>
+            <AppIcon name="pin-outline" size={13} color={colors.accent} />
+            <Text style={s.lfCollectText}>Collect from: {item.collectLocation}</Text>
+          </View>
+        ) : null}
+        {isHandedOver ? (
+          <View style={s.handedBox}>
+            <AppIcon name="checkmark-circle" size={18} color={colors.accent} style={{ marginRight: 8 }} />
+            <Text style={s.handedText}>Handed to {item.handedToName}</Text>
+          </View>
+        ) : item.isMyPost ? (
+          <TouchableOpacity style={s.handoverBtn} onPress={() => onOpenHandover(item)}>
+            <Text style={s.handoverBtnText}>Mark as Handed Over</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+    </View>
+  );
+});
+
+const ClaimItemCard = memo(function ClaimItemCard({
+  item,
+  s,
+  colors,
+  formatDate,
+  onImageViewer,
+}: {
+  item: ClaimItem;
+  s: ReturnType<typeof createStyles>;
+  colors: ThemeColors;
+  formatDate: (ts: any) => string;
+  onImageViewer: (uri: string) => void;
+}) {
+  return (
+    <View
+      style={[
+        s.lfCard,
+        { flexDirection: "row", alignItems: "flex-start", gap: 12, padding: 14 },
+      ]}
+    >
+      <View style={[s.lfAvatar, { width: 42, height: 42, borderRadius: 12, marginTop: 2 }]}>
+        <AppIcon name="checkmark-circle-outline" size={20} color={colors.accent} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={s.lfTitle}>{item.itemName}</Text>
+        <Text style={s.lfDesc}>
+          <Text style={{ color: colors.textMuted }}>Handed by </Text>
+          <Text style={{ fontWeight: "700", color: colors.text }}>{item.handedByName}</Text>
+          {item.handedByRole ? (
+            <Text style={{ color: colors.textSecondary }}> ({item.handedByRole})</Text>
+          ) : null}
+        </Text>
+        <Text style={s.lfDesc}>
+          <Text style={{ color: colors.textMuted }}>Collected by </Text>
+          <Text style={{ fontWeight: "700", color: colors.text }}>{item.handedToName}</Text>
+        </Text>
+        {item.roomNumber ? (
+          <View style={s.lfMetaRow}>
+            <AppIcon name="location-outline" size={12} color={colors.textSecondary} />
+            <Text style={s.lfLocText}>
+              Room {item.roomNumber}
+              {item.roomLabel ? `, ${item.roomLabel}` : ""}
+            </Text>
+          </View>
+        ) : null}
+        {item.collectLocation ? (
+          <View style={s.lfMetaRow}>
+            <AppIcon name="pin-outline" size={12} color={colors.accent} />
+            <Text style={s.lfCollectText}>Handed at: {item.collectLocation}</Text>
+          </View>
+        ) : null}
+        <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 4 }}>
+          {formatDate(item.handedAt)}
+        </Text>
+      </View>
+      {item.photoUrl ? (
+        <TouchableOpacity onPress={() => onImageViewer(item.photoUrl!)} activeOpacity={0.9}>
+          <ExpoImage
+            source={{ uri: item.photoUrl }}
+            style={{ width: 56, height: 56, borderRadius: 10, marginTop: 2 }}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+          />
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  );
+});
+
 export default memo(function LostFoundSection({
   feedItems,
   lostReports,
@@ -329,6 +634,36 @@ const handlePostFoundPickPhoto = useCallback(() => {
       });
     } catch {}
   }, []);
+  const resetPostFoundForm = useCallback(() => {
+    setPostFoundItemName("");
+    setPostFoundCategory("Others");
+    setPostFoundDescription("");
+    setPostFoundRoomInput("");
+    setPostFoundResolvedRoom(null);
+    setPostFoundRoomError("");
+    setPostFoundCollectLocation("");
+    setPostFoundPhoto(null);
+    setPostFoundError("");
+    setPostFoundSubmitting(false);
+    setPostFoundUploadingPhoto(false);
+  }, []);
+
+  const resetPostLostForm = useCallback(() => {
+    setPostLostItemName("");
+    setPostLostCategory("Other");
+    setPostLostDescription("");
+    setPostLostRoomInput("");
+    setPostLostResolvedRoom(null);
+    setPostLostRoomError("");
+    setPostLostDateLost("");
+    setPostLostDateError("");
+    setPostLostHowToReach("");
+    setPostLostPhoto(null);
+    setPostLostError("");
+    setPostLostSubmitting(false);
+    setPostLostUploadingPhoto(false);
+  }, []);
+
   const handlePostFoundSubmit = useCallback(async () => {
     setPostFoundError("");
     if (!postFoundItemName.trim())
@@ -345,7 +680,7 @@ const handlePostFoundPickPhoto = useCallback(() => {
         photoUrl = await uploadPhotoViaBackend(postFoundPhoto.uri, 'lostfound', postFoundPhoto.name);
         setPostFoundUploadingPhoto(false);
       }
-await lostFoundAPI.postItem({
+      await lostFoundAPI.postItem({
         itemName: postFoundItemName.trim(),
         category: postFoundCategory,
         description: postFoundDescription.trim(),
@@ -367,7 +702,7 @@ await lostFoundAPI.postItem({
       setPostFoundSubmitting(false);
       setPostFoundUploadingPhoto(false);
     }
-}, [postFoundItemName, postFoundResolvedRoom, postFoundCollectLocation, postFoundPhoto, postFoundCategory, postFoundDescription, postFoundRoomInput, onSetLfActiveTab, onRefresh, onForceRefreshFeed]);
+  }, [postFoundItemName, postFoundResolvedRoom, postFoundCollectLocation, postFoundPhoto, postFoundCategory, postFoundDescription, postFoundRoomInput, resetPostFoundForm, onSetLfActiveTab, onRefresh, onForceRefreshFeed]);
 
   const handlePostLostSubmit = useCallback(async () => {
     setPostLostError("");
@@ -400,7 +735,7 @@ await lostFoundAPI.postItem({
         howToReach: postLostHowToReach.trim(),
         images: imageUrl ? [imageUrl] : [],
       });
-   setShowPostLostModal(false);
+      setShowPostLostModal(false);
       resetPostLostForm();
       onSetLfActiveTab("lostreports");
       await onForceRefreshLostReports();
@@ -411,37 +746,229 @@ await lostFoundAPI.postItem({
       setPostLostSubmitting(false);
       setPostLostUploadingPhoto(false);
     }
-  }, [postLostItemName, postLostDescription, postLostResolvedRoom, postLostDateLost, postLostHowToReach, postLostPhoto, postLostCategory, postLostRoomInput, onSetLfActiveTab, onRefresh]);
+  }, [postLostItemName, postLostDescription, postLostResolvedRoom, postLostDateLost, postLostHowToReach, postLostPhoto, postLostCategory, postLostRoomInput, resetPostLostForm, onSetLfActiveTab, onForceRefreshLostReports, onRefresh]);
 
-  const resetPostFoundForm = useCallback(() => {
-    setPostFoundItemName("");
-    setPostFoundCategory("Others");
-    setPostFoundDescription("");
-    setPostFoundRoomInput("");
-    setPostFoundResolvedRoom(null);
-    setPostFoundRoomError("");
-    setPostFoundCollectLocation("");
-    setPostFoundPhoto(null);
-    setPostFoundError("");
-    setPostFoundSubmitting(false);
-    setPostFoundUploadingPhoto(false);
+  const handleOpenHandover = useCallback((item: LostItem) => {
+    setHandoverItem(item);
+    setHandedToName("");
+    setHandoverError("");
   }, []);
 
-  const resetPostLostForm = useCallback(() => {
-    setPostLostItemName("");
-    setPostLostCategory("Other");
-    setPostLostDescription("");
-    setPostLostRoomInput("");
-    setPostLostResolvedRoom(null);
-    setPostLostRoomError("");
-    setPostLostDateLost("");
-    setPostLostDateError("");
-    setPostLostHowToReach("");
-    setPostLostPhoto(null);
-    setPostLostError("");
-    setPostLostSubmitting(false);
-    setPostLostUploadingPhoto(false);
-  }, []);
+  const activeListData = useMemo<any[]>(() => {
+    if (refreshing) return [];
+    if (lfActiveTab === "lostreports") return lfLoading ? [] : userLostReports;
+    if (lfActiveTab === "lost-history") return lfLoading ? [] : (lostReports ?? []);
+    if (lfActiveTab === "feed") return feedItems;
+    return claimItems;
+  }, [refreshing, lfActiveTab, lfLoading, userLostReports, lostReports, feedItems, claimItems]);
+
+  const keyExtractor = useCallback((item: any) => item.id, []);
+
+  const renderItem = useCallback(
+    ({ item }: { item: any }) => {
+      if (lfActiveTab === "lostreports" || lfActiveTab === "lost-history") {
+        return (
+          <LostReportCard
+            item={item}
+            s={s}
+            colors={colors}
+            showActions={lfActiveTab === "lostreports"}
+            deletingReportId={deletingReportId}
+            formatAgo={formatAgo}
+            onImageViewer={onImageViewer}
+            onMarkFound={onMarkFound}
+            onDeleteLostReport={onDeleteLostReport}
+          />
+        );
+      }
+      if (lfActiveTab === "feed") {
+        return (
+          <FeedItemCard
+            item={item}
+            s={s}
+            colors={colors}
+            formatAgo={formatAgo}
+            onImageViewer={onImageViewer}
+            onOpenHandover={handleOpenHandover}
+          />
+        );
+      }
+      return (
+        <ClaimItemCard
+          item={item}
+          s={s}
+          colors={colors}
+          formatDate={formatDate}
+          onImageViewer={onImageViewer}
+        />
+      );
+    },
+    [
+      lfActiveTab,
+      s,
+      colors,
+      deletingReportId,
+      formatAgo,
+      formatDate,
+      onImageViewer,
+      onMarkFound,
+      onDeleteLostReport,
+      handleOpenHandover,
+    ],
+  );
+
+  const listEmptyComponent = useMemo(() => {
+    if (refreshing) {
+      if (lfActiveTab === "claims") {
+        return (
+          <>
+            {[0, 1].map((idx) => (
+              <View key={idx} style={[s.lfCard, { opacity: 0.6, padding: 16 }]}>
+                <View style={{ height: 20, width: "30%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 10 }} />
+                <View style={{ height: 13, width: "50%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 14 }} />
+                <View style={{ height: 13, width: "55%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 10 }} />
+                <View style={{ height: 13, width: "45%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 8 }} />
+                <View style={{ height: 13, width: "40%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 10 }} />
+                <View style={{ height: 11, width: "35%", backgroundColor: colors.surfaceAlt, borderRadius: 6 }} />
+              </View>
+            ))}
+          </>
+        );
+      }
+      return (
+        <>
+          {[0, 1].map((idx) => (
+            <View key={idx} style={[s.lfCard, { opacity: 0.6, padding: 16 }]}>
+              <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 12 }}>
+                <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surfaceAlt, marginRight: 10 }} />
+                <View style={{ flex: 1 }}>
+                  <View style={{ height: 14, width: "40%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 6 }} />
+                  <View style={{ height: 11, width: "30%", backgroundColor: colors.surfaceAlt, borderRadius: 6 }} />
+                </View>
+                <View style={{ height: 22, width: 60, backgroundColor: colors.surfaceAlt, borderRadius: 8 }} />
+              </View>
+              <View style={{ height: 160, width: "100%", backgroundColor: colors.surfaceAlt, borderRadius: 12, marginBottom: 12 }} />
+              <View style={{ height: 16, width: "60%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 8 }} />
+              <View style={{ height: 20, width: "30%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 10 }} />
+              <View style={{ height: 13, width: "45%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 8 }} />
+              <View style={{ height: 13, width: "40%", backgroundColor: colors.surfaceAlt, borderRadius: 6 }} />
+            </View>
+          ))}
+        </>
+      );
+    }
+
+    if (lfActiveTab === "lostreports") {
+      if (lfLoading) {
+        return (
+          <View style={s.emptyState}>
+            <ActivityIndicator size="large" color={colors.accent} />
+          </View>
+        );
+      }
+      return (
+        <View style={s.emptyState}>
+          <View
+            style={[
+              s.emptyIconWrap,
+              { backgroundColor: colors.accentSoft, borderColor: colors.accentBorder },
+            ]}
+          >
+            <AppIcon name="cube-outline" size={40} color={colors.accent} />
+          </View>
+          <Text style={s.emptyStateTitle}>
+            {"You haven't reported any lost items"}
+          </Text>
+          <TouchableOpacity
+            style={[s.actionBtn, { backgroundColor: colors.accent }]}
+            onPress={() => setShowPostLostModal(true)}
+          >
+            <Text style={s.actionBtnText}>+ Post Lost Report</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+
+    if (lfActiveTab === "lost-history") {
+      if (lfLoading) {
+        return (
+          <View style={s.emptyState}>
+            <ActivityIndicator size="large" color={colors.warning} />
+          </View>
+        );
+      }
+      return (
+        <View style={s.emptyState}>
+          <View
+            style={[
+              s.emptyIconWrap,
+              { backgroundColor: colors.warningSoft, borderColor: colors.warningBorder },
+            ]}
+          >
+            <AppIcon name="search-outline" size={40} color={colors.warning} />
+          </View>
+          <Text style={s.emptyStateTitle}>No lost reports yet</Text>
+          <Text style={s.emptyStateSub}>
+            All campus lost reports appear here.
+          </Text>
+        </View>
+      );
+    }
+
+    if (lfActiveTab === "feed") {
+      return (
+        <View style={s.emptyState}>
+          <View style={s.emptyIconWrap}>
+            <AppIcon name="search-outline" size={40} color={colors.accent} />
+          </View>
+          <Text style={s.emptyStateTitle}>No found items posted yet</Text>
+          <TouchableOpacity
+            style={s.actionBtn}
+            onPress={() => setShowPostFoundModal(true)}
+          >
+            <Text style={s.actionBtnText}>Post Found Item</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+
+    return (
+      <View style={s.emptyState}>
+        <View style={s.emptyIconWrap}>
+          <AppIcon
+            name="checkmark-circle-outline"
+            size={40}
+            color={colors.accent}
+          />
+        </View>
+        <Text style={s.emptyStateTitle}>No claims yet</Text>
+        <Text style={s.emptyStateSub}>
+          Handover records will appear here so everyone knows who collected what.
+        </Text>
+      </View>
+    );
+  }, [refreshing, lfActiveTab, lfLoading, s, colors]);
+
+  const listFooterComponent = useMemo(() => {
+    if (!refreshing && lfActiveTab === "lostreports" && !lfLoading && userLostReports.length > 0) {
+      return (
+        <TouchableOpacity
+          style={[
+            s.actionBtn,
+            {
+              backgroundColor: colors.accent,
+              alignSelf: "center",
+              marginTop: 8,
+            },
+          ]}
+          onPress={() => setShowPostLostModal(true)}
+        >
+          <Text style={s.actionBtnText}>+ Post Lost Report</Text>
+        </TouchableOpacity>
+      );
+    }
+    return null;
+  }, [refreshing, lfActiveTab, lfLoading, userLostReports.length, s.actionBtn, s.actionBtnText, colors.accent]);
 
  
 
@@ -456,7 +983,7 @@ await lostFoundAPI.postItem({
           style={s.addBtn}
           onPress={() => setShowPostSheet(true)}
         >
-          <Ionicons name="add" size={20} color={colors.onPrimary} />
+          <AppIcon name="add" size={20} color={colors.onPrimary} />
         </TouchableOpacity>
       </View>
       {lfOffline && (
@@ -498,7 +1025,17 @@ await lostFoundAPI.postItem({
           </TouchableOpacity>
         ))}
       </View>
-      <ScrollView
+      <FlatList
+        data={activeListData}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
+        ListEmptyComponent={listEmptyComponent}
+        ListFooterComponent={listFooterComponent}
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={7}
+        removeClippedSubviews={true}
+        updateCellsBatchingPeriod={50}
         contentContainerStyle={[
           s.tabContainer,
           { paddingBottom: bottomNavHeight + 20 },
@@ -512,619 +1049,7 @@ await lostFoundAPI.postItem({
             tintColor={colors.accent}
           />
         }
-      >
-      {refreshing ? (
-          lfActiveTab === "claims" ? (
-            <>
-              <View style={[s.lfCard, { opacity: 0.6, padding: 16 }]}>
-                <View style={{ height: 20, width: "30%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 10 }} />
-                <View style={{ height: 13, width: "50%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 14 }} />
-                <View style={{ height: 13, width: "55%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 10 }} />
-                <View style={{ height: 13, width: "45%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 8 }} />
-                <View style={{ height: 13, width: "40%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 10 }} />
-                <View style={{ height: 11, width: "35%", backgroundColor: colors.surfaceAlt, borderRadius: 6 }} />
-              </View>
-              <View style={[s.lfCard, { opacity: 0.6, padding: 16 }]}>
-                <View style={{ height: 20, width: "30%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 10 }} />
-                <View style={{ height: 13, width: "50%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 14 }} />
-                <View style={{ height: 13, width: "55%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 10 }} />
-                <View style={{ height: 13, width: "45%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 8 }} />
-                <View style={{ height: 13, width: "40%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 10 }} />
-                <View style={{ height: 11, width: "35%", backgroundColor: colors.surfaceAlt, borderRadius: 6 }} />
-              </View>
-            </>
-          ) : (
-            <>
-              <View style={[s.lfCard, { opacity: 0.6, padding: 16 }]}>
-                <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 12 }}>
-                  <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surfaceAlt, marginRight: 10 }} />
-                  <View style={{ flex: 1 }}>
-                    <View style={{ height: 14, width: "40%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 6 }} />
-                    <View style={{ height: 11, width: "30%", backgroundColor: colors.surfaceAlt, borderRadius: 6 }} />
-                  </View>
-                  <View style={{ height: 22, width: 60, backgroundColor: colors.surfaceAlt, borderRadius: 8 }} />
-                </View>
-                <View style={{ height: 160, width: "100%", backgroundColor: colors.surfaceAlt, borderRadius: 12, marginBottom: 12 }} />
-                <View style={{ height: 16, width: "60%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 8 }} />
-                <View style={{ height: 20, width: "30%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 10 }} />
-                <View style={{ height: 13, width: "45%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 8 }} />
-                <View style={{ height: 13, width: "40%", backgroundColor: colors.surfaceAlt, borderRadius: 6 }} />
-              </View>
-              <View style={[s.lfCard, { opacity: 0.6, padding: 16 }]}>
-                <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 12 }}>
-                  <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surfaceAlt, marginRight: 10 }} />
-                  <View style={{ flex: 1 }}>
-                    <View style={{ height: 14, width: "40%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 6 }} />
-                    <View style={{ height: 11, width: "30%", backgroundColor: colors.surfaceAlt, borderRadius: 6 }} />
-                  </View>
-                  <View style={{ height: 22, width: 60, backgroundColor: colors.surfaceAlt, borderRadius: 8 }} />
-                </View>
-                <View style={{ height: 160, width: "100%", backgroundColor: colors.surfaceAlt, borderRadius: 12, marginBottom: 12 }} />
-                <View style={{ height: 16, width: "60%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 8 }} />
-                <View style={{ height: 20, width: "30%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 10 }} />
-                <View style={{ height: 13, width: "45%", backgroundColor: colors.surfaceAlt, borderRadius: 6, marginBottom: 8 }} />
-                <View style={{ height: 13, width: "40%", backgroundColor: colors.surfaceAlt, borderRadius: 6 }} />
-              </View>
-            </>
-          )
-        ) : lfActiveTab === "lostreports" &&
-          (lfLoading ? (
-            <View style={s.emptyState}>
-              <ActivityIndicator size="large" color={colors.accent} />
-            </View>
-          ) : userLostReports.length === 0 ? (
-            <View style={s.emptyState}>
-              <View
-                style={[
-                  s.emptyIconWrap,
-                  { backgroundColor: colors.accentSoft, borderColor: colors.accentBorder },
-                ]}
-              >
-                <Ionicons name="cube-outline" size={40} color={colors.accent} />
-              </View>
-              <Text style={s.emptyStateTitle}>
-                {"You haven't reported any lost items"}
-              </Text>
-              <TouchableOpacity
-                style={[s.actionBtn, { backgroundColor: colors.accent }]}
-                onPress={() => setShowPostLostModal(true)}
-              >
-                <Text style={s.actionBtnText}>+ Post Lost Report</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <>
-              {userLostReports.map((item) => (
-                <View key={item.id} style={s.lfCard}>
-                  <View style={s.lfCardHeader}>
-                    <PosterAvatar
-                      photoUrl={item.postedByPhoto ?? item.postedBy?.profilePhoto}
-                      name={item.postedBy?.name || item.postedByName}
-                      size={36}
-                    />
-                    <View style={{ flex: 1 }}>
-                      <Text style={s.lfPosterName}>
-                        {item.postedBy?.name || item.postedByName}
-                      </Text>
-                      <Text style={s.lfPosterTime}>
-                        {item.postedBy?.role ?? ""} · {formatAgo(item.postedAt)}
-                      </Text>
-                    </View>
-                    {item.isMyPost && (
-                      <View style={s.myPostBadge}>
-                        <Text style={s.myPostBadgeText}>MY POST</Text>
-                      </View>
-                    )}
-                    <View
-                      style={[
-                        s.foundBadge,
-                        item.status === "found"
-                          ? { backgroundColor: colors.infoSoft, borderColor: colors.infoBorder, borderWidth: 1 }
-                          : { backgroundColor: colors.dangerSoft, borderColor: colors.dangerBorder, borderWidth: 1 },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          s.foundBadgeText,
-                          { color: item.status === "found" ? colors.infoText : colors.dangerText },
-                        ]}
-                      >
-                        {item.status === "found" ? "FOUND" : "LOST"}
-                      </Text>
-                    </View>
-                  </View>
-                  {item.images?.length > 0 ? (
-                    <TouchableOpacity
-                      onPress={() => onImageViewer(item.images[0])}
-                    >
-                      <Image
-                        source={{ uri: item.images[0] }}
-                        style={s.lfImage}
-                        resizeMode="cover"
-                      />
-                    </TouchableOpacity>
-                  ) : null}
-                  <View style={s.lfBody}>
-                    <Text style={s.lfTitle}>{item.itemName}</Text>
-                    <View
-                      style={[
-                        s.myPostBadge,
-                        {
-                          alignSelf: "flex-start",
-                          marginBottom: 8,
-                          backgroundColor: colors.warningSoft,
-                          borderColor: colors.warningBorder,
-                        },
-                      ]}
-                    >
-                      <Text style={[s.myPostBadgeText, { color: colors.warningText }]}>
-                        {item.category}
-                      </Text>
-                    </View>
-                    {item.description ? (
-                      <Text style={s.lfDesc}>{item.description}</Text>
-                    ) : null}
-                    <View style={s.lfMetaRow}>
-                      <Ionicons
-                        name="location-outline"
-                        size={13}
-                        color={colors.textSecondary}
-                      />
-                      <Text style={s.lfLocText}>{item.locationLost}</Text>
-                    </View>
-                    <View style={s.lfMetaRow}>
-                      <Ionicons
-                        name="calendar-outline"
-                        size={13}
-                        color={colors.textSecondary}
-                      />
-                      <Text style={s.lfLocText}>Lost: {item.dateLost}</Text>
-                    </View>
-                    <View style={s.lfMetaRow}>
-                      <Ionicons name="call-outline" size={13} color={colors.accent} />
-                      <Text style={s.lfCollectText}>{item.howToReach}</Text>
-                    </View>
-                    {item.isMyPost && (
-                      <View
-                        style={{
-                          flexDirection: "row",
-                          justifyContent: "space-between",
-                          marginTop: 12,
-                          alignItems: "flex-end",
-                        }}
-                      >
-                        {item.status !== "found" && (
-                          <TouchableOpacity
-                            style={[
-                              s.handoverBtn,
-                              {
-                                width: "48%",
-                                flexDirection: "row",
-                                justifyContent: "center",
-                                alignItems: "center",
-                              },
-                            ]}
-                            onPress={() => onMarkFound(item.id)}
-                            activeOpacity={0.85}
-                          >
-                            <Ionicons
-                              name="checkmark-circle-outline"
-                              size={16}
-                              color={colors.white}
-                              style={{ marginRight: 6 }}
-                            />
-                            <Text style={s.handoverBtnText}>Mark as Found</Text>
-                          </TouchableOpacity>
-                        )}
-
-                        <TouchableOpacity
-                          style={[
-                            {
-                              width: item.status === "found" ? "100%" : "48%",
-                              backgroundColor: colors.danger,
-                              paddingVertical: 12,
-                              borderRadius: 12,
-                              flexDirection: "row",
-                              justifyContent: "center",
-                              alignItems: "center",
-                              opacity: deletingReportId === item.id ? 0.6 : 1,
-                            },
-                          ]}
-                          onPress={() => onDeleteLostReport(item.id)}
-                          disabled={deletingReportId === item.id}
-                        >
-                          {deletingReportId === item.id ? (
-                            <ActivityIndicator size="small" color={colors.white} />
-                          ) : (
-                            <>
-                              <Ionicons
-                                name="trash-outline"
-                                size={16}
-                                color={colors.white}
-                                style={{ marginRight: 6 }}
-                              />
-                              <Text
-                                style={{
-                                  color: colors.white,
-                                  fontWeight: "700",
-                                  fontSize: 15,
-                                }}
-                              >
-                                Delete
-                              </Text>
-                            </>
-                          )}
-                        </TouchableOpacity>
-                      </View>
-                    )}
-                  </View>
-                </View>
-              ))}
-              <TouchableOpacity
-                style={[
-                  s.actionBtn,
-                  {
-                    backgroundColor: colors.accent,
-                    alignSelf: "center",
-                    marginTop: 8,
-                  },
-                ]}
-                onPress={() => setShowPostLostModal(true)}
-              >
-                <Text style={s.actionBtnText}>+ Post Lost Report</Text>
-              </TouchableOpacity>
-            </>
-          ))}
-
-      {!refreshing && lfActiveTab === "lost-history" &&
-          (lfLoading ? (
-            <View style={s.emptyState}>
-              <ActivityIndicator size="large" color={colors.warning} />
-            </View>
-          ) : lostReports.length === 0 ? (
-            <View style={s.emptyState}>
-              <View
-                style={[
-                  s.emptyIconWrap,
-                  { backgroundColor: colors.warningSoft, borderColor: colors.warningBorder },
-                ]}
-              >
-                <Ionicons name="search-outline" size={40} color={colors.warning} />
-              </View>
-              <Text style={s.emptyStateTitle}>No lost reports yet</Text>
-              <Text style={s.emptyStateSub}>
-                All campus lost reports appear here.
-              </Text>
-            </View>
-          ) : (
-            (lostReports ?? []).map((item) => (
-              <View key={item.id} style={s.lfCard}>
-                <View style={s.lfCardHeader}>
-                  <PosterAvatar
-                    photoUrl={item.postedByPhoto ?? item.postedBy?.profilePhoto}
-                    name={item.postedBy?.name || item.postedByName}
-                    size={36}
-                  />
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.lfPosterName}>
-                      {item.postedBy?.name || item.postedByName}
-                    </Text>
-                    <Text style={s.lfPosterTime}>
-                      {item.postedBy?.role ?? ""} · {formatAgo(item.postedAt)}
-                    </Text>
-                  </View>
-                  {item.isMyPost && (
-                    <View style={s.myPostBadge}>
-                      <Text style={s.myPostBadgeText}>MY POST</Text>
-                    </View>
-                  )}
-                  <View
-                    style={[
-                      s.foundBadge,
-                      item.status === "found"
-                        ? { backgroundColor: colors.infoSoft, borderColor: colors.infoBorder, borderWidth: 1 }
-                        : { backgroundColor: colors.dangerSoft, borderColor: colors.dangerBorder, borderWidth: 1 },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        s.foundBadgeText,
-                        { color: item.status === "found" ? colors.infoText : colors.dangerText },
-                      ]}
-                    >
-                      {item.status === "found" ? "FOUND" : "LOST"}
-                    </Text>
-                  </View>
-                </View>
-                {item.images?.length > 0 ? (
-                  <TouchableOpacity
-                    onPress={() => onImageViewer(item.images[0])}
-                  >
-                    <Image
-                      source={{ uri: item.images[0] }}
-                      style={s.lfImage}
-                      resizeMode="cover"
-                    />
-                  </TouchableOpacity>
-                ) : null}
-                <View style={s.lfBody}>
-                  <Text style={s.lfTitle}>{item.itemName}</Text>
-                  <View
-                    style={[
-                      s.myPostBadge,
-                      {
-                        alignSelf: "flex-start",
-                        marginBottom: 8,
-                        backgroundColor: colors.warningSoft,
-                        borderColor: colors.warningBorder,
-                      },
-                    ]}
-                  >
-                    <Text style={[s.myPostBadgeText, { color: colors.warningText }]}>
-                      {item.category}
-                    </Text>
-                  </View>
-                  {item.description ? (
-                    <Text style={s.lfDesc}>{item.description}</Text>
-                  ) : null}
-                  <View style={s.lfMetaRow}>
-                    <Ionicons
-                      name="location-outline"
-                      size={13}
-                      color={colors.textSecondary}
-                    />
-                    <Text style={s.lfLocText}>{item.locationLost}</Text>
-                  </View>
-                  <View style={s.lfMetaRow}>
-                    <Ionicons
-                      name="calendar-outline"
-                      size={13}
-                      color={colors.textSecondary}
-                    />
-                    <Text style={s.lfLocText}>Lost: {item.dateLost}</Text>
-                  </View>
-                  <View style={s.lfMetaRow}>
-                    <Ionicons name="call-outline" size={13} color={colors.accent} />
-                    <Text style={s.lfCollectText}>{item.howToReach}</Text>
-                  </View>
-                </View>
-              </View>
-            ))
-          ))}
-
-       {!refreshing && lfActiveTab === "feed" &&
-          (feedItems.length === 0 ? (
-            <View style={s.emptyState}>
-              <View style={s.emptyIconWrap}>
-                <Ionicons name="search-outline" size={40} color={colors.accent} />
-              </View>
-              <Text style={s.emptyStateTitle}>No found items posted yet</Text>
-              <TouchableOpacity
-                style={s.actionBtn}
-                onPress={() => setShowPostFoundModal(true)}
-              >
-                <Text style={s.actionBtnText}>Post Found Item</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            feedItems.map((item) => {
-              const isHandedOver = item.status === "handed_over";
-              return (
-                <View key={item.id} style={s.lfCard}>
-                  <View style={s.lfCardHeader}>
-                    <PosterAvatar
-                      photoUrl={item.postedByPhoto}
-                      name={item.postedByName}
-                      size={36}
-                    />
-                    <View style={{ flex: 1 }}>
-                      <Text style={s.lfPosterName}>{item.postedByName}</Text>
-                      <Text style={s.lfPosterTime}>
-                        {formatAgo(item.createdAt)}
-                      </Text>
-                    </View>
-                    {item.isMyPost && (
-                      <View style={s.myPostBadge}>
-                        <Text style={s.myPostBadgeText}>MY POST</Text>
-                      </View>
-                    )}
-                    {!isHandedOver && (
-                      <View style={s.foundBadge}>
-                        <Text style={s.foundBadgeText}>FOUND</Text>
-                      </View>
-                    )}
-                  </View>
-                  {item.photoUrl ? (
-                    <TouchableOpacity
-                      onPress={() => onImageViewer(item.photoUrl!)}
-                      activeOpacity={0.9}
-                    >
-                      <Image
-                        source={{ uri: item.photoUrl }}
-                        style={s.lfImage}
-                        resizeMode="cover"
-                      />
-                    </TouchableOpacity>
-                  ) : null}
-                  <View style={s.lfBody}>
-                    <Text style={s.lfTitle}>{item.itemName}</Text>
-                    {item.description ? (
-                      <Text style={s.lfDesc}>{item.description}</Text>
-                    ) : null}
-                    <View style={s.lfMetaRow}>
-                      <Ionicons
-                        name="location-outline"
-                        size={13}
-                        color={colors.textSecondary}
-                      />
-                      <Text style={s.lfLocText}>
-                        Room {item.roomNumber}
-                        {item.roomLabel ? `, ${item.roomLabel}` : ""}
-                      </Text>
-                    </View>
-                    {item.collectLocation ? (
-                      <View style={s.lfMetaRow}>
-                        <Ionicons
-                          name="pin-outline"
-                          size={13}
-                          color={colors.accent}
-                        />
-                        <Text style={s.lfCollectText}>
-                          Collect from: {item.collectLocation}
-                        </Text>
-                      </View>
-                    ) : null}
-                    {isHandedOver ? (
-                      <View style={s.handedBox}>
-                        <Ionicons
-                          name="checkmark-circle"
-                          size={18}
-                          color={colors.accent}
-                          style={{ marginRight: 8 }}
-                        />
-                        <Text style={s.handedText}>
-                          Handed to {item.handedToName}
-                        </Text>
-                      </View>
-                    ) : item.isMyPost ? (
-                      <TouchableOpacity
-                        style={s.handoverBtn}
-                        onPress={() => {
-                          setHandoverItem(item);
-                          setHandedToName("");
-                          setHandoverError("");
-                        }}
-                      >
-                        <Text style={s.handoverBtnText}>
-                          Mark as Handed Over
-                        </Text>
-                      </TouchableOpacity>
-                    ) : null}
-                  </View>
-                </View>
-              );
-            })
-          ))}
-
-      {!refreshing && lfActiveTab === "claims" &&
-          (claimItems.length === 0 ? (
-            <View style={s.emptyState}>
-              <View style={s.emptyIconWrap}>
-                <Ionicons
-                  name="checkmark-circle-outline"
-                  size={40}
-                  color={colors.accent}
-                />
-              </View>
-              <Text style={s.emptyStateTitle}>No claims yet</Text>
-              <Text style={s.emptyStateSub}>
-                Handover records will appear here so everyone knows who
-                collected what.
-              </Text>
-            </View>
-          ) : (
-            claimItems.map((item) => (
-              <View
-                key={item.id}
-                style={[
-                  s.lfCard,
-                  {
-                    flexDirection: "row",
-                    alignItems: "flex-start",
-                    gap: 12,
-                    padding: 14,
-                  },
-                ]}
-              >
-                <View
-                  style={[
-                    s.lfAvatar,
-                    {
-                      width: 42,
-                      height: 42,
-                      borderRadius: 12,
-                      marginTop: 2,
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name="checkmark-circle-outline"
-                    size={20}
-                    color={colors.accent}
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.lfTitle}>{item.itemName}</Text>
-                  <Text style={s.lfDesc}>
-                    <Text style={{ color: colors.textMuted }}>Handed by </Text>
-                    <Text style={{ fontWeight: "700", color: colors.text }}>
-                      {item.handedByName}
-                    </Text>
-                    {item.handedByRole ? (
-                      <Text style={{ color: colors.textSecondary }}>
-                        {" "}
-                        ({item.handedByRole})
-                      </Text>
-                    ) : null}
-                  </Text>
-                  <Text style={s.lfDesc}>
-                    <Text style={{ color: colors.textMuted }}>Collected by </Text>
-                    <Text style={{ fontWeight: "700", color: colors.text }}>
-                      {item.handedToName}
-                    </Text>
-                  </Text>
-                  {item.roomNumber ? (
-                    <View style={s.lfMetaRow}>
-                      <Ionicons
-                        name="location-outline"
-                        size={12}
-                        color={colors.textSecondary}
-                      />
-                      <Text style={s.lfLocText}>
-                        Room {item.roomNumber}
-                        {item.roomLabel ? `, ${item.roomLabel}` : ""}
-                      </Text>
-                    </View>
-                  ) : null}
-                  {item.collectLocation ? (
-                    <View style={s.lfMetaRow}>
-                      <Ionicons name="pin-outline" size={12} color={colors.accent} />
-                      <Text style={s.lfCollectText}>
-                        Handed at: {item.collectLocation}
-                      </Text>
-                    </View>
-                  ) : null}
-                  <Text
-                    style={{
-                      fontSize: 11,
-                      color: colors.textMuted,
-                      marginTop: 4,
-                    }}
-                  >
-                    {formatDate(item.handedAt)}
-                  </Text>
-                </View>
-                {item.photoUrl ? (
-                  <TouchableOpacity
-                    onPress={() => onImageViewer(item.photoUrl!)}
-                    activeOpacity={0.9}
-                  >
-                    <Image
-                      source={{ uri: item.photoUrl }}
-                      style={{
-                        width: 56,
-                        height: 56,
-                        borderRadius: 10,
-                        marginTop: 2,
-                      }}
-                      resizeMode="cover"
-                    />
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-            ))
-          ))}
-      </ScrollView>
+      />
 
       {/* Handover Modal */}
       <Modal
@@ -1266,7 +1191,7 @@ await lostFoundAPI.postItem({
                     justifyContent: "center",
                   }}
                 >
-                  <Ionicons name="cube-outline" size={22} color={colors.white} />
+                  <AppIcon name="cube-outline" size={22} color={colors.white} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text
@@ -1284,7 +1209,7 @@ await lostFoundAPI.postItem({
                     I found something on campus
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+                <AppIcon name="chevron-forward" size={18} color={colors.textMuted} />
               </TouchableOpacity>
               <TouchableOpacity
                 style={{
@@ -1313,7 +1238,7 @@ await lostFoundAPI.postItem({
                     justifyContent: "center",
                   }}
                 >
-                  <Ionicons name="search-outline" size={22} color={colors.white} />
+                  <AppIcon name="search-outline" size={22} color={colors.white} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text
@@ -1331,7 +1256,7 @@ await lostFoundAPI.postItem({
                     I lost something on campus
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+                <AppIcon name="chevron-forward" size={18} color={colors.textMuted} />
               </TouchableOpacity>
             </View>
           </KeyboardAvoidingView>
@@ -1349,7 +1274,7 @@ await lostFoundAPI.postItem({
       >
         <KeyboardAvoidingView
           style={{ flex: 1 }}
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
           <View style={{ flex: 1, backgroundColor: colors.bg }}>
             <View
@@ -1379,7 +1304,7 @@ await lostFoundAPI.postItem({
                   justifyContent: "center",
                 }}
               >
-                <Ionicons name="arrow-back" size={18} color={colors.text} />
+                <AppIcon name="arrow-back" size={18} color={colors.text} />
               </TouchableOpacity>
               <Text
                 style={{ fontSize: 16, fontWeight: "800", color: colors.text }}
@@ -1431,7 +1356,7 @@ await lostFoundAPI.postItem({
                         marginBottom: 8,
                       }}
                     >
-                      <Ionicons
+                      <AppIcon
                         name="camera-outline"
                         size={28}
                         color={colors.accent}
@@ -1449,7 +1374,7 @@ await lostFoundAPI.postItem({
                           justifyContent: "center",
                         }}
                       >
-                        <Ionicons name="add" size={13} color={colors.white} />
+                        <AppIcon name="add" size={13} color={colors.white} />
                       </View>
                     </View>
                     <Text
@@ -1690,7 +1615,7 @@ await lostFoundAPI.postItem({
                         : null,
                   ]}
                 >
-                  <Ionicons
+                  <AppIcon
                     name="location-outline"
                     size={16}
                     color={postFoundResolvedRoom ? colors.accent : colors.textMuted}
@@ -1719,7 +1644,7 @@ await lostFoundAPI.postItem({
                       borderColor: colors.accentBorder,
                     }}
                   >
-                    <Ionicons
+                    <AppIcon
                       name="checkmark-circle"
                       size={14}
                       color={colors.accent}
@@ -1749,7 +1674,7 @@ await lostFoundAPI.postItem({
                       borderColor: colors.dangerBorder,
                     }}
                   >
-                    <Ionicons
+                    <AppIcon
                       name="alert-circle-outline"
                       size={13}
                       color={colors.danger}
@@ -1810,7 +1735,7 @@ await lostFoundAPI.postItem({
                     borderColor: colors.dangerBorder,
                   }}
                 >
-                  <Ionicons
+                  <AppIcon
                     name="alert-circle-outline"
                     size={15}
                     color={colors.danger}
@@ -1898,7 +1823,7 @@ await lostFoundAPI.postItem({
       >
         <KeyboardAvoidingView
           style={{ flex: 1 }}
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
           <View style={{ flex: 1, backgroundColor: colors.bg }}>
             <View
@@ -1928,7 +1853,7 @@ await lostFoundAPI.postItem({
                   justifyContent: "center",
                 }}
               >
-                <Ionicons name="arrow-back" size={18} color={colors.text} />
+                <AppIcon name="arrow-back" size={18} color={colors.text} />
               </TouchableOpacity>
               <Text
                 style={{ fontSize: 16, fontWeight: "800", color: colors.text }}
@@ -1979,7 +1904,7 @@ await lostFoundAPI.postItem({
                         marginBottom: 8,
                       }}
                     >
-                      <Ionicons
+                      <AppIcon
                         name="camera-outline"
                         size={28}
                         color={colors.accent}
@@ -1997,7 +1922,7 @@ await lostFoundAPI.postItem({
                           justifyContent: "center",
                         }}
                       >
-                        <Ionicons name="add" size={13} color={colors.white} />
+                        <AppIcon name="add" size={13} color={colors.white} />
                       </View>
                     </View>
                     <Text
@@ -2238,7 +2163,7 @@ await lostFoundAPI.postItem({
                         : null,
                   ]}
                 >
-                  <Ionicons
+                  <AppIcon
                     name="location-outline"
                     size={16}
                     color={postLostResolvedRoom ? colors.accent : colors.textMuted}
@@ -2267,7 +2192,7 @@ await lostFoundAPI.postItem({
                       borderColor: colors.accentBorder,
                     }}
                   >
-                    <Ionicons
+                    <AppIcon
                       name="checkmark-circle"
                       size={14}
                       color={colors.accent}
@@ -2297,7 +2222,7 @@ await lostFoundAPI.postItem({
                       borderColor: colors.dangerBorder,
                     }}
                   >
-                    <Ionicons
+                    <AppIcon
                       name="alert-circle-outline"
                       size={13}
                       color={colors.danger}
@@ -2359,7 +2284,7 @@ await lostFoundAPI.postItem({
                       borderColor: colors.dangerBorder,
                     }}
                   >
-                    <Ionicons
+                    <AppIcon
                       name="alert-circle-outline"
                       size={13}
                       color={colors.danger}
@@ -2441,7 +2366,7 @@ await lostFoundAPI.postItem({
                     borderColor: colors.dangerBorder,
                   }}
                 >
-                  <Ionicons
+                  <AppIcon
                     name="alert-circle-outline"
                     size={15}
                     color={colors.danger}

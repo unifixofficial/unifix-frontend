@@ -11,7 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from "@/components/AppIcon";
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Skeleton } from 'moti/skeleton';
 import Toast from '@/components/Toast';
@@ -21,7 +21,7 @@ import { useErpTheme } from '@/constants/erpTheme';
 import { useErpScreenGuard } from '@/hooks/useErpScreenGuard';
 import { erpAPI, isErpSessionExpiredError } from '@/services/api';
 import { loadUserCache } from '@/utils/cache';
-import { loadErpResourceCache, saveErpResourceCache } from '@/utils/erpCache';
+import { isErpCacheFresh, loadErpResourceCache, saveErpResourceCache } from '@/utils/erpCache';
 import { openOrShareErpPdf } from '@/utils/erpPdf';
 
 type ScheduleItem = {
@@ -176,7 +176,8 @@ export default memo(function ErpResultsScreen() {
   const loadResults = useCallback(
     async (scheduleId?: string, isRefresh = false) => {
       const cacheKey = `results:v2:${scheduleId || 'latest'}`;
-      const cached = uid ? loadErpResourceCache<ResultsPayload>(uid, cacheKey)?.data : null;
+      const cachedEntry = uid ? loadErpResourceCache<ResultsPayload>(uid, cacheKey) : null;
+      const cached = cachedEntry?.data ?? null;
       if (cached && !isRefresh) {
         setData(cached);
         dataRef.current = cached;
@@ -188,6 +189,13 @@ export default memo(function ErpResultsScreen() {
         setLoading(true);
       }
       setError(null);
+      // Fresh cache: skip the ERP round-trip. Pull-to-refresh (isRefresh) and
+      // stale/missing cache still hit the upstream, exactly like the dashboard.
+      if (!isRefresh && cachedEntry && isErpCacheFresh(cachedEntry.savedAt)) {
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
       try {
         const res = await erpAPI.getResults(scheduleId, isRefresh);
         const payload: ResultsPayload | null = res?.results ?? null;
@@ -517,7 +525,7 @@ export default memo(function ErpResultsScreen() {
                         style={styles.btnSpinner}
                       />
                     ) : (
-                      <Ionicons
+                      <AppIcon
                         name="download-outline"
                         size={16}
                         color={palette.accent}

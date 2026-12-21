@@ -3,32 +3,100 @@ import { clearErpLocalState } from '@/utils/erpCache';
 import {
   clearAllErpAuth,
   getAccessToken,
+  getAccessTokenUid,
   getErpSessionId,
-  getRefreshToken,
   getSavedErpCredentials,
-  setAccessToken,
+  refreshAccessTokenSingleFlight,
   setErpSessionId,
-  setRefreshToken,
 } from '@/utils/secureAuth';
 import { clearUserSession } from '@/utils/session';
 
 const BASE_URL = process.env.EXPO_PUBLIC_BASE_URL;
 const REQUEST_TIMEOUT_MS = 15000;
-const fetchWithTimeout = async (url: string, options: any): Promise<any> => {
+const DEFAULT_GET_RETRIES = 2;
+
+export interface RequestOptions {
+  skipErpAutoReauth?: boolean;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+  retries?: number;
+}
+
+const createAbortError = () => {
+  const err: any = new Error('Request cancelled');
+  err.name = 'AbortError';
+  return err;
+};
+
+const isRetryableError = (err: any, signal?: AbortSignal): boolean => {
+  if (signal?.aborted || err?.name === 'AbortError') return false;
+  const msg = err?.message;
+  if (
+    msg === 'SESSION_EXPIRED' ||
+    msg === 'Not authenticated' ||
+    msg === 'REFRESH_FAILED'
+  ) {
+    return false;
+  }
+  const status = err?.status;
+  if (typeof status === 'number') {
+    return status === 502 || status === 503 || status === 504;
+  }
+  // Network or timeout failure without HTTP status
+  return true;
+};
+
+const sleepWithSignal = (ms: number, signal?: AbortSignal): Promise<void> =>
+  new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(createAbortError());
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(createAbortError());
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+
+const fetchWithTimeout = async (
+  url: string,
+  options: any,
+  timeoutMs = REQUEST_TIMEOUT_MS,
+  callerSignal?: AbortSignal
+): Promise<any> => {
+  if (callerSignal?.aborted) {
+    throw createAbortError();
+  }
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const onCallerAbort = () => controller.abort();
+  callerSignal?.addEventListener('abort', onCallerAbort, { once: true });
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, { ...options, signal: controller.signal });
     return res;
   } catch (err: any) {
+    if (callerSignal?.aborted) throw createAbortError();
     if (err?.name === 'AbortError') throw new Error('Request timed out. Please check your connection.');
     throw err;
   } finally {
     clearTimeout(timer);
+    callerSignal?.removeEventListener('abort', onCallerAbort);
   }
 };
 
 const getToken = async (): Promise<string> => {
+  if (refreshPromise) {
+    try {
+      await refreshPromise;
+    } catch {
+      // Fall through to check stored access token
+    }
+  }
   const token = await getAccessToken();
   if (!token) throw new Error('Not authenticated');
   return token;
@@ -92,7 +160,7 @@ const silentReauthErp = async (staleSessionId?: string | null): Promise<string> 
         return latestSessionId;
       }
 
-      const uid = loadUserCache()?.uid ?? null;
+      const uid = loadUserCache()?.uid ?? (await getAccessTokenUid());
       const creds = await getSavedErpCredentials(uid);
       if (!creds) {
         const noCredsErr: any = new Error(
@@ -163,38 +231,13 @@ const refreshAccessToken = async (): Promise<string> => {
 
   refreshPromise = (async (): Promise<string> => {
     try {
-      const refreshToken = await getRefreshToken();
-      if (!refreshToken) {
-        // The backend rejected the access token and there is nothing to
-        // refresh with: the session is genuinely dead.
+      return await refreshAccessTokenSingleFlight();
+    } catch (err: any) {
+      if (err?.code === 'SESSION_EXPIRED') {
         await endExpiredSession();
         throw new Error('SESSION_EXPIRED');
       }
-
-      const res = await fetchWithTimeout(`${BASE_URL}/auth/refresh`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken }),
-      });
-
-      if (!res.ok) {
-        if (res.status === 401 || res.status === 403) {
-          await endExpiredSession();
-          throw new Error('SESSION_EXPIRED');
-        }
-        throw new Error('REFRESH_FAILED');
-      }
-
-      const data = await res.json();
-      const token = data?.data?.token ?? data?.token;
-      const newRefresh = data?.data?.refreshToken ?? data?.refreshToken;
-      if (!token) {
-        await endExpiredSession();
-        throw new Error('SESSION_EXPIRED');
-      }
-      await setAccessToken(token);
-      if (newRefresh) await setRefreshToken(newRefresh);
-      return token;
+      throw new Error('REFRESH_FAILED');
     } finally {
       refreshPromise = null;
     }
@@ -202,14 +245,17 @@ const refreshAccessToken = async (): Promise<string> => {
 
   return refreshPromise;
 };
-const request = async (
+const inFlightGets = new Map<string, Promise<any>>();
+
+const executeSingleRequest = async (
   method: string,
   endpoint: string,
   body?: object,
   requiresAuth = true,
   extraHeaders: Record<string, string> = {},
-  options: { skipErpAutoReauth?: boolean } = {}
+  options: RequestOptions = {}
 ): Promise<any> => {
+  const timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...extraHeaders,
@@ -220,58 +266,70 @@ const request = async (
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const res = await fetchWithTimeout(`${BASE_URL}${endpoint}`, {
-    method,
-    headers,
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  const res = await fetchWithTimeout(
+    `${BASE_URL}${endpoint}`,
+    {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+    },
+    timeoutMs,
+    options.signal
+  );
 
   const authScope = res.headers.get('x-auth-scope');
 
   // Never refresh or destroy the UniFiX session when an ERP-scoped 401 occurs.
   if (res.status === 401 && requiresAuth && authScope !== 'erp') {
-    try {
-      const freshToken = await refreshAccessToken();
-      headers['Authorization'] = `Bearer ${freshToken}`;
-      const retry = await fetchWithTimeout(`${BASE_URL}${endpoint}`, {
+    const freshToken = await refreshAccessToken();
+    headers['Authorization'] = `Bearer ${freshToken}`;
+    const retry = await fetchWithTimeout(
+      `${BASE_URL}${endpoint}`,
+      {
         method,
         headers,
         body: body ? JSON.stringify(body) : undefined,
-      });
+      },
+      timeoutMs,
+      options.signal
+    );
 
-      const retryScope = retry.headers.get('x-auth-scope');
-      if (retry.status === 401 && retryScope !== 'erp') {
-        await endExpiredSession();
-        throw new Error('SESSION_EXPIRED');
-      }
-
-      const retryType = retry.headers.get('content-type');
-      const retryData = retryType?.includes('application/json')
-        ? await retry.json()
-        : { message: await retry.text() };
-
-      if (!retry.ok) {
-        if (
-          retry.status === 401 &&
-          (retryData?.authScope === 'erp' || retryScope === 'erp') &&
-          !options.skipErpAutoReauth &&
-          !endpoint.startsWith('/erp/auth/') &&
-          (retryData?.code === 'ERP_SESSION_EXPIRED' || retryData?.code === 'ERP_SESSION_REQUIRED')
-        ) {
-          const freshErpSession = await silentReauthErp(extraHeaders['x-erp-session'] ?? null);
-          headers['x-erp-session'] = freshErpSession;
-          return request(method, endpoint, body, requiresAuth, { ...extraHeaders, 'x-erp-session': freshErpSession }, { skipErpAutoReauth: true });
-        }
-        const retryErr: any = new Error(retryData?.error || retryData?.message || 'Request failed');
-        retryErr.code = retryData?.code ?? null;
-        retryErr.status = retry.status;
-        retryErr.authScope = retryData?.authScope ?? retryScope ?? null;
-        throw retryErr;
-      }
-      return retryData;
-    } catch (err: any) {
-      throw err;
+    const retryScope = retry.headers.get('x-auth-scope');
+    if (retry.status === 401 && retryScope !== 'erp') {
+      await endExpiredSession();
+      throw new Error('SESSION_EXPIRED');
     }
+
+    const retryType = retry.headers.get('content-type');
+    const retryData = retryType?.includes('application/json')
+      ? await retry.json()
+      : { message: await retry.text() };
+
+    if (!retry.ok) {
+      if (
+        retry.status === 401 &&
+        (retryData?.authScope === 'erp' || retryScope === 'erp') &&
+        !options.skipErpAutoReauth &&
+        !endpoint.startsWith('/erp/auth/') &&
+        (retryData?.code === 'ERP_SESSION_EXPIRED' || retryData?.code === 'ERP_SESSION_REQUIRED')
+      ) {
+        const freshErpSession = await silentReauthErp(extraHeaders['x-erp-session'] ?? null);
+        return executeSingleRequest(
+          method,
+          endpoint,
+          body,
+          requiresAuth,
+          { ...extraHeaders, 'x-erp-session': freshErpSession },
+          { ...options, skipErpAutoReauth: true }
+        );
+      }
+      const retryErr: any = new Error(retryData?.error || retryData?.message || 'Request failed');
+      retryErr.code = retryData?.code ?? null;
+      retryErr.status = retry.status;
+      retryErr.authScope = retryData?.authScope ?? retryScope ?? null;
+      throw retryErr;
+    }
+    return retryData;
   }
 
   const contentType = res.headers.get('content-type');
@@ -289,13 +347,13 @@ const request = async (
     (data?.code === 'ERP_SESSION_EXPIRED' || data?.code === 'ERP_SESSION_REQUIRED')
   ) {
     const freshErpSession = await silentReauthErp(extraHeaders['x-erp-session'] ?? null);
-    return request(
+    return executeSingleRequest(
       method,
       endpoint,
       body,
       requiresAuth,
       { ...extraHeaders, 'x-erp-session': freshErpSession },
-      { skipErpAutoReauth: true }
+      { ...options, skipErpAutoReauth: true }
     );
   }
 
@@ -309,9 +367,85 @@ const request = async (
   return data;
 };
 
-const get = (endpoint: string) => request('GET', endpoint);
-const post = (endpoint: string, body: object, requiresAuth = true) =>
-  request('POST', endpoint, body, requiresAuth);
+const request = async (
+  method: string,
+  endpoint: string,
+  body?: object,
+  requiresAuth = true,
+  extraHeaders: Record<string, string> = {},
+  options: RequestOptions = {}
+): Promise<any> => {
+  const canDedupe =
+    method === 'GET' && !options.signal && !options.skipErpAutoReauth;
+  const dedupeKey = canDedupe
+    ? `${requiresAuth ? '1' : '0'}:${endpoint}:${extraHeaders['x-erp-session'] ?? ''}`
+    : '';
+
+  if (canDedupe) {
+    const existing = inFlightGets.get(dedupeKey);
+    if (existing) return existing;
+  }
+
+  const maxRetries = options.retries ?? (method === 'GET' ? DEFAULT_GET_RETRIES : 0);
+
+  const run = async () => {
+    let attempt = 0;
+    while (true) {
+      try {
+        return await executeSingleRequest(
+          method,
+          endpoint,
+          body,
+          requiresAuth,
+          extraHeaders,
+          options
+        );
+      } catch (err: any) {
+        if (attempt >= maxRetries || !isRetryableError(err, options.signal)) {
+          throw err;
+        }
+        const delayMs =
+          300 * Math.pow(2, attempt) + Math.floor(Math.random() * 100);
+        attempt += 1;
+        await sleepWithSignal(delayMs, options.signal);
+      }
+    }
+  };
+
+  if (!canDedupe) {
+    return run();
+  }
+
+  const promise = run().finally(() => {
+    inFlightGets.delete(dedupeKey);
+  });
+  inFlightGets.set(dedupeKey, promise);
+  return promise;
+};
+
+const get = (endpoint: string, options?: RequestOptions) =>
+  request('GET', endpoint, undefined, true, {}, options);
+const post = (
+  endpoint: string,
+  body: object,
+  requiresAuth = true,
+  options?: RequestOptions
+) => request('POST', endpoint, body, requiresAuth, {}, options);
+
+/**
+ * Generic authenticated JSON helpers for screens that still call endpoints not
+ * wrapped in an API object. They get the same guarantees as the rest of the
+ * app: GET single-flight dedupe, bounded retries with backoff, 15s timeout,
+ * single-flight token refresh and dead-session handling.
+ */
+export const apiGet = (endpoint: string, options?: RequestOptions) =>
+  get(endpoint, options);
+export const apiPost = (
+  endpoint: string,
+  body: object,
+  requiresAuth = true,
+  options?: RequestOptions
+) => post(endpoint, body, requiresAuth, options);
 
 export const authAPI = {
   googleSignIn: (idToken: string) =>

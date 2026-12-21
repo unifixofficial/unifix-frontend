@@ -1,5 +1,5 @@
 import ScreenWrapper from "@/wrappers/ScreenWrapper";
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon, type AppIconName } from "@/components/AppIcon";
 import Toast from "@/components/Toast";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import ConfirmModal from "@/components/ConfirmModal";
@@ -47,6 +47,7 @@ import {
 import { getStudentComplaintsFromDb, syncStudentComplaints, forceRefreshStudentComplaints } from "../../sync/syncManager";
 import { loadUserCache, saveUserCache } from "../../utils/cache";
 import {
+  getAccessTokenUid,
   getErpSessionId,
   hasSavedErpCredentials,
   setErpSessionId,
@@ -156,9 +157,6 @@ type LostReport = {
 
 type LfActiveTab = "lostreports" | "feed" | "lost-history" | "claims";
 
-const PROGRESS_STEPS = ["pending", "assigned", "in_progress", "completed"];
-const STEP_LABELS = ["Pending", "Assigned", "In Progress", "Done"];
-
 function formatAgo(ts: any): string {
   if (!ts) return "";
   const seconds =
@@ -204,17 +202,17 @@ function ImageViewer({
   const lastX = useRef(0);
   const lastY = useRef(0);
   const initialDistance = useRef(0);
-  const reset = () => {
+  const reset = useCallback(() => {
     lastScale.current = 1;
     lastX.current = 0;
     lastY.current = 0;
     scale.setValue(1);
     translateX.setValue(0);
     translateY.setValue(0);
-  };
+  }, [scale, translateX, translateY]);
   useEffect(() => {
     if (visible) reset();
-  }, [visible]);
+  }, [visible, reset]);
   const panResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
@@ -281,7 +279,7 @@ function ImageViewer({
           }}
           onPress={onClose}
         >
-          <Ionicons name="close" size={20} color="#fff" />
+          <AppIcon name="close" size={20} color="#fff" />
         </TouchableOpacity>
         <Animated.View
           style={{ transform: [{ scale }, { translateX }, { translateY }] }}
@@ -317,37 +315,37 @@ export default memo(function DashboardScreen() {
         bg: colors.warningSoft,
         label: "Pending",
         dot: colors.warning,
-        icon: "time-outline" as keyof typeof Ionicons.glyphMap,
+        icon: "time-outline" as AppIconName,
       },
       assigned: {
         color: colors.infoText,
         bg: colors.infoSoft,
         label: "Assigned",
         dot: colors.info,
-        icon: "person-outline" as keyof typeof Ionicons.glyphMap,
+        icon: "person-outline" as AppIconName,
       },
       in_progress: {
         color: colors.purple,
         bg: colors.purpleSoft,
         label: "In Progress",
         dot: colors.purple,
-        icon: "reload-outline" as keyof typeof Ionicons.glyphMap,
+        icon: "reload-outline" as AppIconName,
       },
       completed: {
         color: colors.accent,
         bg: colors.accentSoft,
         label: "Completed",
         dot: colors.accent,
-        icon: "checkmark-circle" as keyof typeof Ionicons.glyphMap,
+        icon: "checkmark-circle" as AppIconName,
       },
       rejected: {
         color: colors.danger,
         bg: colors.dangerSoft,
         label: "Rejected",
         dot: colors.danger,
-        icon: "close-circle-outline" as keyof typeof Ionicons.glyphMap,
+        icon: "close-circle-outline" as AppIconName,
       },
-    }) as Record<string, { color: string; bg: string; label: string; dot: string; icon: keyof typeof Ionicons.glyphMap }>,
+    }) as Record<string, { color: string; bg: string; label: string; dot: string; icon: AppIconName }>,
     [colors],
   );
   const erpEnabled = isErpFeatureEnabled();
@@ -380,6 +378,21 @@ const [activeTab, setActiveTab] = useState<TabType>(
 );
 const activeTabRef = useRef<TabType>(activeTab);
 
+// Tabs are lazily mounted the first time they are opened and then kept
+// mounted (hidden) afterwards. This keeps list state, scroll position and
+// mount effects intact across tab switches instead of rebuilding every
+// section from scratch on each navigation.
+const [mountedTabs, setMountedTabs] = useState<TabType[]>(() => [activeTab]);
+const visibleTabs: TabType[] = mountedTabs.includes(activeTab)
+  ? mountedTabs
+  : [...mountedTabs, activeTab];
+const isTabVisible = (tab: TabType) => activeTab === tab;
+
+// Persist direct setActiveTab() calls (deep links / notification params) so
+// the pane stays mounted after the user navigates away from it.
+useEffect(() => {
+  setMountedTabs(prev => (prev.includes(activeTab) ? prev : [...prev, activeTab]));
+}, [activeTab]);
 
 
 const [currentUserId, setCurrentUserId] = useState<string>("");
@@ -447,7 +460,6 @@ useEffect(() => {
 }, [params.openTab, params.openLFTab, params.refreshComplaints, currentUserId]);
 
 const appStateRef = useRef(AppState.currentState);
-const lastBgTime = useRef<number | null>(null);
 
   const { isLoaded, markLoaded, setDataCache, getDataCache } = useLoadingStore();
   const [complaints, setComplaints] = useState<Complaint[]>(() => getDataCache('complaints') ?? []);
@@ -481,28 +493,27 @@ const showToast = useCallback((message: string, type: "success" | "error" | "inf
     if (!silent) setComplaintsLoading(true);
     try {
       await syncStudentComplaints(uid);
-      const data = await getStudentComplaintsFromDb(uid);
-      setComplaints(data as any);
-      setDataCache('complaints', data);
     } catch {
     } finally {
+      try {
+        const data = await getStudentComplaintsFromDb(uid);
+        setComplaints(data as any);
+        setDataCache('complaints', data);
+      } catch {}
       // Always clear the loading flag (also for silent fetches) so an empty
       // database can never leave the UI stuck on an endless skeleton.
       setComplaintsLoading(false);
     }
-  }, []);
-
-  const lfUnsubRef = useRef<(() => void)[]>([]);
+  }, [setDataCache]);
 
 const forceRefreshLostReports = useCallback(async () => {
     const uid = currentUserId;
     if (!uid) return;
     await syncLostReports(true);
-  const reportsUpdated = await getLostReportsFromDb();
+    const reportsUpdated = await getLostReportsFromDb();
     setLostReports(reportsUpdated as any);
     setUserLostReports(reportsUpdated.filter((r: any) => r.isMyPost === true || r.postedByUid === uid || (r as any).postedBy?.uid === uid) as any);
-    setUserLostReports(reportsUpdated.filter((r: any) => r.postedByUid === uid || r.isMyPost === true) as any);
-  }, []);
+  }, [currentUserId]);
 
 const forceRefreshFeed = useCallback(async () => {
     const uid = currentUserId;
@@ -570,7 +581,7 @@ await Promise.all([
       // leave the Lost & Found tab stuck loading forever.
       setLfLoading(false);
     }
-  }, []);
+  }, [setDataCache]);
 
 const fetchProfile = useCallback(async () => {
     try {
@@ -676,6 +687,7 @@ if (alreadyFetched) {
         markLoaded("dashboard");
         try {
           const res = await authAPI.myProfile();
+          setHasPendingIdCard(res?.hasPendingIdCardRequest || false);
           if (res?.profile) {
             setUserData(res.profile as any);
             setUserRole(res.profile.role || "");
@@ -688,7 +700,6 @@ if (alreadyFetched) {
           fetchComplaints(uid),
           fetchLostFound(uid),
         ]);
-        await fetchProfile();
         await registerPushToken();
       } catch {
         // Error handled silently
@@ -751,6 +762,7 @@ const sub = AppState.addEventListener("change", (next: AppStateStatus) => {
 const switchTab = useCallback((tab: TabType) => {
     activeTabRef.current = tab;
     setActiveTab(tab);
+    setMountedTabs(prev => (prev.includes(tab) ? prev : [...prev, tab]));
     requestAnimationFrame(() => {
       useLoadingStore.getState().setActiveTab("student", tab);
     });
@@ -774,7 +786,7 @@ const onRefresh = useCallback(async () => {
     } finally {
       setRefreshing(false);
     }
-  }, [fetchComplaints, fetchLostFound, activeTab]);
+  }, [currentUserId, fetchComplaints, fetchLostFound, activeTab]);
 
 const handleCall = useCallback((phone: string | null, name: string | null) => {
     if (!phone?.trim()) return;
@@ -853,7 +865,7 @@ const firstName = useMemo(() => {
         return;
       }
 
-      const uid = loadUserCache()?.uid;
+      const uid = loadUserCache()?.uid ?? (await getAccessTokenUid());
       if (uid && (await hasSavedErpCredentials(uid))) {
         // Let erp-dashboard show cached academic data immediately while silently renewing the ERP session.
         router.push("/(student)/erp-dashboard" as any);
@@ -874,6 +886,22 @@ const firstName = useMemo(() => {
     }
   }, [router]);
   const recentComplaints = useMemo(() => complaints.slice(0, 3), [complaints]);
+
+  const handleComplaintsRefreshed = useCallback(
+    (fresh: Complaint[]) => {
+      setComplaints(fresh as any);
+      setDataCache("complaints", fresh);
+    },
+    [setDataCache],
+  );
+
+  const handleReportIssue = useCallback(() => {
+    switchTab("report");
+  }, [switchTab]);
+
+  const handleGoComplaints = useCallback(() => {
+    switchTab("complaints");
+  }, [switchTab]);
 
   const NAV_TABS = useMemo<{
     key: TabType;
@@ -959,7 +987,12 @@ return (
         />
   
 
-        {activeTab === "home" && (
+        {visibleTabs.includes("home") && (
+        <View
+          style={[s.tabPane, !isTabVisible("home") && s.tabPaneHidden]}
+          accessibilityElementsHidden={!isTabVisible("home")}
+          importantForAccessibility={isTabVisible("home") ? "auto" : "no-hide-descendants"}
+        >
           <ScrollView
             style={s.scroll}
        contentContainerStyle={[
@@ -1023,7 +1056,7 @@ return (
                     Access your attendance and academic information.
                   </Text>
                 </View>
-                <Ionicons
+                <AppIcon
                   name="chevron-forward"
                   size={20}
                   color={colors.textMuted}
@@ -1045,7 +1078,7 @@ return (
               <>
                 <View style={s.sectionRow}>
                   <Text style={s.sectionTitle}>Recent Activity</Text>
-                  <TouchableOpacity onPress={() => switchTab("complaints")}>
+                  <TouchableOpacity onPress={handleGoComplaints}>
                     <Text style={s.seeAll}>View All</Text>
                   </TouchableOpacity>
                 </View>
@@ -1056,7 +1089,7 @@ return (
                     <TouchableOpacity
                       key={c.id}
                       style={s.activityCard}
-                      onPress={() => switchTab("complaints")}
+                      onPress={handleGoComplaints}
                       activeOpacity={0.85}
                     >
                       <View style={s.activityLeft}>
@@ -1084,7 +1117,7 @@ return (
             ) : (
               <View style={s.emptyState}>
                 <View style={s.emptyIconWrap}>
-                  <Ionicons
+                  <AppIcon
                     name="clipboard-outline"
                     size={40}
                     color={colors.accent}
@@ -1097,10 +1130,15 @@ return (
               </View>
             )}
           </ScrollView>
+        </View>
         )}
 
-{activeTab === "complaints" && (
-  <View style={{ flex: 1 }}>
+        {visibleTabs.includes("complaints") && (
+        <View
+          style={[s.tabPane, !isTabVisible("complaints") && s.tabPaneHidden]}
+          accessibilityElementsHidden={!isTabVisible("complaints")}
+          importantForAccessibility={isTabVisible("complaints") ? "auto" : "no-hide-descendants"}
+        >
    <ComplaintsSection
             complaints={complaints}
             complaintsLoading={complaintsLoading}
@@ -1111,17 +1149,18 @@ return (
             onCall={handleCall}
             bottomNavHeight={bottomNavHeight}
             topInset={insets.top}
-      onComplaintsRefreshed={(fresh) => {
-        setComplaints(fresh as any);
-        setDataCache('complaints', fresh);
-      }}
-            onReportIssue={() => switchTab("report")}
+      onComplaintsRefreshed={handleComplaintsRefreshed}
+            onReportIssue={handleReportIssue}
           />
         </View>
-)}
+        )}
 
-{activeTab === "lostfound" && (
-  <View style={{ flex: 1 }}>
+        {visibleTabs.includes("lostfound") && (
+        <View
+          style={[s.tabPane, !isTabVisible("lostfound") && s.tabPaneHidden]}
+          accessibilityElementsHidden={!isTabVisible("lostfound")}
+          importantForAccessibility={isTabVisible("lostfound") ? "auto" : "no-hide-descendants"}
+        >
           <LostFoundSection
             feedItems={feedItems}
             lostReports={lostReports}
@@ -1143,19 +1182,27 @@ onForceRefreshFeed={forceRefreshFeed}
             formatAgo={formatAgo}
         />
         </View>
-)}
+        )}
 
-{activeTab === "report" && (
-  <View style={{ flex: 1 }}>
+        {visibleTabs.includes("report") && (
+        <View
+          style={[s.tabPane, !isTabVisible("report") && s.tabPaneHidden]}
+          accessibilityElementsHidden={!isTabVisible("report")}
+          importantForAccessibility={isTabVisible("report") ? "auto" : "no-hide-descendants"}
+        >
           <ReportSection
             bottomNavHeight={bottomNavHeight}
             onBackToHome={() => switchTab("home")}
        />
         </View>
-)}
+        )}
 
-{activeTab === "profile" && (
-  <View style={{ flex: 1 }}>
+        {visibleTabs.includes("profile") && (
+        <View
+          style={[s.tabPane, !isTabVisible("profile") && s.tabPaneHidden]}
+          accessibilityElementsHidden={!isTabVisible("profile")}
+          importantForAccessibility={isTabVisible("profile") ? "auto" : "no-hide-descendants"}
+        >
           <ProfileSection
             userData={userData}
             onLogout={handleLogout}
@@ -1164,7 +1211,7 @@ onForceRefreshFeed={forceRefreshFeed}
             onIdCardUpdate={fetchProfile}
           />
         </View>
-)}
+        )}
         <View
           style={[
             s.bottomNav,
@@ -1183,7 +1230,7 @@ onForceRefreshFeed={forceRefreshFeed}
                   else switchTab(tab.key as TabType);
                 }}
               >
-                <Ionicons
+                <AppIcon
                   name={isActive ? tab.activeIcon : tab.icon}
                   size={22}
                   color={isActive ? colors.accent : colors.textMuted}
@@ -1211,6 +1258,11 @@ onForceRefreshFeed={forceRefreshFeed}
 
 const createStyles = (c: ThemeColors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: c.bg },
+  // Tab panes stay mounted so switching tabs never remounts a section (no
+  // list rebuild, no lost scroll position, no re-run of mount effects).
+  // Inactive panes are fully hidden from layout and accessibility.
+  tabPane: { flex: 1 },
+  tabPaneHidden: { display: "none" },
 
   topBarTitle: { fontSize: 18, fontWeight: "800", color: c.text },
   scroll: { flex: 1 },

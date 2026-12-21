@@ -1,13 +1,13 @@
 import React, { memo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon, type AppIconName } from "@/components/AppIcon";
 import { type AppearanceMode, useAppTheme } from '@/theme';
 
 const OPTIONS: {
   mode: AppearanceMode;
   title: string;
   description: string;
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: AppIconName;
 }[] = [
   {
     mode: 'light',
@@ -66,7 +66,7 @@ export const ThemeSelection = memo(function ThemeSelection() {
                   },
                 ]}
               >
-                <Ionicons
+                <AppIcon
                   name={opt.icon}
                   size={19}
                   color={selected ? colors.accent : colors.textSecondary}
@@ -87,7 +87,7 @@ export const ThemeSelection = memo(function ThemeSelection() {
                   },
                 ]}
               >
-                {selected && <Ionicons name="checkmark" size={13} color={colors.onPrimary} />}
+                {selected && <AppIcon name="checkmark" size={13} color={colors.onPrimary} />}
               </View>
             </TouchableOpacity>
           );
@@ -100,7 +100,7 @@ export const ThemeSelection = memo(function ThemeSelection() {
           { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle },
         ]}
       >
-        <Ionicons name="color-palette-outline" size={16} color={colors.accent} />
+        <AppIcon name="color-palette-outline" size={16} color={colors.accent} />
         <Text style={[styles.noteText, { color: colors.textSecondary }]}>
           Active theme: <Text style={{ color: colors.text, fontWeight: '700' }}>{resolvedScheme === 'dark' ? 'Dark' : 'Light'}</Text>. Applied across UniFiX and the Student ERP portal.
         </Text>

@@ -9,7 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from "@/components/AppIcon";
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Skeleton } from 'moti/skeleton';
@@ -20,7 +20,7 @@ import { useErpTheme } from '@/constants/erpTheme';
 import { useErpScreenGuard } from '@/hooks/useErpScreenGuard';
 import { erpAPI, isErpSessionExpiredError } from '@/services/api';
 import { loadUserCache } from '@/utils/cache';
-import { clearErpLocalState, loadErpResourceCache, saveErpResourceCache } from '@/utils/erpCache';
+import { clearErpLocalState, isErpCacheFresh, loadErpResourceCache, saveErpResourceCache } from '@/utils/erpCache';
 import { clearAllErpAuth } from '@/utils/secureAuth';
 
 type ProfilePayload = {
@@ -75,6 +75,14 @@ export default memo(function ErpProfileScreen() {
     async (isRefresh = false) => {
       if (!isRefresh && !profileRef.current) setLoading(true);
       setError(null);
+      const profileEntry = uid ? loadErpResourceCache<ProfilePayload>(uid, 'profile') : null;
+      // Fresh cache: skip the ERP round-trip. Pull-to-refresh (isRefresh) and
+      // stale/missing cache still hit the upstream, exactly like the dashboard.
+      if (!isRefresh && profileEntry?.data && isErpCacheFresh(profileEntry.savedAt)) {
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
       try {
         const shouldFetchPhoto = isRefresh || !photoRef.current;
         const [res, photoRes] = await Promise.all([
@@ -256,7 +264,7 @@ export default memo(function ErpProfileScreen() {
                         { backgroundColor: palette.accentSoft, borderColor: palette.accentBorder },
                       ]}
                     >
-                      <Ionicons name="person" size={24} color={palette.accent} />
+                      <AppIcon name="person" size={24} color={palette.accent} />
                     </View>
                   )}
                   <View style={styles.identityText}>
@@ -278,7 +286,7 @@ export default memo(function ErpProfileScreen() {
                     },
                   ]}
                 >
-                  <Ionicons name="shield-checkmark-outline" size={16} color={palette.accent} />
+                  <AppIcon name="shield-checkmark-outline" size={16} color={palette.accent} />
                   <Text style={[styles.statusText, { color: palette.accent }]}>
                     Connected to erp.vcet.edu.in (Read-only session)
                   </Text>
@@ -364,7 +372,7 @@ export default memo(function ErpProfileScreen() {
                 onPress={() => setLogoutModal(true)}
                 activeOpacity={0.85}
               >
-                <Ionicons name="log-out-outline" size={18} color={palette.danger} />
+                <AppIcon name="log-out-outline" size={18} color={palette.danger} />
                 <Text style={[styles.disconnectText, { color: palette.danger }]}>
                   Disconnect ERP Account
                 </Text>

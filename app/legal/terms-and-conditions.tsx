@@ -1,9 +1,20 @@
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from "@/components/AppIcon";
 import { router, useLocalSearchParams } from "expo-router";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { useAppTheme } from "@/theme";
+
+const INJECT_SCRIPT = `
+  const style = document.createElement('style');
+  style.textContent = \`
+    .tnc-navbar { display: none !important; }
+    .tnc-footer { display: none !important; }
+    .tnc-container { padding-top: 20px !important; }
+    body { padding-top: 0 !important; margin-top: 0 !important; }
+  \`;
+  document.head.appendChild(style);
+`;
 
 export default function TermsAndConditionsScreen() {
   const { type } = useLocalSearchParams<{ type: string }>();
@@ -17,17 +28,6 @@ export default function TermsAndConditionsScreen() {
       : type === "copyright"
       ? "https://unifix-app.onrender.com/copyright"
       : "https://unifix-app.onrender.com/terms";
-
-  const injectScript = `
-    const style = document.createElement('style');
-    style.textContent = \`
-      .tnc-navbar { display: none !important; }
-      .tnc-footer { display: none !important; }
-      .tnc-container { padding-top: 20px !important; }
-      body { padding-top: 0 !important; margin-top: 0 !important; }
-    \`;
-    document.head.appendChild(style);
-  `;
 
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]}>
@@ -45,7 +45,7 @@ export default function TermsAndConditionsScreen() {
           style={[styles.backBtn, { backgroundColor: colors.surfaceAlt }]}
           onPress={() => (canGoBack ? router.back() : router.replace("/(auth)/login" as any))}
         >
-          <Ionicons name="arrow-back" size={18} color={colors.text} />
+          <AppIcon name="arrow-back" size={18} color={colors.text} />
         </TouchableOpacity>
         <Text style={[styles.topBarBrand, { color: colors.text }]}>UniFiX</Text>
         <View style={{ width: 36 }} />
@@ -56,7 +56,7 @@ export default function TermsAndConditionsScreen() {
         startInLoadingState={true}
         javaScriptEnabled={true}
         domStorageEnabled={true}
-        injectedJavaScript={injectScript}
+        injectedJavaScript={INJECT_SCRIPT}
       />
     </View>
   );

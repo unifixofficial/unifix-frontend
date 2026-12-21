@@ -10,7 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from "@/components/AppIcon";
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Skeleton } from 'moti/skeleton';
@@ -20,7 +20,7 @@ import { getAttendanceTone, useErpTheme } from '@/constants/erpTheme';
 import { useErpScreenGuard } from '@/hooks/useErpScreenGuard';
 import { erpAPI, isErpSessionExpiredError } from '@/services/api';
 import { loadUserCache } from '@/utils/cache';
-import { loadErpResourceCache, saveErpResourceCache } from '@/utils/erpCache';
+import { isErpCacheFresh, loadErpResourceCache, saveErpResourceCache } from '@/utils/erpCache';
 
 type TermItem = {
   termId: string;
@@ -94,7 +94,7 @@ const SubjectCard = memo(function SubjectCard({
 
       {!!subj.facultyName && (
         <View style={styles.metaRow}>
-          <Ionicons name="person-outline" size={14} color={palette.muted} />
+          <AppIcon name="person-outline" size={14} color={palette.muted} />
           <Text style={[styles.metaText, { color: palette.subtext }]} numberOfLines={1}>
             {subj.facultyName}
           </Text>
@@ -111,7 +111,7 @@ const SubjectCard = memo(function SubjectCard({
         </Text>
         <View style={styles.syllabusLink}>
           <Text style={[styles.syllabusLinkText, { color: palette.accent }]}>Syllabus</Text>
-          <Ionicons name="chevron-forward" size={15} color={palette.accent} />
+          <AppIcon name="chevron-forward" size={15} color={palette.accent} />
         </View>
       </View>
     </TouchableOpacity>
@@ -142,7 +142,8 @@ export default memo(function ErpSubjectsScreen() {
   const loadSubjects = useCallback(
     async (termId?: string, isRefresh = false) => {
       const cacheKey = `subjects:${termId || 'current'}`;
-      const cached = uid ? loadErpResourceCache<SubjectsCachedPayload>(uid, cacheKey)?.data : null;
+      const cachedEntry = uid ? loadErpResourceCache<SubjectsCachedPayload>(uid, cacheKey) : null;
+      const cached = cachedEntry?.data ?? null;
       if (cached && !isRefresh) {
         if (cached.terms.length > 0) setTerms(cached.terms);
         setSubjects(cached.subjects);
@@ -152,6 +153,13 @@ export default memo(function ErpSubjectsScreen() {
         setLoading(true);
       }
       setError(null);
+      // Fresh cache: skip the ERP round-trip. Pull-to-refresh (isRefresh) and
+      // stale/missing cache still hit the upstream, exactly like the dashboard.
+      if (!isRefresh && cachedEntry && isErpCacheFresh(cachedEntry.savedAt)) {
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
       try {
         const res = await erpAPI.getSubjects(termId, isRefresh);
         const nextTerms: TermItem[] = res?.terms ?? [];

@@ -1,13 +1,13 @@
 import { uploadPhotoViaBackend } from '@/services/photoUpload';
 import ScreenWrapper from "@/wrappers/ScreenWrapper";
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from "@/components/AppIcon";
 import * as ImagePicker from "expo-image-picker";
-import { useRouter } from "expo-router";
 
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ThemeColors, useAppTheme } from "@/theme";
 import AttachmentPickerModal from "@/components/AttachmentPickerModal";
 import { PosterAvatar } from "@/components/PosterAvatar";
+import { Image as ExpoImage } from "expo-image";
 import {
   ActivityIndicator,
   Animated,
@@ -17,6 +17,7 @@ import {
   Modal,
   PanResponder,
   Platform,
+  FlatList,
   RefreshControl,
   ScrollView,
   StatusBar,
@@ -66,17 +67,6 @@ type ClaimItem = {
   handedAt: any;
 };
 
-type StaffData = {
-  fullName: string;
-  email: string;
-  designation: string;
-  employeeId: string;
-  experience: string;
-  phone?: string;
-  photoUrl?: string;
-  gender?: string;
-  nationalIdCardUrl?: string;
-};
 
 
 function formatDate(ts: any) {
@@ -115,17 +105,17 @@ function ImageViewer({ uri, visible, onClose }: { uri: string; visible: boolean;
   const lastX = useRef(0);
   const lastY = useRef(0);
   const initialDistance = useRef(0);
-  const reset = () => {
+  const reset = useCallback(() => {
     lastScale.current = 1;
     lastX.current = 0;
     lastY.current = 0;
     scale.setValue(1);
     translateX.setValue(0);
     translateY.setValue(0);
-  };
+  }, [scale, translateX, translateY]);
   useEffect(() => {
     if (visible) reset();
-  }, [visible]);
+  }, [visible, reset]);
   const panResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
@@ -161,7 +151,7 @@ function ImageViewer({ uri, visible, onClose }: { uri: string; visible: boolean;
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={iv.overlay}>
         <TouchableOpacity style={iv.closeBtn} onPress={onClose}>
-          <Ionicons name="close" size={20} color="#fff" />
+          <AppIcon name="close" size={20} color="#fff" />
         </TouchableOpacity>
         <Animated.View style={{ transform: [{ scale }, { translateX }, { translateY }] }} {...panResponder.panHandlers}>
           <TouchableOpacity
@@ -187,9 +177,6 @@ export default memo(function StaffFoundScreen({ initialTab }: { initialTab?: "fe
   const insets = useSafeAreaInsets();
   const { colors, resolvedScheme } = useAppTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
-  const router = useRouter();
-  const [staffData, setStaffData] = useState<StaffData | null>(null);
-  const [staffUid, setStaffUid] = useState<string | null>(null);
  const isLoaded = useLoadingStore((s) => s.isLoaded);
   const markLoaded = useLoadingStore((s) => s.markLoaded);
   const [loading, setLoading] = useState(!isLoaded("staffFound"));
@@ -302,19 +289,9 @@ const handlePostFoundPickPhoto = useCallback(() => {
       });
   setShowPostFoundModal(false);
       resetPostFoundForm();
-      if (staffUid) {
-        const { getLostFoundFeedFromDb, getAllClaimsFromDb, syncLostFoundFeed, syncClaims, syncMyLostFoundPosts, getMyLostFoundPostsFromDb } = await import("../../sync/lostFoundSyncManager");
-        const { setMeta } = await import("../../db/metadataDb");
-        await setMeta("lf_feed_hash", "");
-        await Promise.all([syncLostFoundFeed(), syncClaims(), syncMyLostFoundPosts(staffUid)]);
-        const [feed, claims, myPostsData] = await Promise.all([getLostFoundFeedFromDb(), getAllClaimsFromDb(), getMyLostFoundPostsFromDb(staffUid)]);
-        setFeedItems((feed as any[]).sort((a, b) => (b.createdAt?._seconds ?? 0) - (a.createdAt?._seconds ?? 0)));
-        setClaimItems(claims as any);
-        setMyPosts((myPostsData as any[]).sort((a, b) => (b.createdAt?._seconds ?? 0) - (a.createdAt?._seconds ?? 0)));
-      }
     } catch (err: any) { setPostFoundError(err.message || "Failed to post."); }
     finally { setPostFoundSubmitting(false); setPostFoundUploadingPhoto(false); }
-}, [postFoundItemName, postFoundResolvedRoom, postFoundCollectLocation, postFoundPhoto, postFoundCategory, postFoundDescription, postFoundRoomInput, staffUid, resetPostFoundForm]);
+}, [postFoundItemName, postFoundResolvedRoom, postFoundCollectLocation, postFoundPhoto, postFoundCategory, postFoundDescription, postFoundRoomInput, resetPostFoundForm]);
 
   const handleDeletePost = useCallback(async (id: string) => {
     setDeletingId(id);
@@ -324,21 +301,12 @@ const handlePostFoundPickPhoto = useCallback(() => {
       await deleteLostFoundItemById(id);
       setFeedItems((prev) => prev.filter((i) => i.id !== id));
       setMyPosts((prev) => prev.filter((i) => i.id !== id));
-      if (staffUid) {
-        const { getLostFoundFeedFromDb, syncLostFoundFeed, syncMyLostFoundPosts, getMyLostFoundPostsFromDb } = await import("../../sync/lostFoundSyncManager");
-        const { setMeta } = await import("../../db/metadataDb");
-        await setMeta("lf_feed_hash", "");
-        await Promise.all([syncLostFoundFeed(), syncMyLostFoundPosts(staffUid)]);
-        const [feed, myPostsData] = await Promise.all([getLostFoundFeedFromDb(), getMyLostFoundPostsFromDb(staffUid)]);
-        setFeedItems((feed as any[]).sort((a, b) => (b.createdAt?._seconds ?? 0) - (a.createdAt?._seconds ?? 0)));
-        setMyPosts((myPostsData as any[]).sort((a, b) => (b.createdAt?._seconds ?? 0) - (a.createdAt?._seconds ?? 0)));
-      }
     } catch {
       // silently fail
     } finally {
       setDeletingId(null);
     }
-  }, [staffUid]);
+  }, []);
 
   const handleHandover = useCallback(async () => {
     if (!handedToName.trim()) { setHandoverError("Please enter the name."); return; }
@@ -358,42 +326,17 @@ const handlePostFoundPickPhoto = useCallback(() => {
           : i
       ));
       setHandoverItem(null);
-      if (staffUid) {
-        const { getLostFoundFeedFromDb, getAllClaimsFromDb, syncLostFoundFeed, syncClaims, syncMyLostFoundPosts } = await import("../../sync/lostFoundSyncManager");
-        const { setMeta } = await import("../../db/metadataDb");
-        await setMeta("lf_feed_hash", "");
-        await Promise.all([syncLostFoundFeed(), syncClaims(), syncMyLostFoundPosts(staffUid)]);
-       const [feed, claims] = await Promise.all([getLostFoundFeedFromDb(), getAllClaimsFromDb()]);
-        setFeedItems((feed as any[]).sort((a, b) => (b.createdAt?._seconds ?? 0) - (a.createdAt?._seconds ?? 0)));
-        setClaimItems(claims as any);
-      }
     } catch (err: any) { setHandoverError(err.message || "Failed."); }
     finally { setHandoverLoading(false); }
- }, [handedToName, handoverItem, staffUid]);
+ }, [handedToName, handoverItem]);
 
 const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      const { getLostFoundFeedFromDb, getAllClaimsFromDb, syncLostFoundFeed, syncClaims, syncMyLostFoundPosts } = await import("../../sync/lostFoundSyncManager");
-      const { setMeta } = await import("../../db/metadataDb");
-      if (staffUid) {
-        await setMeta("lf_feed_hash", "");
-        await setMeta("lf_claims_hash", "");
-        await Promise.all([
-          syncLostFoundFeed(),
-          syncClaims(),
-          syncMyLostFoundPosts(staffUid),
-        ]);
-     const { getMyLostFoundPostsFromDb: getMyPosts } = await import("../../sync/lostFoundSyncManager");
-        const [feed, claims, myPostsData] = await Promise.all([getLostFoundFeedFromDb(), getAllClaimsFromDb(), getMyPosts(staffUid!)]);
-        setFeedItems((feed as any[]).sort((a, b) => (b.createdAt?._seconds ?? 0) - (a.createdAt?._seconds ?? 0)));
-        setClaimItems(claims as any);
-        setMyPosts((myPostsData as any[]).sort((a, b) => (b.createdAt?._seconds ?? 0) - (a.createdAt?._seconds ?? 0)));
-      }
     } catch {} finally {
       setRefreshing(false);
     }
-  }, [staffUid]);
+  }, []);
 
 useEffect(() => {
     const bootstrap = async () => {
@@ -440,7 +383,7 @@ useEffect(() => {
     bootstrap();
 
 return () => {};
-  }, []);
+  }, [markLoaded]);
   const renderLostFoundCard = useCallback((item: LostItem) => {
     const isHandedOver = item.status === "handed_over";
     return (
@@ -460,29 +403,29 @@ return () => {};
         </View>
         {item.photoUrl ? (
           <TouchableOpacity onPress={() => setImageViewerUri(item.photoUrl!)} activeOpacity={0.9}>
-            <Image source={{ uri: item.photoUrl }} style={s.lfImage} resizeMode="cover" />
+            <ExpoImage source={{ uri: item.photoUrl }} style={s.lfImage} contentFit="cover" cachePolicy="memory-disk" />
           </TouchableOpacity>
         ) : null}
         <View style={s.lfBody}>
           <Text style={s.lfTitle}>{item.itemName}</Text>
           {item.description ? <Text style={s.lfDesc}>{item.description}</Text> : null}
          <View style={s.lfMetaRow}>
-            <Ionicons name="location-outline" size={13} color={colors.textSecondary} />
+            <AppIcon name="location-outline" size={13} color={colors.textSecondary} />
             <Text style={s.lfLocationText}>Room {item.roomNumber}{item.roomLabel ? ` , ${item.roomLabel}` : ""}</Text>
           </View>
           <View style={s.lfMetaRow}>
-            <Ionicons name="time-outline" size={13} color={colors.textSecondary} />
+            <AppIcon name="time-outline" size={13} color={colors.textSecondary} />
             <Text style={s.lfLocationText}>{formatDate(item.createdAt)}</Text>
           </View>
           {item.collectLocation ? (
             <View style={s.lfMetaRow}>
-              <Ionicons name="pin-outline" size={13} color={colors.accent} />
+              <AppIcon name="pin-outline" size={13} color={colors.accent} />
               <Text style={s.lfCollectText}>Collect from: {item.collectLocation}</Text>
             </View>
           ) : null}
          {isHandedOver ? (
             <View style={s.lfHandedBox}>
-              <Ionicons name="checkmark-circle" size={20} color={colors.accent} />
+              <AppIcon name="checkmark-circle" size={20} color={colors.accent} />
               <View style={{ flex: 1 }}>
                 <Text style={s.lfHandedName}>Handed to {item.handedToName}</Text>
                 <Text style={s.lfHandedDate}>{formatDate(item.handedAt)}</Text>
@@ -494,7 +437,7 @@ return () => {};
                 style={[s.lfHandoverBtn, { marginTop: 0 }]}
                 onPress={() => { setHandoverItem(item); setHandedToName(""); setHandoverError(""); }}
               >
-                <Ionicons name="checkmark-circle-outline" size={16} color={colors.textOnAccent} style={{ marginRight: 6 }} />
+                <AppIcon name="checkmark-circle-outline" size={16} color={colors.textOnAccent} style={{ marginRight: 6 }} />
                 <Text style={s.lfHandoverBtnText}>Mark as Handed Over</Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -506,7 +449,7 @@ return () => {};
                   <ActivityIndicator size="small" color={colors.danger} />
                 ) : (
                   <>
-                    <Ionicons name="trash-outline" size={16} color={colors.danger} style={{ marginRight: 6 }} />
+                    <AppIcon name="trash-outline" size={16} color={colors.danger} style={{ marginRight: 6 }} />
                     <Text style={s.lfDeleteBtnText}>Delete Post</Text>
                   </>
                 )}
@@ -516,41 +459,71 @@ return () => {};
         </View>
       </View>
     );
-   }, [lostFoundTab, deletingId, s, colors]);
+   }, [lostFoundTab, deletingId, handleDeletePost, s, colors]);
 
-  return (
-    <ScreenWrapper loading={loading} skeleton="staffFound" roleReady={!!staffUid && !!staffData}>
-      <View style={{ flex: 1, backgroundColor: colors.bg }}>
-        <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.card} />
+  const renderClaimCard = useCallback(
+    (item: ClaimItem) => (
+              <View key={item.id} style={s.lfCard}>
+                <View style={s.lfCardHeader}>
+                  <View style={[s.lfAvatar, { width: 42, height: 42, borderRadius: 12 }]}>
+                    <AppIcon name="checkmark-circle-outline" size={20} color={colors.accent} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.lfTitle}>{item.itemName}</Text>
+                    <Text style={s.lfDesc}>
+                      <Text style={{ color: colors.textMuted }}>Handed by </Text>
+                      <Text style={{ fontWeight: "700", color: colors.text }}>{item.handedByName}</Text>
+                      {item.handedByRole ? <Text style={{ color: colors.textSecondary }}> ({item.handedByRole})</Text> : null}
+                    </Text>
+                    <Text style={s.lfDesc}>
+                      <Text style={{ color: colors.textMuted }}>Collected by </Text>
+                      <Text style={{ fontWeight: "700", color: colors.text }}>{item.handedToName}</Text>
+                    </Text>
+                    {item.roomNumber ? (
+                      <View style={s.lfMetaRow}>
+                        <AppIcon name="location-outline" size={12} color={colors.textSecondary} />
+                        <Text style={s.lfLocationText}>Room {item.roomNumber}{item.roomLabel ? ` , ${item.roomLabel}` : ""}</Text>
+                      </View>
+                    ) : null}
+                    {item.collectLocation ? (
+                      <View style={s.lfMetaRow}>
+                        <AppIcon name="pin-outline" size={12} color={colors.accent} />
+                        <Text style={s.lfCollectText}>Handed at: {item.collectLocation}</Text>
+                      </View>
+                    ) : null}
+                    <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 4 }}>{formatDate(item.handedAt)}</Text>
+                  </View>
+                  {item.photoUrl ? (
+                    <TouchableOpacity onPress={() => setImageViewerUri(item.photoUrl!)} activeOpacity={0.9}>
+                      <ExpoImage source={{ uri: item.photoUrl }} style={{ width: 56, height: 56, borderRadius: 10 }} contentFit="cover" cachePolicy="memory-disk" />
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              </View>
+    ),
+    [s, colors],
+  );
 
-        <View style={s.lfPageHeader}>
-          <View style={{ width: 36 }} />
-          <Text style={s.lfPageTitle}>Lost & Found</Text>
-          <TouchableOpacity style={s.lfPageAddBtn} onPress={() => setShowPostFoundModal(true)}>
-            <Ionicons name="add" size={22} color={colors.textOnAccent} />
-          </TouchableOpacity>
-        </View>
+  const listData = useMemo<any[]>(() => {
+    // While refreshing the skeleton cards replace the list entirely, exactly
+    // as the previous ScrollView implementation did.
+    if (refreshing) return [];
+    if (lostFoundTab === "feed") return feedItems;
+    if (lostFoundTab === "myposts") return myPosts;
+    return claimItems;
+  }, [refreshing, lostFoundTab, feedItems, myPosts, claimItems]);
 
-        <View style={s.lfSegmentRow}>
-          {(["feed", "myposts", "claims"] as const).map((tab) => (
-            <TouchableOpacity
-              key={tab}
-              style={[s.lfSegBtn, lostFoundTab === tab && s.lfSegBtnActive]}
-              onPress={() => setLostFoundTab(tab)}
-            >
-              <Text style={[s.lfSegBtnText, lostFoundTab === tab && s.lfSegBtnTextActive]}>
-                {tab === "feed" ? "All Items" : tab === "myposts" ? "My Posts" : "Claims"}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+  const renderItem = useCallback(
+    ({ item }: { item: any }) =>
+      lostFoundTab === "claims" ? renderClaimCard(item) : renderLostFoundCard(item),
+    [lostFoundTab, renderClaimCard, renderLostFoundCard],
+  );
 
-        <ScrollView
-          contentContainerStyle={[s.lfContainer, { paddingBottom: bottomNavHeight + 20 }]}
-          showsVerticalScrollIndicator={false}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.accent]} tintColor={colors.accent} />}
-        >
-         {refreshing ? (
+  const listEmpty = useMemo(
+    () => (
+      <>
+        {refreshing ? (
+
             <>
      {lostFoundTab === "claims" ? (
                 <>
@@ -594,79 +567,86 @@ return () => {};
                 </>
               )}
             </>
-          ) : lostFoundTab === "feed" && (
-            feedItems.length === 0 ? (
+        ) : lostFoundTab === "feed" ? (
               <View style={s.lfEmptyState}>
-                <View style={s.lfEmptyIconWrap}><Ionicons name="search-outline" size={36} color={colors.accent} /></View>
+                <View style={s.lfEmptyIconWrap}><AppIcon name="search-outline" size={36} color={colors.accent} /></View>
                 <Text style={s.lfEmptyTitle}>No items posted yet</Text>
                 <TouchableOpacity style={s.lfPostBtn} onPress={() => setShowPostFoundModal(true)}>
                   <Text style={s.lfPostBtnText}>Post Found Item</Text>
                 </TouchableOpacity>
               </View>
-            ) : (feedItems.map(renderLostFoundCard))
-          )}
-
-         {!refreshing && lostFoundTab === "myposts" && (
-            myPosts.length === 0 ? (
+        ) : lostFoundTab === "myposts" ? (
               <View style={s.lfEmptyState}>
-                <View style={s.lfEmptyIconWrap}><Ionicons name="cube-outline" size={36} color={colors.accent} /></View>
+                <View style={s.lfEmptyIconWrap}><AppIcon name="cube-outline" size={36} color={colors.accent} /></View>
                 <Text style={s.lfEmptyTitle}>No posts yet</Text>
                 <TouchableOpacity style={s.lfPostBtn} onPress={() => setShowPostFoundModal(true)}>
                   <Text style={s.lfPostBtnText}>Post Found Item</Text>
                 </TouchableOpacity>
               </View>
-            ) : (myPosts.map(renderLostFoundCard))
-          )}
-
-          {!refreshing && lostFoundTab === "claims" && (
-            claimItems.length === 0 ? (
+        ) : (
               <View style={s.lfEmptyState}>
-                <View style={s.lfEmptyIconWrap}><Ionicons name="hand-left-outline" size={36} color={colors.accent} /></View>
+                <View style={s.lfEmptyIconWrap}><AppIcon name="hand-left-outline" size={36} color={colors.accent} /></View>
                 <Text style={s.lfEmptyTitle}>No claims yet</Text>
               </View>
-            ) : (
-              claimItems.map((item) => (
-                <View key={item.id} style={s.lfCard}>
-                  <View style={s.lfCardHeader}>
-                    <View style={[s.lfAvatar, { width: 42, height: 42, borderRadius: 12 }]}>
-                      <Ionicons name="checkmark-circle-outline" size={20} color={colors.accent} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={s.lfTitle}>{item.itemName}</Text>
-                      <Text style={s.lfDesc}>
-                        <Text style={{ color: colors.textMuted }}>Handed by </Text>
-                        <Text style={{ fontWeight: "700", color: colors.text }}>{item.handedByName}</Text>
-                        {item.handedByRole ? <Text style={{ color: colors.textSecondary }}> ({item.handedByRole})</Text> : null}
-                      </Text>
-                      <Text style={s.lfDesc}>
-                        <Text style={{ color: colors.textMuted }}>Collected by </Text>
-                        <Text style={{ fontWeight: "700", color: colors.text }}>{item.handedToName}</Text>
-                      </Text>
-                      {item.roomNumber ? (
-                        <View style={s.lfMetaRow}>
-                          <Ionicons name="location-outline" size={12} color={colors.textSecondary} />
-                          <Text style={s.lfLocationText}>Room {item.roomNumber}{item.roomLabel ? ` , ${item.roomLabel}` : ""}</Text>
-                        </View>
-                      ) : null}
-                      {item.collectLocation ? (
-                        <View style={s.lfMetaRow}>
-                          <Ionicons name="pin-outline" size={12} color={colors.accent} />
-                          <Text style={s.lfCollectText}>Handed at: {item.collectLocation}</Text>
-                        </View>
-                      ) : null}
-                      <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 4 }}>{formatDate(item.handedAt)}</Text>
-                    </View>
-                    {item.photoUrl ? (
-                      <TouchableOpacity onPress={() => setImageViewerUri(item.photoUrl!)} activeOpacity={0.9}>
-                        <Image source={{ uri: item.photoUrl }} style={{ width: 56, height: 56, borderRadius: 10 }} resizeMode="cover" />
-                      </TouchableOpacity>
-                    ) : null}
-                  </View>
-                </View>
-              ))
-            )
-          )}
-        </ScrollView>
+        )}
+      </>
+    ),
+    [refreshing, lostFoundTab, s, colors],
+  );
+
+  return (
+    <ScreenWrapper loading={loading} skeleton="staffFound">
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.card} />
+
+        <View style={s.lfPageHeader}>
+          <View style={{ width: 36 }} />
+          <Text style={s.lfPageTitle}>Lost & Found</Text>
+          <TouchableOpacity style={s.lfPageAddBtn} onPress={() => setShowPostFoundModal(true)}>
+            <AppIcon name="add" size={22} color={colors.textOnAccent} />
+          </TouchableOpacity>
+        </View>
+
+        <View style={s.lfSegmentRow}>
+          {(["feed", "myposts", "claims"] as const).map((tab) => (
+            <TouchableOpacity
+              key={tab}
+              style={[s.lfSegBtn, lostFoundTab === tab && s.lfSegBtnActive]}
+              onPress={() => setLostFoundTab(tab)}
+            >
+              <Text style={[s.lfSegBtnText, lostFoundTab === tab && s.lfSegBtnTextActive]}>
+                {tab === "feed" ? "All Items" : tab === "myposts" ? "My Posts" : "Claims"}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <FlatList
+          style={{ flex: 1 }}
+          contentContainerStyle={{
+            ...s.lfContainer,
+            paddingBottom: bottomNavHeight + 20,
+            flexGrow: 1,
+          }}
+          data={listData}
+          keyExtractor={(item) => item.id}
+          renderItem={renderItem}
+          ListEmptyComponent={listEmpty}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              colors={[colors.accent]}
+              tintColor={colors.accent}
+            />
+          }
+          initialNumToRender={6}
+          maxToRenderPerBatch={8}
+          updateCellsBatchingPeriod={50}
+          windowSize={7}
+          removeClippedSubviews
+          showsVerticalScrollIndicator={false}
+        />
 
         <Modal visible={!!handoverItem} animationType="slide" transparent onRequestClose={() => setHandoverItem(null)}>
           <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={s.sheetOverlay}>
@@ -696,11 +676,11 @@ return () => {};
         </Modal>
 
         <Modal visible={showPostFoundModal} animationType="slide" onRequestClose={() => { setShowPostFoundModal(false); resetPostFoundForm(); }}>
-          <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+          <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
             <View style={{ flex: 1, backgroundColor: colors.bg }}>
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: insets.top + 14, paddingHorizontal: 20, paddingBottom: 14, backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.border }}>
                 <TouchableOpacity onPress={() => { setShowPostFoundModal(false); resetPostFoundForm(); }} style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: colors.surfaceMuted, alignItems: "center", justifyContent: "center" }}>
-                  <Ionicons name="arrow-back" size={18} color={colors.text} />
+                  <AppIcon name="arrow-back" size={18} color={colors.text} />
                 </TouchableOpacity>
                 <Text style={{ fontSize: 16, fontWeight: "800", color: colors.text }}>Post Found Item</Text>
                 <View style={{ width: 36 }} />
@@ -711,7 +691,7 @@ return () => {};
                     <Image source={{ uri: postFoundPhoto.uri }} style={{ width: "100%", height: 220 }} resizeMode="cover" />
                   ) : (
                     <View style={{ padding: 24, alignItems: "center", gap: 8 }}>
-                      <Ionicons name="camera-outline" size={32} color={colors.textMuted} />
+                      <AppIcon name="camera-outline" size={32} color={colors.textMuted} />
                       <Text style={{ fontSize: 14, color: colors.textSecondary, fontWeight: "500" }}>Tap to add photo (optional)</Text>
                     </View>
                   )}
@@ -735,12 +715,12 @@ return () => {};
                 <View style={{ backgroundColor: colors.card, borderRadius: 14, padding: 16, borderWidth: 1.5, borderColor: colors.border }}>
                   <Text style={{ fontSize: 13, fontWeight: "600", color: colors.textSecondary, marginBottom: 8 }}>Where Found (Room Number)</Text>
                   <View style={[{ flexDirection: "row", alignItems: "center", backgroundColor: colors.inputBg, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13, borderWidth: 1.5, borderColor: colors.border }, postFoundResolvedRoom ? { borderColor: colors.accent, backgroundColor: colors.accentSoft } : postFoundRoomError ? { borderColor: colors.danger } : null]}>
-                    <Ionicons name="location-outline" size={16} color={postFoundResolvedRoom ? colors.accent : colors.textMuted} style={{ marginRight: 8 }} />
+                    <AppIcon name="location-outline" size={16} color={postFoundResolvedRoom ? colors.accent : colors.textMuted} style={{ marginRight: 8 }} />
                     <TextInput style={{ flex: 1, fontSize: 15, color: colors.text }} placeholder="e.g. 319, 214" placeholderTextColor={colors.textMuted} value={postFoundRoomInput} onChangeText={handlePostFoundRoomInput} autoCapitalize="characters" maxLength={5} />
                   </View>
                   {postFoundResolvedRoom && (
                     <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: colors.accentSoft, borderRadius: 10, padding: 10, marginTop: 8, borderWidth: 1, borderColor: colors.accentBorder }}>
-                      <Ionicons name="checkmark-circle" size={14} color={colors.accent} style={{ marginRight: 6 }} />
+                      <AppIcon name="checkmark-circle" size={14} color={colors.accent} style={{ marginRight: 6 }} />
                       <Text style={{ fontSize: 13, color: colors.accent, fontWeight: "600" }}>Room {postFoundRoomInput}, {postFoundResolvedRoom.label}</Text>
                     </View>
                   )}

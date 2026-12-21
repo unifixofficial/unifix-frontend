@@ -1,6 +1,6 @@
 import React, { memo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from "@/components/AppIcon";
 import { useAppTheme } from '@/theme';
 import { AttendanceProgress, computeAttendanceRecovery } from './AttendanceProgress';
 import { SemesterSelector, type TermOption } from './SemesterSelector';
@@ -74,7 +74,7 @@ export const AttendanceSummary = memo(function AttendanceSummary({
             {percentage !== null || conducted > 0 ? `${pct.toFixed(2)}%` : '—'}
           </Text>
           <View style={[styles.statusPill, { backgroundColor: toneBg }]}>
-            <Ionicons
+            <AppIcon
               name={rec.tier === 'ok' ? 'checkmark-circle' : 'alert-circle'}
               size={12}
               color={toneColor}
@@ -128,7 +128,7 @@ export const AttendanceSummary = memo(function AttendanceSummary({
         <Text style={[styles.footerBtnText, { color: colors.text }]}>
           View detailed attendance
         </Text>
-        <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
+        <AppIcon name="chevron-forward" size={16} color={colors.textSecondary} />
       </TouchableOpacity>
     </View>
   );

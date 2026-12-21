@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon, type AppIconName } from "@/components/AppIcon";
 import { setAccessToken, setRefreshToken } from '@/utils/secureAuth';
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
@@ -19,7 +19,7 @@ type Role = "student" | "teacher";
 const ROLE_OPTIONS: {
   label: string;
   value: Role;
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: AppIconName;
   description: string;
 }[] = [
   {
@@ -70,7 +70,7 @@ export default function SelectRoleScreen() {
 
       <View style={s.header}>
         <View style={s.logoCircle}>
-          <Ionicons name="people-outline" size={28} color={colors.accent} />
+          <AppIcon name="people-outline" size={28} color={colors.accent} />
         </View>
         <Text style={s.title}>Select Account Type</Text>
         <Text style={s.subtitle}>
@@ -90,7 +90,7 @@ export default function SelectRoleScreen() {
               disabled={loading}
             >
               <View style={[s.optionIconWrap, active && s.optionIconWrapActive]}>
-                <Ionicons
+                <AppIcon
                   name={option.icon}
                   size={32}
                   color={active ? colors.accent : colors.textSecondary}

@@ -11,7 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from "@/components/AppIcon";
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Skeleton } from 'moti/skeleton';
@@ -23,7 +23,7 @@ import { useErpTheme } from '@/constants/erpTheme';
 import { useErpScreenGuard } from '@/hooks/useErpScreenGuard';
 import { erpAPI, isErpSessionExpiredError } from '@/services/api';
 import { loadUserCache } from '@/utils/cache';
-import { loadErpResourceCache, saveErpResourceCache } from '@/utils/erpCache';
+import { isErpCacheFresh, loadErpResourceCache, saveErpResourceCache } from '@/utils/erpCache';
 
 type QuizStatus = 'upcoming' | 'active' | 'completed' | 'expired';
 type TabKey = 'to_attempt' | 'attempted';
@@ -266,19 +266,19 @@ const QuizItemCard = memo(function QuizItemCard({
 
       <View style={styles.quizMetaRow}>
         <View style={styles.metaChip}>
-          <Ionicons name="time-outline" size={13} color={palette.muted} />
+          <AppIcon name="time-outline" size={13} color={palette.muted} />
           <Text style={[styles.metaText, { color: palette.subtext }]}>
             {item.durationMinutes !== null ? `${item.durationMinutes} min` : '—'}
           </Text>
         </View>
         <View style={styles.metaChip}>
-          <Ionicons name="star-outline" size={13} color={palette.muted} />
+          <AppIcon name="star-outline" size={13} color={palette.muted} />
           <Text style={[styles.metaText, { color: palette.subtext }]}>
             Marks: {item.maxMarks !== null ? item.maxMarks : '—'}
           </Text>
         </View>
         <View style={styles.metaChip}>
-          <Ionicons name="checkmark-circle-outline" size={13} color={palette.muted} />
+          <AppIcon name="checkmark-circle-outline" size={13} color={palette.muted} />
           <Text style={[styles.metaText, { color: palette.subtext }]}>
             Pass {item.passingMarks !== null ? `>= ${item.passingMarks}` : '—'}
           </Text>
@@ -286,7 +286,7 @@ const QuizItemCard = memo(function QuizItemCard({
       </View>
 
       <View style={styles.dateRow}>
-        <Ionicons name="calendar-outline" size={13} color={palette.muted} />
+        <AppIcon name="calendar-outline" size={13} color={palette.muted} />
         <Text style={[styles.dateText, { color: palette.muted }]} numberOfLines={1}>
           {formatShortDate(item.startDate)} – {formatShortDate(item.deadline)}
         </Text>
@@ -300,11 +300,11 @@ const QuizItemCard = memo(function QuizItemCard({
           accessibilityRole="button"
           accessibilityLabel={`View result for ${item.title}`}
         >
-          <Ionicons name="stats-chart-outline" size={14} color={palette.accent} />
+          <AppIcon name="stats-chart-outline" size={14} color={palette.accent} />
           <Text style={[styles.actionText, { color: palette.accent }]}>
             View Result
           </Text>
-          <Ionicons name="arrow-forward" size={13} color={palette.accent} />
+          <AppIcon name="arrow-forward" size={13} color={palette.accent} />
         </TouchableOpacity>
       )}
 
@@ -319,7 +319,7 @@ const QuizItemCard = memo(function QuizItemCard({
           accessibilityRole="button"
           accessibilityLabel={`Attempt ${item.title} on VCET ERP`}
         >
-          <Ionicons name="open-outline" size={14} color={palette.accent} />
+          <AppIcon name="open-outline" size={14} color={palette.accent} />
           <Text style={[styles.attemptBtnText, { color: palette.accent }]}>
             Attempt Quiz on VCET ERP
           </Text>
@@ -362,7 +362,7 @@ const SubjectAccordion = memo(function SubjectAccordion({
             {count} {count === 1 ? 'quiz' : 'quizzes'}
           </Text>
         </View>
-        <Ionicons
+        <AppIcon
           name={expanded ? 'chevron-up' : 'chevron-down'}
           size={19}
           color={palette.subtext}
@@ -414,9 +414,8 @@ export default function ErpQuizzesScreen() {
 
   const loadQuizzes = useCallback(
     async (isRefresh = false) => {
-      const cached = !isRefresh
-        ? loadErpResourceCache<QuizzesCachedPayload>(uid, CACHE_KEY)?.data ?? null
-        : null;
+      const cachedEntry = !isRefresh ? loadErpResourceCache<QuizzesCachedPayload>(uid, CACHE_KEY) : null;
+      const cached = cachedEntry?.data ?? null;
       if (cached) {
         setData(cached);
         setSelectedTermId((prev) => {
@@ -428,6 +427,13 @@ export default function ErpQuizzesScreen() {
         setLoading(true);
       }
       setError(null);
+      // Fresh cache: skip the ERP round-trip. Pull-to-refresh (isRefresh) and
+      // stale/missing cache still hit the upstream, exactly like the dashboard.
+      if (!isRefresh && cachedEntry && isErpCacheFresh(cachedEntry.savedAt)) {
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
 
       try {
         const res = await erpAPI.getQuizzes('all', isRefresh);
@@ -551,7 +557,7 @@ export default function ErpQuizzesScreen() {
       {searchOpen && (
         <View style={[styles.searchBarWrap, { backgroundColor: palette.card, borderBottomColor: palette.border }]}>
           <View style={[styles.searchInputWrap, { backgroundColor: palette.inputBg, borderColor: palette.border }]}>
-            <Ionicons name="search-outline" size={16} color={palette.muted} />
+            <AppIcon name="search-outline" size={16} color={palette.muted} />
             <TextInput
               value={searchQuery}
               onChangeText={setSearchQuery}
@@ -564,7 +570,7 @@ export default function ErpQuizzesScreen() {
             />
             {isSearching && (
               <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={8}>
-                <Ionicons name="close-circle" size={16} color={palette.muted} />
+                <AppIcon name="close-circle" size={16} color={palette.muted} />
               </TouchableOpacity>
             )}
           </View>

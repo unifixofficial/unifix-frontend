@@ -1,6 +1,6 @@
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from "@/components/AppIcon";
 import { router, useLocalSearchParams } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme, ThemeColors } from "@/theme";
 import {
@@ -28,6 +28,14 @@ export default function ResetPasswordScreen() {
   const [success, setSuccess] = useState("");
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const confirmPasswordRef = useRef<TextInput>(null);
+  const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+    };
+  }, []);
 
   const handleResetPassword = async () => {
     setError("");
@@ -40,7 +48,8 @@ export default function ResetPasswordScreen() {
     try {
       await authAPI.verifyResetOtp(email, otp, newPassword);
       setSuccess("Password reset successfully!");
-      setTimeout(() => router.replace("/login"), 1500);
+      if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+      redirectTimerRef.current = setTimeout(() => router.replace("/login"), 1500);
     } catch (err: any) {
       setError(err.message || "Password reset failed. Try again.");
     } finally {
@@ -58,16 +67,16 @@ export default function ResetPasswordScreen() {
       <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
       <View style={[s.header, { paddingTop: Math.max(insets.top + 8, 16) }]}>
         <TouchableOpacity onPress={() => router.replace("/login")} style={s.backBtn}>
-          <Ionicons name="arrow-back" size={18} color={colors.text} />
+          <AppIcon name="arrow-back" size={18} color={colors.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>UniFiX</Text>
         <View style={{ width: 36 }} />
       </View>
-      <ScrollView contentContainerStyle={[s.outer, { paddingBottom: Math.max(insets.bottom + 24, 48) }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[s.outer, { paddingBottom: Math.max(insets.bottom + 24, 48) }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
 
         <View style={s.heroSection}>
           <View style={s.iconWrap}>
-            <Ionicons name="lock-open-outline" size={28} color={colors.accent} />
+            <AppIcon name="lock-open-outline" size={28} color={colors.accent} />
           </View>
           <Text style={s.title}>Create New Password</Text>
           <Text style={s.subtitle}>Enter a new password for your account</Text>
@@ -76,7 +85,7 @@ export default function ResetPasswordScreen() {
 
         <Text style={s.label}>New Password</Text>
         <View style={s.inputWrap}>
-          <Ionicons name="lock-closed-outline" size={17} color={colors.textSecondary} style={s.inputIcon} />
+          <AppIcon name="lock-closed-outline" size={17} color={colors.textSecondary} style={s.inputIcon} />
           <TextInput
             style={s.input}
             placeholder="Enter new password"
@@ -85,17 +94,20 @@ export default function ResetPasswordScreen() {
             value={newPassword}
             onChangeText={setNewPassword}
             secureTextEntry={!showNew}
+            returnKeyType="next"
+            onSubmitEditing={() => confirmPasswordRef.current?.focus()}
             editable={!loading}
           />
           <TouchableOpacity onPress={() => setShowNew(!showNew)} style={s.eyeBtn}>
-            <Ionicons name={showNew ? "eye-off-outline" : "eye-outline"} size={18} color={colors.textSecondary} />
+            <AppIcon name={showNew ? "eye-off-outline" : "eye-outline"} size={18} color={colors.textSecondary} />
           </TouchableOpacity>
         </View>
 
         <Text style={s.label}>Confirm Password</Text>
         <View style={s.inputWrap}>
-          <Ionicons name="lock-closed-outline" size={17} color={colors.textSecondary} style={s.inputIcon} />
+          <AppIcon name="lock-closed-outline" size={17} color={colors.textSecondary} style={s.inputIcon} />
           <TextInput
+            ref={confirmPasswordRef}
             style={s.input}
             placeholder="Confirm new password"
             placeholderTextColor={colors.inputPlaceholder}
@@ -103,17 +115,19 @@ export default function ResetPasswordScreen() {
             value={confirmPassword}
             onChangeText={setConfirmPassword}
             secureTextEntry={!showConfirm}
+            returnKeyType="done"
+            onSubmitEditing={handleResetPassword}
             editable={!loading}
           />
           <TouchableOpacity onPress={() => setShowConfirm(!showConfirm)} style={s.eyeBtn}>
-            <Ionicons name={showConfirm ? "eye-off-outline" : "eye-outline"} size={18} color={colors.textSecondary} />
+            <AppIcon name={showConfirm ? "eye-off-outline" : "eye-outline"} size={18} color={colors.textSecondary} />
           </TouchableOpacity>
         </View>
 
         <View style={s.rulesBox}>
           {rules.map((r) => (
             <View key={r.label} style={s.ruleRow}>
-              <Ionicons name={r.ok ? "checkmark-circle" : "ellipse-outline"} size={14} color={r.ok ? colors.accent : colors.textSecondary} />
+              <AppIcon name={r.ok ? "checkmark-circle" : "ellipse-outline"} size={14} color={r.ok ? colors.accent : colors.textSecondary} />
               <Text style={[s.ruleText, { color: r.ok ? colors.accent : colors.textSecondary }]}>{r.label}</Text>
             </View>
           ))}
@@ -121,14 +135,14 @@ export default function ResetPasswordScreen() {
 
         {error ? (
           <View style={s.errorBox}>
-            <Ionicons name="alert-circle-outline" size={15} color={colors.danger} style={{ marginRight: 6 }} />
+            <AppIcon name="alert-circle-outline" size={15} color={colors.danger} style={{ marginRight: 6 }} />
             <Text style={s.errorText}>{error}</Text>
           </View>
         ) : null}
 
         {success ? (
           <View style={s.successBox}>
-            <Ionicons name="checkmark-circle-outline" size={15} color={colors.accent} style={{ marginRight: 6 }} />
+            <AppIcon name="checkmark-circle-outline" size={15} color={colors.accent} style={{ marginRight: 6 }} />
             <Text style={s.successText}>{success}</Text>
           </View>
         ) : null}
@@ -145,7 +159,7 @@ export default function ResetPasswordScreen() {
         </TouchableOpacity>
 
         <TouchableOpacity style={s.backRow} onPress={() => router.replace("/login")}>
-          <Ionicons name="arrow-back-outline" size={13} color={colors.textSecondary} style={{ marginRight: 4 }} />
+          <AppIcon name="arrow-back-outline" size={13} color={colors.textSecondary} style={{ marginRight: 4 }} />
           <Text style={s.backText}>Back to login</Text>
         </TouchableOpacity>
       </ScrollView>

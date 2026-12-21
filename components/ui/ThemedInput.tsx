@@ -8,12 +8,12 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon, type AppIconName } from "@/components/AppIcon";
 import { useAppTheme } from '@/theme';
 
 export interface ThemedInputProps extends TextInputProps {
   label?: string;
-  icon?: keyof typeof Ionicons.glyphMap;
+  icon?: AppIconName;
   rightElement?: React.ReactNode;
   containerStyle?: StyleProp<ViewStyle>;
   errorText?: string;
@@ -44,7 +44,7 @@ export const ThemedInput = memo(function ThemedInput({
         ]}
       >
         {!!icon && (
-          <Ionicons name={icon} size={18} color={colors.muted} style={styles.leftIcon} />
+          <AppIcon name={icon} size={18} color={colors.muted} style={styles.leftIcon} />
         )}
         <TextInput
           placeholderTextColor={colors.inputPlaceholder}

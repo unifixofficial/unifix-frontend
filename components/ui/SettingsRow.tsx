@@ -1,10 +1,10 @@
 import React, { memo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon, type AppIconName } from "@/components/AppIcon";
 import { useAppTheme } from '@/theme';
 
 export interface SettingsRowProps {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: AppIconName;
   iconColor?: string;
   label: string;
   subtitle?: string;
@@ -45,7 +45,7 @@ export const SettingsRow = memo(function SettingsRow({
           { backgroundColor: danger ? colors.dangerSoft : `${tint}18` },
         ]}
       >
-        <Ionicons name={icon} size={18} color={tint} />
+        <AppIcon name={icon} size={18} color={tint} />
       </View>
       <View style={styles.copy}>
         <Text
@@ -67,7 +67,7 @@ export const SettingsRow = memo(function SettingsRow({
               {valueText}
             </Text>
           )}
-          {onPress && <Ionicons name="chevron-forward" size={16} color={colors.muted} />}
+          {onPress && <AppIcon name="chevron-forward" size={16} color={colors.muted} />}
         </View>
       )}
     </TouchableOpacity>

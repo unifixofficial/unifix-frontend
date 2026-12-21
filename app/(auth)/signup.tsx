@@ -1,6 +1,6 @@
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon, type AppIconName } from "@/components/AppIcon";
 import { router } from "expo-router";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme, ThemeColors } from "@/theme";
 import {
@@ -22,7 +22,7 @@ type Role = "student" | "teacher" | "staff";
 const ROLE_OPTIONS: {
   label: string;
   value: Role;
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: AppIconName;
 }[] = [
   { label: "Student", value: "student", icon: "school-outline" },
   { label: "Teacher", value: "teacher", icon: "person-outline" },
@@ -43,6 +43,9 @@ export default function SignupScreen() {
   const [showPass, setShowPass] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
+  const emailRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInput>(null);
+  const confirmPasswordRef = useRef<TextInput>(null);
 
   const validateEmail = (emailVal: string, selectedRole: Role): boolean => {
     if (selectedRole === "student" || selectedRole === "teacher") {
@@ -107,7 +110,7 @@ export default function SignupScreen() {
           onPress={() => router.replace("/login")}
           style={s.backBtn}
         >
-          <Ionicons name="arrow-back" size={18} color={colors.text} />
+          <AppIcon name="arrow-back" size={18} color={colors.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>UniFiX</Text>
         <View style={{ width: 36 }} />
@@ -124,7 +127,7 @@ export default function SignupScreen() {
         </View>
         <Text style={s.label}>Full Name</Text>
         <View style={s.inputWrap}>
-          <Ionicons
+          <AppIcon
             name="person-outline"
             size={18}
             color={colors.textSecondary}
@@ -138,18 +141,21 @@ export default function SignupScreen() {
             value={name}
             onChangeText={setName}
             autoCapitalize="words"
+            returnKeyType="next"
+            onSubmitEditing={() => emailRef.current?.focus()}
             editable={!loading}
           />
         </View>
         <Text style={s.label}>College Email</Text>
         <View style={s.inputWrap}>
-          <Ionicons
+          <AppIcon
             name="mail-outline"
             size={18}
             color={colors.textSecondary}
             style={s.inputIcon}
           />
           <TextInput
+            ref={emailRef}
             style={s.input}
             placeholder="email@vcet.edu.in"
             placeholderTextColor={colors.inputPlaceholder}
@@ -158,6 +164,8 @@ export default function SignupScreen() {
             onChangeText={setEmail}
             keyboardType="email-address"
             autoCapitalize="none"
+            returnKeyType="next"
+            onSubmitEditing={() => passwordRef.current?.focus()}
             editable={!loading}
           />
         </View>
@@ -173,7 +181,7 @@ export default function SignupScreen() {
                 disabled={loading}
                 activeOpacity={0.85}
               >
-                <Ionicons
+                <AppIcon
                   name={r.icon}
                   size={28}
                   color={active ? colors.accent : colors.textSecondary}
@@ -187,7 +195,7 @@ export default function SignupScreen() {
         </View>
         {role ? (
           <View style={s.infoBox}>
-            <Ionicons
+            <AppIcon
               name="information-circle-outline"
               size={16}
               color={colors.accent}
@@ -204,13 +212,14 @@ export default function SignupScreen() {
         ) : null}
         <Text style={s.label}>Password</Text>
         <View style={s.inputWrap}>
-          <Ionicons
+          <AppIcon
             name="lock-closed-outline"
             size={18}
             color={colors.textSecondary}
             style={s.inputIcon}
           />
           <TextInput
+            ref={passwordRef}
             style={s.input}
             placeholder="••••••••"
             placeholderTextColor={colors.inputPlaceholder}
@@ -218,13 +227,15 @@ export default function SignupScreen() {
             value={password}
             onChangeText={setPassword}
             secureTextEntry={!showPass}
+            returnKeyType="next"
+            onSubmitEditing={() => confirmPasswordRef.current?.focus()}
             editable={!loading}
           />
           <TouchableOpacity
             onPress={() => setShowPass(!showPass)}
             style={s.eyeBtn}
           >
-            <Ionicons
+            <AppIcon
               name={showPass ? "eye-off-outline" : "eye-outline"}
               size={18}
               color={colors.textSecondary}
@@ -233,13 +244,14 @@ export default function SignupScreen() {
         </View>
         <Text style={s.label}>Confirm Password</Text>
         <View style={s.inputWrap}>
-          <Ionicons
+          <AppIcon
             name="lock-closed-outline"
             size={18}
             color={colors.textSecondary}
             style={s.inputIcon}
           />
           <TextInput
+            ref={confirmPasswordRef}
             style={s.input}
             placeholder="••••••••"
             placeholderTextColor={colors.inputPlaceholder}
@@ -247,13 +259,15 @@ export default function SignupScreen() {
             value={confirmPassword}
             onChangeText={setConfirmPassword}
             secureTextEntry={!showConfirm}
+            returnKeyType="done"
+            onSubmitEditing={handleSignup}
             editable={!loading}
           />
           <TouchableOpacity
             onPress={() => setShowConfirm(!showConfirm)}
             style={s.eyeBtn}
           >
-            <Ionicons
+            <AppIcon
               name={showConfirm ? "eye-off-outline" : "eye-outline"}
               size={18}
               color={colors.textSecondary}
@@ -268,7 +282,7 @@ export default function SignupScreen() {
         >
           <View style={[s.checkbox, agreedToTerms && s.checkboxChecked]}>
             {agreedToTerms && (
-              <Ionicons name="checkmark" size={13} color={colors.onPrimary} />
+              <AppIcon name="checkmark" size={13} color={colors.onPrimary} />
             )}
           </View>
           <Text style={s.termsText}>
@@ -351,7 +365,6 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  backIcon: { fontSize: 18, fontWeight: "700", color: c.text },
   headerTitle: { fontSize: 16, fontWeight: "700", color: c.text },
   titleSection: { paddingTop: 12, paddingBottom: 20 },
   title: {

@@ -1,15 +1,10 @@
-import { Ionicons } from "@expo/vector-icons"
+import { AppIcon } from "@/components/AppIcon";
+import { Image as ExpoImage } from "expo-image";
 import { useRouter } from "expo-router"
 import { useEffect, useMemo, useState } from "react"
 import { ActivityIndicator, FlatList, Image, Modal, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native"
 import { ThemeColors, useAppTheme } from "@/theme"
-import { getValidAccessToken } from "@/utils/secureAuth"
-
-async function getToken() {
-const token = await getValidAccessToken()
-  if (!token) throw new Error("Not authenticated")
-  return token
-}
+import { apiGet, apiPost } from "@/services/api"
 
 export default function MaintenanceScreen() {
   const { colors, resolvedScheme } = useAppTheme()
@@ -38,11 +33,7 @@ const [rejectReason, setRejectReason] = useState("")
   async function fetchStaff(silent = false) {
     try {
       if (!silent) setLoading(true)
-      const token = await getToken()
-      const res = await fetch(`${process.env.EXPO_PUBLIC_BASE_URL}/admin/all-staff?_=${Date.now()}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      const data = await res.json()
+      const data = await apiGet(`/admin/all-staff?_=${Date.now()}`)
       setStaff(data.staff ?? [])
     } catch {}
     finally { setLoading(false) }
@@ -51,15 +42,10 @@ const [rejectReason, setRejectReason] = useState("")
 async function handleAction(uid: string, action: "approve" | "reject", rejectionMessage?: string) {
     try {
       setActionLoading(uid)
-      const token = await getToken()
       const endpoint = action === "approve" ? "/admin/approve-staff" : "/admin/reject-staff"
       const body: any = { uid }
       if (action === "reject") body.rejectionMessage = rejectionMessage?.trim() || "Rejected by admin."
-      await fetch(`${process.env.EXPO_PUBLIC_BASE_URL}${endpoint}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify(body),
-      })
+      await apiPost(endpoint, body)
       await fetchStaff(true)
     } catch {}
     finally { setActionLoading(null) }
@@ -118,7 +104,7 @@ return (
       <Modal visible={!!zoomImage} transparent animationType="fade" onRequestClose={() => setZoomImage(null)}>
         <View style={s.zoomOverlay}>
           <TouchableOpacity style={s.zoomClose} onPress={() => setZoomImage(null)}>
-            <Ionicons name="close" size={28} color="#fff" />
+            <AppIcon name="close" size={28} color="#fff" />
           </TouchableOpacity>
           <ScrollView
             maximumZoomScale={5}
@@ -133,7 +119,7 @@ return (
       <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
-          <Ionicons name="arrow-back" size={22} color={colors.text} />
+          <AppIcon name="arrow-back" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={s.title}>Maintenance Staff</Text>
       </View>
@@ -159,7 +145,7 @@ return (
           keyExtractor={i => i.id}
           contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await fetchStaff(true); setRefreshing(false) }} colors={[colors.accent]} tintColor={colors.accent} />}
-          ListEmptyComponent={<View style={s.empty}><Ionicons name="people-outline" size={40} color={colors.textMuted} /><Text style={s.emptyText}>No {tab} staff</Text></View>}
+          ListEmptyComponent={<View style={s.empty}><AppIcon name="people-outline" size={40} color={colors.textMuted} /><Text style={s.emptyText}>No {tab} staff</Text></View>}
           renderItem={({ item }) => (
             <View style={s.card}>
               <View style={s.cardRow}>
@@ -182,12 +168,13 @@ return (
         onPress={() => setZoomImage(item.idCardUrl ?? `data:image/jpeg;base64,${item.idCardBase64}`)}
       >
         <Text style={s.imageLabel}>🪪 ID Card</Text>
-        <Image
+        <ExpoImage
           source={{ uri: item.idCardUrl ?? `data:image/jpeg;base64,${item.idCardBase64}` }}
           style={s.docImage}
-          resizeMode="cover"
+          contentFit="cover"
+          cachePolicy="memory-disk"
         />
-        <View style={s.tapHint}><Ionicons name="expand-outline" size={12} color="#fff" /><Text style={s.tapHintText}>Tap to zoom</Text></View>
+        <View style={s.tapHint}><AppIcon name="expand-outline" size={12} color="#fff" /><Text style={s.tapHintText}>Tap to zoom</Text></View>
       </TouchableOpacity>
     )}
     {(item.certificateUrl || item.certificateBase64) && (
@@ -197,12 +184,13 @@ return (
         onPress={() => setZoomImage(item.certificateUrl ?? `data:image/jpeg;base64,${item.certificateBase64}`)}
       >
         <Text style={s.imageLabel}>📄 Certificate</Text>
-        <Image
+        <ExpoImage
           source={{ uri: item.certificateUrl ?? `data:image/jpeg;base64,${item.certificateBase64}` }}
           style={s.docImage}
-          resizeMode="cover"
+          contentFit="cover"
+          cachePolicy="memory-disk"
         />
-        <View style={s.tapHint}><Ionicons name="expand-outline" size={12} color="#fff" /><Text style={s.tapHintText}>Tap to zoom</Text></View>
+        <View style={s.tapHint}><AppIcon name="expand-outline" size={12} color="#fff" /><Text style={s.tapHintText}>Tap to zoom</Text></View>
       </TouchableOpacity>
     )}
   </View>

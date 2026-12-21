@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons"
+import { AppIcon } from "@/components/AppIcon";
 import { useEffect, useRef } from "react"
 import { Animated, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native"
 import { useAppTheme } from "@/theme"
@@ -31,7 +31,7 @@ export default function CallConfirmationModal({ visible, name, phone, onCancel, 
         Animated.timing(cardOpacity, { toValue: 0, duration: 150, useNativeDriver: true }),
       ]).start()
     }
-  }, [visible])
+  }, [visible, backdropOpacity, cardOpacity, scale])
 
   return (
     <Modal
@@ -51,7 +51,7 @@ export default function CallConfirmationModal({ visible, name, phone, onCancel, 
         <Animated.View style={[styles.card, { opacity: cardOpacity, transform: [{ scale }], backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}>
           <View style={styles.iconWrap}>
             <View style={[styles.iconCircle, { backgroundColor: colors.accentSoft }]}>
-              <Ionicons name="call" size={28} color={colors.accent} />
+              <AppIcon name="call" size={28} color={colors.accent} />
             </View>
           </View>
 
@@ -60,7 +60,7 @@ export default function CallConfirmationModal({ visible, name, phone, onCancel, 
           {name ? <Text style={[styles.name, { color: colors.text }]}>{name}</Text> : null}
 
           <View style={styles.phoneRow}>
-            <Ionicons name="phone-portrait-outline" size={14} color={colors.textSecondary} />
+            <AppIcon name="phone-portrait-outline" size={14} color={colors.textSecondary} />
             <Text style={[styles.phone, { color: colors.textSecondary }]}>{phone}</Text>
           </View>
 
@@ -88,7 +88,7 @@ export default function CallConfirmationModal({ visible, name, phone, onCancel, 
               accessibilityLabel="Call"
               accessibilityRole="button"
             >
-              <Ionicons name="call-outline" size={15} color={colors.primary} />
+              <AppIcon name="call-outline" size={15} color={colors.primary} />
               <Text style={[styles.callText, { color: colors.primary }]}>Call</Text>
             </TouchableOpacity>
           </View>

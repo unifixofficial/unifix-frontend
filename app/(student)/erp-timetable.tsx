@@ -9,7 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from "@/components/AppIcon";
 import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Skeleton } from 'moti/skeleton';
@@ -24,11 +24,12 @@ import {
   MONTH_NAMES,
   parseBoundaryMonth,
   parseDateKey,
+  parseFlexibleDate,
   toDateKey,
   WEEKDAYS,
 } from '@/utils/calendarGrid';
 import { loadUserCache } from '@/utils/cache';
-import { loadErpResourceCache, saveErpResourceCache } from '@/utils/erpCache';
+import { isErpCacheFresh, loadErpResourceCache, saveErpResourceCache } from '@/utils/erpCache';
 
 type TimetableTerm = {
   termId: string;
@@ -94,6 +95,29 @@ function getTodayInIST() {
   };
 }
 
+function parseTermDateInIST(
+  raw?: string | null
+): { year: number; month: number; day: number } | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (
+    /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ||
+    /^[A-Za-z]{3}[a-z]*\s+\d{1,2},\s*\d{4}$/.test(trimmed)
+  ) {
+    return parseFlexibleDate(trimmed);
+  }
+  const parsedMs = Date.parse(trimmed);
+  if (!Number.isNaN(parsedMs)) {
+    const ist = new Date(parsedMs + 330 * 60 * 1000);
+    return {
+      year: ist.getUTCFullYear(),
+      month: ist.getUTCMonth(),
+      day: ist.getUTCDate(),
+    };
+  }
+  return parseFlexibleDate(trimmed);
+}
+
 export default memo(function ErpTimetableScreen() {
   const insets = useSafeAreaInsets();
   const palette = useErpTheme();
@@ -111,16 +135,7 @@ export default memo(function ErpTimetableScreen() {
   const [viewYear, setViewYear] = useState(today.year);
   const [viewMonth, setViewMonth] = useState(today.month);
   const [selectedDateKey, setSelectedDateKey] = useState<string>(today.key);
-
-  useFocusEffect(
-    useCallback(() => {
-      const nextToday = getTodayInIST();
-      setToday(nextToday);
-      setViewYear(nextToday.year);
-      setViewMonth(nextToday.month);
-      setSelectedDateKey(nextToday.key);
-    }, [])
-  );
+  const activeRequestRef = useRef(0);
 
   const [loading, setLoading] = useState(() => !data);
   const [refreshing, setRefreshing] = useState(false);
@@ -128,28 +143,55 @@ export default memo(function ErpTimetableScreen() {
 
   const loadData = useCallback(
     async (termId?: string, isRefresh = false) => {
-      if (!isRefresh && !dataRef.current) setLoading(true);
+      const requestId = ++activeRequestRef.current;
+      const cacheKey = `timetable_v2:${termId || 'active'}`;
+      const timetableEntry = uid
+        ? loadErpResourceCache<TimetablePayload>(uid, cacheKey)
+        : null;
+      const cached = !isRefresh ? timetableEntry?.data ?? null : null;
+
+      if (cached) {
+        setData(cached);
+        dataRef.current = cached;
+      } else if (!isRefresh && !dataRef.current) {
+        setLoading(true);
+      }
       setError(null);
+
+      // Fresh cache: skip the ERP round-trip. Pull-to-refresh (isRefresh) and
+      // stale/missing cache still hit the upstream, exactly like the dashboard.
+      if (!isRefresh && timetableEntry?.data && isErpCacheFresh(timetableEntry.savedAt)) {
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
       try {
         const res = await erpAPI.getTimetable({ termId, refresh: isRefresh });
         const next: TimetablePayload | null = res?.timetable ?? null;
+        if (next && uid) {
+          saveErpResourceCache(uid, cacheKey, next);
+        }
+        if (requestId !== activeRequestRef.current) return;
         if (next) {
           setData(next);
-          if (uid) {
-            saveErpResourceCache(uid, `timetable_v2:${termId || 'active'}`, next);
-          }
+          dataRef.current = next;
         }
       } catch (err: any) {
+        if (requestId !== activeRequestRef.current) return;
         if (isErpSessionExpiredError(err)) {
           await handleErpSessionExpired(
             err?.code === 'ERP_CREDENTIALS_CHANGED' ? 'credentials_changed' : undefined
           );
           return;
         }
-        setError(err?.message || 'Unable to load timetable from VCET ERP.');
+        if (!cached) {
+          setError(err?.message || 'Unable to load timetable from VCET ERP.');
+        }
       } finally {
-        setLoading(false);
-        setRefreshing(false);
+        if (requestId === activeRequestRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     },
     [handleErpSessionExpired, uid]
@@ -168,6 +210,21 @@ export default memo(function ErpTimetableScreen() {
     const id = selectedTermId || data?.termId;
     return data?.terms.find((t) => t.termId === id) ?? null;
   }, [data?.termId, data?.terms, selectedTermId]);
+
+  const activeTermRef = useRef<TimetableTerm | null>(null);
+  activeTermRef.current = activeTerm;
+
+  useFocusEffect(
+    useCallback(() => {
+      const nextToday = getTodayInIST();
+      setToday(nextToday);
+      if (!activeTermRef.current || activeTermRef.current.isCurrent) {
+        setViewYear(nextToday.year);
+        setViewMonth(nextToday.month);
+        setSelectedDateKey(nextToday.key);
+      }
+    }, [])
+  );
 
   const minMonth = useMemo(
     () => parseBoundaryMonth(activeTerm?.teachingStartDate || data?.startDate),
@@ -192,13 +249,39 @@ export default memo(function ErpTimetableScreen() {
     setSelectedDateKey(toDateKey(nextYear, nextMonth, 1));
   };
 
-  const jumpToToday = () => {
+  const jumpToToday = useCallback(() => {
     const nextToday = getTodayInIST();
     setToday(nextToday);
     setViewYear(nextToday.year);
     setViewMonth(nextToday.month);
     setSelectedDateKey(nextToday.key);
-  };
+  }, []);
+
+  const handleSelectTerm = useCallback(
+    (term: TimetableTerm) => {
+      setSelectedTermId(term.termId);
+      if (term.isCurrent) {
+        jumpToToday();
+        return;
+      }
+      const endFull =
+        parseTermDateInIST(term.teachingEndDate) || parseTermDateInIST(term.teachingStartDate);
+      if (endFull) {
+        setViewYear(endFull.year);
+        setViewMonth(endFull.month);
+        setSelectedDateKey(toDateKey(endFull.year, endFull.month, endFull.day));
+        return;
+      }
+      const boundary = parseBoundaryMonth(term.teachingEndDate || term.teachingStartDate);
+      if (boundary) {
+        const lastDay = new Date(boundary.year, boundary.month + 1, 0).getDate();
+        setViewYear(boundary.year);
+        setViewMonth(boundary.month);
+        setSelectedDateKey(toDateKey(boundary.year, boundary.month, lastDay));
+      }
+    },
+    [jumpToToday]
+  );
 
   const cells = useMemo(() => buildMonthCells(viewYear, viewMonth), [viewYear, viewMonth]);
 
@@ -236,7 +319,7 @@ export default memo(function ErpTimetableScreen() {
   const activeTermId = selectedTermId || data?.termId;
 
   return (
-    <View style={[styles.root, { backgroundColor: palette.bg, paddingTop: insets.top }]}>
+    <View style={[styles.root, { backgroundColor: palette.bg }]}>
       <StatusBar barStyle={palette.isDark ? 'light-content' : 'dark-content'} />
       <ErpHeader
         title="Timetable"
@@ -282,7 +365,7 @@ export default memo(function ErpTimetableScreen() {
                 return (
                   <TouchableOpacity
                     key={term.termId}
-                    onPress={() => setSelectedTermId(term.termId)}
+                    onPress={() => handleSelectTerm(term)}
                     style={[
                       styles.chip,
                       {
@@ -321,7 +404,7 @@ export default memo(function ErpTimetableScreen() {
                 style={[styles.navBtn, !canGoPrev && styles.navBtnDisabled]}
                 accessibilityLabel="Previous month"
               >
-                <Ionicons
+                <AppIcon
                   name="chevron-back"
                   size={20}
                   color={canGoPrev ? palette.text : palette.textTertiary}
@@ -348,7 +431,7 @@ export default memo(function ErpTimetableScreen() {
                   style={[styles.navBtn, !canGoNext && styles.navBtnDisabled]}
                   accessibilityLabel="Next month"
                 >
-                  <Ionicons
+                  <AppIcon
                     name="chevron-forward"
                     size={20}
                     color={canGoNext ? palette.text : palette.textTertiary}
@@ -456,7 +539,7 @@ export default memo(function ErpTimetableScreen() {
 
             {selectedLectures.length === 0 ? (
               <View style={styles.emptyDayWrap}>
-                <Ionicons name="calendar-clear-outline" size={24} color={palette.textTertiary} />
+                <AppIcon name="calendar-clear-outline" size={24} color={palette.textTertiary} />
                 <Text style={[styles.emptyDayTitle, { color: palette.text }]}>
                   {selectedDateKey === today.key
                     ? 'No lectures scheduled for today.'
@@ -495,7 +578,7 @@ export default memo(function ErpTimetableScreen() {
                     </View>
 
                     <View style={styles.metaRow}>
-                      <Ionicons name="time-outline" size={14} color={palette.accent} />
+                      <AppIcon name="time-outline" size={14} color={palette.accent} />
                       <Text style={[styles.metaText, { color: palette.text }]}>
                         {[lec.startTime, lec.endTime].filter(Boolean).join(' – ') || 'Time TBA'}
                       </Text>
@@ -503,7 +586,7 @@ export default memo(function ErpTimetableScreen() {
 
                     {!!lec.facultyName && (
                       <View style={styles.metaRow}>
-                        <Ionicons name="person-outline" size={14} color={palette.textSecondary} />
+                        <AppIcon name="person-outline" size={14} color={palette.textSecondary} />
                         <Text style={[styles.metaText, { color: palette.textSecondary }]}>
                           {lec.facultyName}
                         </Text>
@@ -512,7 +595,7 @@ export default memo(function ErpTimetableScreen() {
 
                     {!!lec.classRoom && (
                       <View style={styles.metaRow}>
-                        <Ionicons name="location-outline" size={14} color={palette.textSecondary} />
+                        <AppIcon name="location-outline" size={14} color={palette.textSecondary} />
                         <Text style={[styles.metaText, { color: palette.textSecondary }]}>
                           {lec.classRoom}
                         </Text>
@@ -536,7 +619,7 @@ export default memo(function ErpTimetableScreen() {
                         onPress={() => Linking.openURL(lec.meetingLink).catch(() => {})}
                         style={[styles.linkPill, { backgroundColor: palette.accentSoft }]}
                       >
-                        <Ionicons name="videocam-outline" size={14} color={palette.accent} />
+                        <AppIcon name="videocam-outline" size={14} color={palette.accent} />
                         <Text style={[styles.linkPillText, { color: palette.accent }]}>
                           Online Lecture Link
                         </Text>

@@ -1,27 +1,18 @@
 import { clearUserCache, loadUserCache } from "@/utils/cache";
 import { clearAuthTokens, getAccessToken } from "@/utils/secureAuth";
 import { router } from "expo-router";
-import { useEffect, useRef, useState } from "react";
-import { Animated, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef } from "react";
+import { StyleSheet, Text, View } from "react-native";
 import { authAPI } from "../services/api";
 import { useAppTheme } from "@/theme";
 import { UniFiXLogo } from "@/components/ui/UniFiXLogo";
 
 function UnifixSplash() {
   const { colors } = useAppTheme();
-  const opacity = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.timing(opacity, {
-      toValue: 1,
-      duration: 180,
-      useNativeDriver: true,
-    }).start();
-  }, []);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
-      <Animated.View
+      <View
         style={[
           styles.logoWrap,
           colors.isDark && {
@@ -31,24 +22,29 @@ function UnifixSplash() {
             borderWidth: 1,
             borderColor: colors.border,
           },
-          { opacity },
         ]}
       >
         <UniFiXLogo size={164} variant="splash" />
-      </Animated.View>
+      </View>
       <View style={styles.footer}>
-        <Animated.Text style={[styles.from, { color: colors.textMuted, opacity }]}>from</Animated.Text>
-        <Animated.Text style={[styles.name, { color: colors.accent, opacity }]}>VCET</Animated.Text>
+        <Text style={[styles.from, { color: colors.textMuted }]}>from</Text>
+        <Text style={[styles.name, { color: colors.accent }]}>VCET</Text>
       </View>
     </View>
   );
 }
 
 export default function Index() {
-  const [ready, setReady] = useState(false);
   const navigatedRef = useRef(false);
 
   useEffect(() => {
+    let active = true;
+    const replaceOnce = (path: string) => {
+      if (!active || navigatedRef.current) return;
+      navigatedRef.current = true;
+      router.replace(path as any);
+    };
+
     const resolve = async () => {
       try {
         const cachedUser = loadUserCache();
@@ -57,13 +53,13 @@ export default function Index() {
 
         if (!accessToken) {
           clearUserCache();
-          router.replace("/(auth)/login" as any);
+          replaceOnce("/(auth)/login");
           return;
         }
 
         if (cachedUser?.uid && cachedUser?.role && cachedUser?.profileCompleted !== false) {
           const { role, verificationStatus } = cachedUser;
-          navigateByRole(role, verificationStatus);
+          navigateByRole(role, verificationStatus, replaceOnce);
           return;
         }
 
@@ -77,68 +73,87 @@ export default function Index() {
             err?.message === "Not authenticated" ||
             err?.status === 401 ||
             err?.status === 403;
-          if (cachedUser?.uid && cachedUser?.role && !authFailed) {
-            // Temporary network failure with a cached session: restore the
-            // role home (it fetches its own data) instead of forcing login.
-            navigateByRole(cachedUser.role, cachedUser.verificationStatus);
-            return;
+          if (!authFailed) {
+            if (cachedUser?.uid && cachedUser?.role) {
+              navigateByRole(cachedUser.role, cachedUser.verificationStatus, replaceOnce);
+              return;
+            }
+            // Fallback when cachedUser expired (e.g. >7 days) during a temporary network outage:
+            // decode role from stored JWT so the user isn't logged out offline.
+            try {
+              const parts = accessToken.split(".");
+              if (parts.length === 3) {
+                const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
+                if (payload?.role && payload.role !== "staff") {
+                  navigateByRole(payload.role, undefined, replaceOnce);
+                  return;
+                }
+              }
+            } catch {}
           }
           if (authFailed) {
             // Only destroy the session when the backend actually rejected it.
             await clearAuthTokens();
           }
           clearUserCache();
-          router.replace("/(auth)/login" as any);
+          replaceOnce("/(auth)/login");
           return;
         }
 
         if (!profile) {
           await clearAuthTokens();
           clearUserCache();
-          router.replace("/(auth)/login" as any);
+          replaceOnce("/(auth)/login");
           return;
         }
 
-   if (!profile.role) {
+        if (!profile.role) {
           clearUserCache();
-          router.replace("/(auth)/select-role" as any);
+          replaceOnce("/(auth)/select-role");
           return;
         }
 
         if (!profile.profileCompleted) {
           clearUserCache();
-          router.replace("/(auth)/complete-profile" as any);
+          replaceOnce("/(auth)/complete-profile");
           return;
         }
         const { role, verificationStatus } = profile;
 
         if (role === "staff" && verificationStatus !== "approved") {
           clearUserCache();
-          router.replace("/(auth)/complete-profile" as any);
+          replaceOnce("/(auth)/complete-profile");
           return;
         }
 
-        navigateByRole(role, verificationStatus);
+        navigateByRole(role, verificationStatus, replaceOnce);
       } catch {
-        router.replace("/(auth)/login" as any);
+        replaceOnce("/(auth)/login");
       }
     };
 
     resolve();
+    return () => {
+      active = false;
+    };
   }, []);
 
   return <UnifixSplash />;
 }
 
-function navigateByRole(role: string, verificationStatus?: string) {
+function navigateByRole(
+  role: string,
+  verificationStatus?: string,
+  replaceFn: (path: string) => void = (path) => router.replace(path as any)
+) {
   if (role === "admin") {
-    router.replace("/(admin)/admin-dashboard" as any);
+    replaceFn("/(admin)/admin-dashboard");
   } else if (role === "staff" && verificationStatus === "approved") {
-    router.replace("/(staff)/staff-dashboard" as any);
+    replaceFn("/(staff)/staff-dashboard");
   } else if (role === "student" || role === "teacher") {
-    router.replace("/(student)/Home" as any);
+    replaceFn("/(student)/Home");
   } else {
-    router.replace("/(auth)/login" as any);
+    replaceFn("/(auth)/login");
   }
 }
 

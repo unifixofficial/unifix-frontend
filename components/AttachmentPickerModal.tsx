@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from "@/components/AppIcon";
 import { useEffect, useRef } from "react";
 import {
   Animated,
@@ -35,6 +35,13 @@ export default function AttachmentPickerModal({
   const { colors } = useAppTheme();
   const backdropOpacity = useRef(new Animated.Value(0)).current;
   const sheetTranslateY = useRef(new Animated.Value(300)).current;
+  const actionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (actionTimerRef.current) clearTimeout(actionTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (visible) {
@@ -64,16 +71,18 @@ export default function AttachmentPickerModal({
         }),
       ]).start();
     }
-  }, [visible]);
+  }, [visible, backdropOpacity, sheetTranslateY]);
 
   const handleGallery = () => {
     onClose();
-    setTimeout(onGallery, 50);
+    if (actionTimerRef.current) clearTimeout(actionTimerRef.current);
+    actionTimerRef.current = setTimeout(onGallery, 50);
   };
 
   const handleCamera = () => {
     onClose();
-    setTimeout(onCamera, 50);
+    if (actionTimerRef.current) clearTimeout(actionTimerRef.current);
+    actionTimerRef.current = setTimeout(onCamera, 50);
   };
 
   return (
@@ -113,10 +122,10 @@ export default function AttachmentPickerModal({
             activeOpacity={0.7}
           >
             <View style={[styles.iconWrap, { backgroundColor: colors.accentSoft }]}>
-              <Ionicons name="image-outline" size={22} color={colors.accent} />
+              <AppIcon name="image-outline" size={22} color={colors.accent} />
             </View>
       <Text style={[styles.rowLabel, { color: colors.text }]}>{galleryLabel}</Text>
-            <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
+            <AppIcon name="chevron-forward" size={18} color={colors.textTertiary} />
           </TouchableOpacity>
 
           <View style={[styles.divider, { backgroundColor: colors.dividerLight }]} />
@@ -127,10 +136,10 @@ export default function AttachmentPickerModal({
             activeOpacity={0.7}
           >
             <View style={[styles.iconWrap, { backgroundColor: colors.accentSoft }]}>
-              <Ionicons name="camera-outline" size={22} color={colors.accent} />
+              <AppIcon name="camera-outline" size={22} color={colors.accent} />
             </View>
          <Text style={[styles.rowLabel, { color: colors.text }]}>{cameraLabel}</Text>
-            <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
+            <AppIcon name="chevron-forward" size={18} color={colors.textTertiary} />
           </TouchableOpacity>
 
           <TouchableOpacity

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { mmkvGetJSON, mmkvSetJSON } from '../utils/mmkv';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BASE_URL;
@@ -28,8 +28,6 @@ export type MasterData = {
 
 type State = { data: MasterData | null; loading: boolean; error: string | null };
 
-const FALLBACK: MasterData = { categories: [], buildings: [], lfCategories: [] };
-
 async function fetchMaster(): Promise<MasterData> {
   const res = await fetch(`${BACKEND_URL}/master/all`);
   if (!res.ok) throw new Error('Failed to fetch master data');
@@ -50,49 +48,73 @@ function writeMMKVCache(data: MasterData): void {
   mmkvSetJSON(MMKV_TS_KEY, Date.now());
 }
 
-export function useMasterData(): State & { refetch: () => void } {
-  const cached = readMMKVCache();
-  const [state, setState] = useState<State>({
-    data: cached,
-    loading: !cached,
-    error: null,
-  });
-  const mounted = useRef(true);
+/**
+ * Module-level single-flight so that every consumer mounting at the same time
+ * (e.g. Lost & Found + Report sections mounted together inside the Home tabs)
+ * shares one in-flight `/master/all` request instead of issuing duplicates.
+ */
+let inFlightMaster: Promise<MasterData> | null = null;
 
-  const load = async (retries = 2) => {
-    const hit = readMMKVCache();
-    if (hit) {
-      setState({ data: hit, loading: false, error: null });
-      return;
-    }
-    setState(s => ({ ...s, loading: true, error: null }));
+async function fetchMasterSingleFlight(retries = 2): Promise<MasterData> {
+  if (inFlightMaster) return inFlightMaster;
+
+  inFlightMaster = (async () => {
     let lastErr: any;
     for (let i = 0; i <= retries; i++) {
       try {
         const data = await fetchMaster();
         writeMMKVCache(data);
-        if (mounted.current) setState({ data, loading: false, error: null });
-        return;
+        return data;
       } catch (e: any) {
         lastErr = e;
         if (i < retries) await new Promise(r => setTimeout(r, 1000 * (i + 1)));
       }
     }
-    const stale = mmkvGetJSON<MasterData>(MMKV_KEY);
-    if (stale && mounted.current) {
-      setState({ data: stale, loading: false, error: null });
+    throw lastErr ?? new Error('Failed');
+  })().finally(() => {
+    inFlightMaster = null;
+  });
+
+  return inFlightMaster;
+}
+
+export function useMasterData(): State & { refetch: () => void } {
+  // Read the MMKV cache once per mount instead of on every render: MMKV reads
+  // are synchronous and would otherwise run on every re-render of the screen.
+  const [state, setState] = useState<State>(() => {
+    const cached = readMMKVCache();
+    return { data: cached, loading: !cached, error: null };
+  });
+  const mounted = useRef(true);
+
+  const load = useCallback(async (retries = 2) => {
+    const hit = readMMKVCache();
+    if (hit) {
+      setState({ data: hit, loading: false, error: null });
       return;
     }
-    if (mounted.current) setState(s => ({ ...s, loading: false, error: lastErr?.message ?? 'Failed' }));
-  };
+    setState(s => (s.loading ? s : { ...s, loading: true, error: null }));
+    try {
+      const data = await fetchMasterSingleFlight(retries);
+      if (mounted.current) setState({ data, loading: false, error: null });
+    } catch (e: any) {
+      if (!mounted.current) return;
+      const stale = mmkvGetJSON<MasterData>(MMKV_KEY);
+      if (stale) {
+        setState({ data: stale, loading: false, error: null });
+        return;
+      }
+      setState(s => ({ ...s, loading: false, error: e?.message ?? 'Failed' }));
+    }
+  }, []);
 
   useEffect(() => {
     mounted.current = true;
     load();
     return () => { mounted.current = false; };
-  }, []);
+  }, [load]);
 
-  return { ...state, refetch: () => load() };
+  return { ...state, refetch: load };
 }
 
 export function resolveRoom(buildings: Building[], roomNumber: string): { building: string; label: string } | null {

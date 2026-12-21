@@ -2,7 +2,6 @@
 import { Skeleton } from 'moti/skeleton'
 import { useEffect, useRef } from 'react'
 import { Animated, ScrollView, StatusBar, StyleSheet, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   AdminDashboardSkeleton,
   CardSkeleton,
@@ -25,7 +24,6 @@ type Props = {
   children: React.ReactNode
   scrollable?: boolean
   padTop?: boolean
-  roleReady?: boolean
 }
 
 function getSkeletonComponent(skeleton: SkeletonType, colorMode: 'light' | 'dark', bg: string, border: string) {
@@ -83,9 +81,7 @@ export default function ScreenWrapper({
   children,
   scrollable = false,
   padTop = true,
-  roleReady = true,
 }: Props) {
-  const insets = useSafeAreaInsets()
   const { colors, resolvedScheme } = useAppTheme()
 
 const { isLoaded: isScreenLoaded } = useLoadingStore()

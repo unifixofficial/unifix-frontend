@@ -1,6 +1,6 @@
 import React, { memo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from "@/components/AppIcon";
 import { useAppTheme } from '@/theme';
 
 export type SyncState = 'synced' | 'syncing' | 'offline' | 'error';
@@ -57,7 +57,7 @@ export const SyncStatusIndicator = memo(function SyncStatusIndicator({
           ]}
         >
           <View style={styles.bannerLeft}>
-            <Ionicons
+            <AppIcon
               name={state === 'offline' ? 'cloud-offline-outline' : 'alert-circle-outline'}
               size={15}
               color={state === 'offline' ? colors.warning : colors.danger}

@@ -8,7 +8,7 @@ import {
   type TouchableOpacityProps,
   type ViewStyle,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon, type AppIconName } from "@/components/AppIcon";
 import { useAppTheme } from '@/theme';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost';
@@ -17,7 +17,7 @@ export interface ThemedButtonProps extends Omit<TouchableOpacityProps, 'style'> 
   label: string;
   variant?: ButtonVariant;
   loading?: boolean;
-  icon?: keyof typeof Ionicons.glyphMap;
+  icon?: AppIconName;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -85,7 +85,7 @@ export const ThemedButton = memo(function ThemedButton({
         <ActivityIndicator size="small" color={textColor} />
       ) : (
         <>
-          {!!icon && <Ionicons name={icon} size={17} color={textColor} />}
+          {!!icon && <AppIcon name={icon} size={17} color={textColor} />}
           <Text style={[styles.label, { color: textColor }]}>{label}</Text>
         </>
       )}

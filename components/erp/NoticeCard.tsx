@@ -1,6 +1,7 @@
 import React, { memo, useState } from 'react';
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
+import { AppIcon } from "@/components/AppIcon";
 import { useAppTheme } from '@/theme';
 
 export function decodeSafeText(raw?: string | null): string {
@@ -84,10 +85,11 @@ export const NoticeCard = memo(function NoticeCard({
       <View style={styles.headerRow}>
         <View style={styles.authorRow}>
           {notice.authorPhotoUrl ? (
-            <Image
+            <ExpoImage
               source={{ uri: notice.authorPhotoUrl }}
               style={[styles.avatarImg, { borderColor: colors.border }]}
-              resizeMode="cover"
+              contentFit="cover"
+              cachePolicy="memory-disk"
             />
           ) : (
             <View
@@ -134,7 +136,7 @@ export const NoticeCard = memo(function NoticeCard({
       <View style={styles.footer}>
         {attachmentCount > 0 ? (
           <View style={styles.attachChip}>
-            <Ionicons name="attach-outline" size={13} color={colors.textSecondary} />
+            <AppIcon name="attach-outline" size={13} color={colors.textSecondary} />
             <Text style={[styles.attachText, { color: colors.textSecondary }]} numberOfLines={1}>
               {attachmentCount === 1 ? '1 attachment' : `${attachmentCount} attachments`}
             </Text>

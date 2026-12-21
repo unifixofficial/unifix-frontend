@@ -1,10 +1,10 @@
 import React, { memo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon, type AppIconName } from "@/components/AppIcon";
 import { useAppTheme } from '@/theme';
 
 export interface StateCardProps {
-  icon?: keyof typeof Ionicons.glyphMap;
+  icon?: AppIconName;
   title: string;
   message: string;
   actionLabel?: string;
@@ -27,7 +27,7 @@ export const EmptyState = memo(function EmptyState({
       ]}
     >
       <View style={[styles.iconCircle, { backgroundColor: colors.surfaceSubtle }]}>
-        <Ionicons name={icon} size={22} color={colors.muted} />
+        <AppIcon name={icon} size={22} color={colors.muted} />
       </View>
       <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
       <Text style={[styles.msg, { color: colors.textSecondary }]}>{message}</Text>
@@ -60,7 +60,7 @@ export const ErrorState = memo(function ErrorState({
       ]}
     >
       <View style={[styles.iconCircle, { backgroundColor: colors.dangerSoft }]}>
-        <Ionicons name={icon} size={22} color={colors.danger} />
+        <AppIcon name={icon} size={22} color={colors.danger} />
       </View>
       <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
       <Text style={[styles.msg, { color: colors.textSecondary }]}>{message}</Text>

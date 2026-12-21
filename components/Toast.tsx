@@ -1,6 +1,6 @@
-import { Ionicons } from "@expo/vector-icons"
+import { AppIcon } from "@/components/AppIcon";
 import { useEffect, useRef } from "react"
-import { Animated, StyleSheet, Text, View } from "react-native"
+import { Animated, StyleSheet, Text } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useAppTheme } from "@/theme"
 
@@ -20,6 +20,8 @@ export default function Toast({ visible, message, type = "info", onHide, duratio
   const translateY = useRef(new Animated.Value(-80)).current
   const opacity = useRef(new Animated.Value(0)).current
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const onHideRef = useRef(onHide)
+  onHideRef.current = onHide
   const paletteMap = {
     success: { icon: "checkmark-circle" as const, bg: isDark ? colors.surfaceElevated : "#f0fdf4", color: colors.success },
     error:   { icon: "alert-circle" as const,     bg: isDark ? colors.surfaceElevated : "#fef2f2", color: colors.danger },
@@ -39,11 +41,11 @@ export default function Toast({ visible, message, type = "info", onHide, duratio
         Animated.parallel([
           Animated.timing(translateY, { toValue: -80, duration: 220, useNativeDriver: true }),
           Animated.timing(opacity, { toValue: 0, duration: 220, useNativeDriver: true }),
-        ]).start(() => onHide())
+        ]).start(() => onHideRef.current())
       }, duration)
     }
     return () => { if (timer.current) clearTimeout(timer.current) }
-  }, [visible, message])
+  }, [visible, message, duration, opacity, translateY])
 
   if (!visible) return null
 
@@ -55,7 +57,7 @@ export default function Toast({ visible, message, type = "info", onHide, duratio
       ]}
       pointerEvents="none"
     >
-      <Ionicons name={config.icon} size={20} color={config.color} />
+      <AppIcon name={config.icon} size={20} color={config.color} />
       <Text style={[styles.message, { color: config.color }]} numberOfLines={2}>{message}</Text>
     </Animated.View>
   )

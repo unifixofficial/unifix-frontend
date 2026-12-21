@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon, type AppIconName } from "@/components/AppIcon";
 import { useEffect, useRef } from "react";
 import {
   ActivityIndicator,
@@ -28,7 +28,7 @@ interface ConfirmModalProps {
   onCancel?: () => void;
 }
 
-const VARIANT_CONFIG: Record<ModalVariant, { icon: keyof typeof Ionicons.glyphMap; colorKey: "accent" | "success" | "danger" | "info" }> = {
+const VARIANT_CONFIG: Record<ModalVariant, { icon: AppIconName; colorKey: "accent" | "success" | "danger" | "info" }> = {
   confirm: { icon: "help-circle-outline", colorKey: "accent" },
   success: { icon: "checkmark-circle-outline", colorKey: "success" },
   error: { icon: "alert-circle-outline", colorKey: "danger" },
@@ -54,6 +54,7 @@ export default function ConfirmModal({
   const cardOpacity = useRef(new Animated.Value(0)).current;
 
   const isSingleButton = !onCancel;
+  const shouldShowIcon = showIcon && (isSingleButton || variant !== "confirm");
   const config = VARIANT_CONFIG[variant];
   const iconColor = colors[config.colorKey];
 
@@ -71,7 +72,7 @@ export default function ConfirmModal({
         Animated.timing(cardOpacity, { toValue: 0, duration: 150, useNativeDriver: true }),
       ]).start();
     }
-  }, [visible]);
+  }, [visible, backdropOpacity, cardOpacity, scale]);
 
   const handleBackdropPress = () => {
     if (loading) return;
@@ -104,15 +105,15 @@ export default function ConfirmModal({
 
       <View style={styles.centeredView} pointerEvents="box-none">
         <Animated.View style={[styles.card, { opacity: cardOpacity, transform: [{ scale }], backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}>
-{showIcon && (
+          {shouldShowIcon && (
             <View style={styles.iconWrap}>
               <View style={[styles.iconCircle, { backgroundColor: colors[`${config.colorKey}Soft` as "accentSoft" | "successSoft" | "dangerSoft" | "infoSoft"] }]}>
-                <Ionicons name={config.icon} size={28} color={iconColor} />
+                <AppIcon name={config.icon} size={28} color={iconColor} />
               </View>
             </View>
           )}
 
-          <Text style={[styles.title, { color: colors.text }, !showIcon && { paddingTop: 28 }]} accessibilityRole="header">
+          <Text style={[styles.title, { color: colors.text }, !shouldShowIcon && { paddingTop: 28 }]} accessibilityRole="header">
             {title}
           </Text>
           <Text style={[styles.message, { color: colors.textSecondary }]}>{message}</Text>

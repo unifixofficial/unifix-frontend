@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from "@/components/AppIcon";
 import { useRouter } from "expo-router";
 import React, { memo, useCallback, useMemo } from "react";
 import {
@@ -38,7 +38,6 @@ interface HomeScreenProps {
   onNavigateToHistory: () => void;
   refreshing?: boolean;
   onRefresh?: () => void;
-  getAdminToken: () => Promise<string>;
 }
 
 export default memo(function AdminHomeScreen({
@@ -50,7 +49,6 @@ export default memo(function AdminHomeScreen({
   onNavigateToHistory,
   refreshing = false,
   onRefresh,
-  getAdminToken,
 }: HomeScreenProps) {
   const { colors, resolvedScheme, isDark } = useAppTheme();
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
@@ -75,20 +73,24 @@ export default memo(function AdminHomeScreen({
     return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   }, [getHour]);
 
-  const totalComplaints = useMemo(() => allComplaints.length, [allComplaints]);
-  const pendingCount = useMemo(() => allComplaints.filter((c) => c.status === "pending").length, [allComplaints]);
-  const inProgressCount = useMemo(() => allComplaints.filter((c) => c.status === "in_progress").length, [allComplaints]);
-  const completedCount = useMemo(() => allComplaints.filter((c) => c.status === "completed").length, [allComplaints]);
-  const flaggedCount = useMemo(() => flaggedComplaints.length, [flaggedComplaints]);
+  const totalComplaints = allComplaints.length;
+  const flaggedCount = flaggedComplaints.length;
 
-  const monthlyResolved = useMemo(() => {
+  const { pendingCount, inProgressCount, monthlyResolved } = useMemo(() => {
     const now = new Date();
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    return allComplaints.filter((c) => {
-      if (c.status !== "completed" || !c.completedAt) return false;
-      const d = c.completedAt.toDate ? c.completedAt.toDate() : new Date(c.completedAt._seconds * 1000);
-      return d >= monthStart;
-    }).length;
+    let pending = 0;
+    let inProgress = 0;
+    let resolvedThisMonth = 0;
+    for (const c of allComplaints) {
+      if (c.status === "pending") pending++;
+      else if (c.status === "in_progress") inProgress++;
+      else if (c.status === "completed" && c.completedAt) {
+        const d = c.completedAt.toDate ? c.completedAt.toDate() : new Date(c.completedAt._seconds * 1000);
+        if (d >= monthStart) resolvedThisMonth++;
+      }
+    }
+    return { pendingCount: pending, inProgressCount: inProgress, monthlyResolved: resolvedThisMonth };
   }, [allComplaints]);
 
   const recentActivity = useMemo(() => allComplaints.slice(0, 5), [allComplaints]);
@@ -112,7 +114,7 @@ export default memo(function AdminHomeScreen({
           </View>
         </View>
         <TouchableOpacity style={styles.bellBtn} activeOpacity={0.7}>
-          <Ionicons name="notifications-outline" size={22} color={colors.text} />
+          <AppIcon name="notifications-outline" size={22} color={colors.text} />
         </TouchableOpacity>
       </View>
 
@@ -141,7 +143,7 @@ export default memo(function AdminHomeScreen({
             <View style={styles.totalValueRow}>
               <Text style={styles.totalValue}>{totalComplaints}</Text>
               <View style={styles.trendBadge}>
-                <Ionicons name="trending-up" size={12} color={colors.accent} />
+                <AppIcon name="trending-up" size={12} color={colors.accent} />
                 <Text style={styles.trendText}>Active</Text>
               </View>
             </View>
@@ -155,12 +157,12 @@ export default memo(function AdminHomeScreen({
 
         <View style={styles.statsRow}>
           <View style={[styles.statCard, { borderTopColor: colors.warning }]}>
-            <Ionicons name="time-outline" size={20} color={colors.warning} />
+            <AppIcon name="time-outline" size={20} color={colors.warning} />
             <Text style={styles.statValue}>{pendingCount}</Text>
             <Text style={styles.statLabel}>Pending</Text>
           </View>
           <View style={[styles.statCard, { borderTopColor: colors.info }]}>
-            <Ionicons name="construct-outline" size={20} color={colors.info} />
+            <AppIcon name="construct-outline" size={20} color={colors.info} />
             <Text style={styles.statValue}>{inProgressCount}</Text>
             <Text style={styles.statLabel}>Under Repair</Text>
           </View>
@@ -171,7 +173,7 @@ export default memo(function AdminHomeScreen({
             <View style={styles.criticalLeft}>
               <Text style={styles.criticalLabel}>CRITICAL PRIORITY</Text>
               <View style={styles.criticalCountRow}>
-                <Ionicons name="alert-circle" size={22} color={colors.danger} />
+                <AppIcon name="alert-circle" size={22} color={colors.danger} />
                 <Text style={styles.criticalCount}>{String(flaggedCount).padStart(2, "0")}</Text>
               </View>
             </View>
@@ -187,7 +189,7 @@ export default memo(function AdminHomeScreen({
             <Text style={styles.monthlyValue}>{monthlyResolved}</Text>
           </View>
           <View style={styles.monthlyCheck}>
-            <Ionicons name="checkmark" size={22} color={colors.textOnAccent} />
+            <AppIcon name="checkmark" size={22} color={colors.textOnAccent} />
           </View>
         </View>
 
@@ -198,12 +200,12 @@ export default memo(function AdminHomeScreen({
     onPress={() => router.push("/(admin)/MaintenanceScreen" as any)}
   >
     <View style={styles.pendingStaffLeft}>
-      <Ionicons name="person-add-outline" size={18} color={colors.warning} />
+      <AppIcon name="person-add-outline" size={18} color={colors.warning} />
       <Text style={styles.pendingStaffText}>
         {pendingStaff.length} Staff Pending Approval
       </Text>
     </View>
-    <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+    <AppIcon name="chevron-forward" size={18} color={colors.textSecondary} />
   </TouchableOpacity>
 )}
 
@@ -224,7 +226,7 @@ export default memo(function AdminHomeScreen({
                 onPress={() => router.push({ pathname: item.route as any, params: {} })}
               >
                 <View style={[styles.mgmtIconWrap, { backgroundColor: item.bg }]}>
-                  <Ionicons name={item.icon as any} size={22} color={item.color} />
+                  <AppIcon name={item.icon as any} size={22} color={item.color} />
                 </View>
                 <Text style={styles.mgmtLabel}>{item.label}</Text>
               </TouchableOpacity>
@@ -272,7 +274,7 @@ export default memo(function AdminHomeScreen({
       </ScrollView>
 
       <TouchableOpacity style={styles.fab} onPress={onNavigateToComplaints} activeOpacity={0.85}>
-        <Ionicons name="add" size={28} color={colors.textOnAccent} />
+        <AppIcon name="add" size={28} color={colors.textOnAccent} />
       </TouchableOpacity>
     </View>
   );

@@ -1,8 +1,8 @@
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from "@/components/AppIcon";
 import React, { memo, useCallback, useMemo, useState } from "react";
 import {
+  FlatList,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -57,6 +57,137 @@ function HistoryCardSkeleton({ color, styles, surfaceMuted }: { color: string; s
   );
 }
 
+const FlaggedHistoryCard = memo(function FlaggedHistoryCard({
+  item,
+  styles,
+  colors,
+  onPress,
+}: {
+  item: any;
+  styles: any;
+  colors: ThemeColors;
+  onPress: (item: any) => void;
+}) {
+  const isResolved = item.flagResolved === true;
+  return (
+    <TouchableOpacity
+      style={[styles.flaggedCard, isResolved && styles.flaggedCardResolved]}
+      onPress={() => onPress(item)}
+      activeOpacity={0.85}
+    >
+      <View style={styles.flaggedCardTop}>
+        <View style={styles.flaggedBadgeRow}>
+          <View style={[styles.flagBadge, isResolved && styles.flagBadgeResolved]}>
+            <Text style={[styles.flagBadgeText, isResolved && styles.flagBadgeTextResolved]}>
+              {isResolved ? "RESOLVED" : "FLAGGED"}
+            </Text>
+          </View>
+          {item.hodEmailSent && (
+            <View style={styles.hodBadge}>
+              <AppIcon name="mail-outline" size={11} color={colors.textSecondary} />
+              <Text style={styles.hodBadgeText}>HOD Notified</Text>
+            </View>
+          )}
+        </View>
+        <AppIcon name="chevron-forward" size={16} color={colors.textMuted} />
+      </View>
+
+      <Text style={styles.flaggedTitle} numberOfLines={2}>
+        {item.subIssue || item.customIssue || item.category || "Complaint"}
+      </Text>
+
+      {item.assignedToName && (
+        <View style={styles.assignedRow}>
+          <AppIcon name="people-outline" size={13} color={colors.textSecondary} />
+          <Text style={styles.assignedText}>Assigned: {item.assignedToName}</Text>
+        </View>
+      )}
+
+      <View style={styles.elapsedRow}>
+        <AppIcon name="time" size={13} color={isResolved ? colors.accent : colors.danger} />
+        <Text style={[styles.elapsedText, isResolved && styles.elapsedTextResolved]}>
+          {isResolved
+            ? `Resolved in ${formatResolutionTime(item.acceptedAt, item.completedAt)}`
+            : item.acceptedAt
+            ? `Pending for ${formatElapsed(item.flaggedAt || item.acceptedAt)}`
+            : `Flagged at ${formatTimestamp(item.flaggedAt)}`}
+        </Text>
+      </View>
+
+      <View style={styles.cardFooter}>
+        <Text style={styles.categoryTag}>CATEGORY: {(item.category || "N/A").toUpperCase()}</Text>
+      </View>
+    </TouchableOpacity>
+  );
+});
+
+const CompletedHistoryCard = memo(function CompletedHistoryCard({
+  item,
+  styles,
+  colors,
+  onPress,
+}: {
+  item: any;
+  styles: any;
+  colors: ThemeColors;
+  onPress: (item: any) => void;
+}) {
+  return (
+    <TouchableOpacity
+      style={styles.completedCard}
+      onPress={() => onPress(item)}
+      activeOpacity={0.85}
+    >
+      <View style={styles.completedCardTop}>
+        <View style={styles.completedBadge}>
+          <Text style={styles.completedBadgeText}>COMPLETED</Text>
+        </View>
+        <AppIcon name="chevron-forward" size={16} color={colors.textMuted} />
+      </View>
+
+      <Text style={styles.completedTitle} numberOfLines={2}>
+        {item.subIssue || item.customIssue || item.category || "Complaint"}
+      </Text>
+
+      {item.assignedToName && (
+        <View style={styles.assignedRow}>
+          <AppIcon name="person-outline" size={13} color={colors.textSecondary} />
+          <Text style={styles.assignedText}>Assigned: {item.assignedToName}</Text>
+        </View>
+      )}
+
+      <View style={styles.resolvedRow}>
+        <AppIcon name="checkmark-circle" size={13} color={colors.accent} />
+        <Text style={styles.resolvedText}>
+          Resolved in {formatResolutionTime(item.acceptedAt, item.completedAt)}
+        </Text>
+      </View>
+
+      <View style={styles.cardFooter}>
+        <Text style={styles.categoryTag}>CATEGORY: {(item.category || "N/A").toUpperCase()}</Text>
+        <View style={styles.viewLogBtn}>
+          <Text style={styles.viewLogBtnText}>VIEW LOG</Text>
+          <AppIcon name="document-text-outline" size={12} color={colors.accent} />
+        </View>
+      </View>
+
+      {item.rating !== null && item.rating !== undefined && (
+        <View style={styles.ratingRow}>
+          {[1, 2, 3, 4, 5].map((i) => (
+            <AppIcon
+              key={i}
+              name={i <= item.rating ? "star" : "star-outline"}
+              size={13}
+              color={i <= item.rating ? colors.warning : colors.border}
+            />
+          ))}
+          <Text style={styles.ratingText}>{item.rating}/5</Text>
+        </View>
+      )}
+    </TouchableOpacity>
+  );
+});
+
 interface HistoryScreenProps {
   allComplaints: any[];
   flaggedComplaints: any[];
@@ -69,7 +200,6 @@ interface HistoryScreenProps {
 
 export default memo(function AdminHistoryScreen({
   allComplaints,
-  flaggedComplaints,
   onIWillHandle,
   onMarkResolved,
   actionLoading,
@@ -82,10 +212,22 @@ export default memo(function AdminHistoryScreen({
   const [selectedComplaintId, setSelectedComplaintId] = useState<string | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
 
- const completedComplaints = useMemo(() => allComplaints.filter((c) => c.status === "completed" && (c.flagged === true || c.flagged === 1)), [allComplaints]);
-const flaggedActive = useMemo(() => allComplaints.filter((c) => (c.flagged === true || c.flagged === 1) && !c.flagResolved && c.status !== "completed"), [allComplaints]);
-const flaggedHistory = useMemo(() => allComplaints.filter((c) => (c.flagged === true || c.flagged === 1) && (c.flagResolved === true || c.flagResolved === 1) && c.status !== "completed"), [allComplaints]);
-const allFlagged = useMemo(() => [...flaggedActive, ...flaggedHistory], [flaggedActive, flaggedHistory]);
+  const { completedComplaints, allFlagged } = useMemo(() => {
+    const completed: any[] = [];
+    const active: any[] = [];
+    const history: any[] = [];
+    for (const c of allComplaints) {
+      if (c.flagged !== true && c.flagged !== 1) continue;
+      if (c.status === "completed") {
+        completed.push(c);
+      } else if (c.flagResolved === true || c.flagResolved === 1) {
+        history.push(c);
+      } else {
+        active.push(c);
+      }
+    }
+    return { completedComplaints: completed, allFlagged: [...active, ...history] };
+  }, [allComplaints]);
 
   const selectedComplaint = useMemo(() => 
     allComplaints.find((c) => c.id === selectedComplaintId) ?? allFlagged.find((c) => c.id === selectedComplaintId) ?? null,
@@ -96,6 +238,54 @@ const allFlagged = useMemo(() => [...flaggedActive, ...flaggedHistory], [flagged
     setSelectedComplaintId(item.id);
     setModalVisible(true);
   }, []);
+
+  const listData = refreshing ? [] : activeTab === "flagged" ? allFlagged : completedComplaints;
+
+  const listHeader = useMemo(() => {
+    if (activeTab === "completed" && !refreshing && completedComplaints.length > 0) {
+      return (
+        <View style={styles.resolvedSectionHeader}>
+          <Text style={styles.resolvedSectionLabel}>RECENTLY RESOLVED</Text>
+        </View>
+      );
+    }
+    return null;
+  }, [activeTab, refreshing, completedComplaints.length, styles]);
+
+  const listEmpty = useMemo(() => {
+    if (refreshing) {
+      const skeletonColor = activeTab === "flagged" ? colors.danger : colors.accent;
+      return (
+        <>
+          <HistoryCardSkeleton color={skeletonColor} styles={styles} surfaceMuted={colors.surfaceMuted} />
+          <HistoryCardSkeleton color={skeletonColor} styles={styles} surfaceMuted={colors.surfaceMuted} />
+          <HistoryCardSkeleton color={skeletonColor} styles={styles} surfaceMuted={colors.surfaceMuted} />
+        </>
+      );
+    }
+    return activeTab === "flagged" ? (
+      <View style={styles.emptyCard}>
+        <AppIcon name="flag-outline" size={36} color={colors.textMuted} style={{ marginBottom: 10 }} />
+        <Text style={styles.emptyTitle}>No flagged complaints</Text>
+        <Text style={styles.emptySubText}>Escalated complaints will appear here</Text>
+      </View>
+    ) : (
+      <View style={styles.emptyCard}>
+        <AppIcon name="checkmark-circle-outline" size={36} color={colors.textMuted} style={{ marginBottom: 10 }} />
+        <Text style={styles.emptyTitle}>No completed complaints</Text>
+        <Text style={styles.emptySubText}>Resolved complaints will appear here</Text>
+      </View>
+    );
+  }, [refreshing, activeTab, colors.danger, colors.accent, colors.surfaceMuted, colors.textMuted, styles]);
+
+  const renderItem = useCallback(({ item }: { item: any }) => {
+    if (activeTab === "flagged") {
+      return <FlaggedHistoryCard item={item} styles={styles} colors={colors} onPress={openComplaint} />;
+    }
+    return <CompletedHistoryCard item={item} styles={styles} colors={colors} onPress={openComplaint} />;
+  }, [activeTab, styles, colors, openComplaint]);
+
+  const keyExtractor = useCallback((item: any) => item.id, []);
 
   return (
     <View style={styles.root}>
@@ -122,10 +312,18 @@ const allFlagged = useMemo(() => [...flaggedActive, ...flaggedHistory], [flagged
         </TouchableOpacity>
       </View>
 
-      <ScrollView
+      <FlatList
         style={styles.scroll}
+        data={listData}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
+        ListHeaderComponent={listHeader}
+        ListEmptyComponent={listEmpty}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 100 }}
+        contentContainerStyle={[styles.section, { paddingBottom: 100 }]}
+        initialNumToRender={10}
+        maxToRenderPerBatch={10}
+        windowSize={7}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -134,160 +332,9 @@ const allFlagged = useMemo(() => [...flaggedActive, ...flaggedHistory], [flagged
             tintColor={colors.accent}
           />
         }
-      >
-         {activeTab === "flagged" && (
-          <View style={styles.section}>
-            {refreshing ? (
-              <>
-                <HistoryCardSkeleton color={colors.danger} styles={styles} surfaceMuted={colors.surfaceMuted} />
-                <HistoryCardSkeleton color={colors.danger} styles={styles} surfaceMuted={colors.surfaceMuted} />
-                <HistoryCardSkeleton color={colors.danger} styles={styles} surfaceMuted={colors.surfaceMuted} />
-              </>
-            ) : allFlagged.length === 0 ? (
-              <View style={styles.emptyCard}>
-                <Ionicons name="flag-outline" size={36} color={colors.textMuted} style={{ marginBottom: 10 }} />
-                <Text style={styles.emptyTitle}>No flagged complaints</Text>
-                <Text style={styles.emptySubText}>Escalated complaints will appear here</Text>
-              </View>
-            ) : (
-              allFlagged.map((item) => {
-                const isResolved = item.flagResolved === true;
-                return (
-                  <TouchableOpacity
-                    key={item.id}
-                    style={[styles.flaggedCard, isResolved && styles.flaggedCardResolved]}
-                    onPress={() => openComplaint(item)}
-                    activeOpacity={0.85}
-                  >
-                    <View style={styles.flaggedCardTop}>
-                      <View style={styles.flaggedBadgeRow}>
-                        <View style={[styles.flagBadge, isResolved && styles.flagBadgeResolved]}>
-                          <Text style={[styles.flagBadgeText, isResolved && styles.flagBadgeTextResolved]}>
-                            {isResolved ? "RESOLVED" : "FLAGGED"}
-                          </Text>
-                        </View>
-                        {item.hodEmailSent && (
-                          <View style={styles.hodBadge}>
-                            <Ionicons name="mail-outline" size={11} color={colors.textSecondary} />
-                            <Text style={styles.hodBadgeText}>HOD Notified</Text>
-                          </View>
-                        )}
-                      </View>
-                      <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-                    </View>
+      />
 
-                    <Text style={styles.flaggedTitle} numberOfLines={2}>
-                      {item.subIssue || item.customIssue || item.category || "Complaint"}
-                    </Text>
-
-                    {item.assignedToName && (
-                      <View style={styles.assignedRow}>
-                        <Ionicons name="people-outline" size={13} color={colors.textSecondary} />
-                        <Text style={styles.assignedText}>Assigned: {item.assignedToName}</Text>
-                      </View>
-                    )}
-
-                    <View style={styles.elapsedRow}>
-                      <Ionicons name="time" size={13} color={isResolved ? colors.accent : colors.danger} />
-                      <Text style={[styles.elapsedText, isResolved && styles.elapsedTextResolved]}>
-                        {isResolved
-                          ? `Resolved in ${formatResolutionTime(item.acceptedAt, item.completedAt)}`
-                          : item.acceptedAt
-                          ? `Pending for ${formatElapsed(item.flaggedAt || item.acceptedAt)}`
-                          : `Flagged at ${formatTimestamp(item.flaggedAt)}`}
-                      </Text>
-                    </View>
-
-                    <View style={styles.cardFooter}>
-                      <Text style={styles.categoryTag}>CATEGORY: {(item.category || "N/A").toUpperCase()}</Text>
-                    </View>
-                  </TouchableOpacity>
-                );
-              })
-            )}
-          </View>
-        )}
-
-        {activeTab === "completed" && (
-          <View style={styles.section}>
-          {refreshing ? (
-              <>
-                <HistoryCardSkeleton color={colors.accent} styles={styles} surfaceMuted={colors.surfaceMuted} />
-                <HistoryCardSkeleton color={colors.accent} styles={styles} surfaceMuted={colors.surfaceMuted} />
-                <HistoryCardSkeleton color={colors.accent} styles={styles} surfaceMuted={colors.surfaceMuted} />
-              </>
-            ) : completedComplaints.length === 0 ? (
-              <View style={styles.emptyCard}>
-                <Ionicons name="checkmark-circle-outline" size={36} color={colors.textMuted} style={{ marginBottom: 10 }} />
-                <Text style={styles.emptyTitle}>No completed complaints</Text>
-                <Text style={styles.emptySubText}>Resolved complaints will appear here</Text>
-              </View>
-            ) : completedComplaints.length > 0 ? (
-              <>
-                <View style={styles.resolvedSectionHeader}>
-                  <Text style={styles.resolvedSectionLabel}>RECENTLY RESOLVED</Text>
-                </View>
-              {completedComplaints.map((item) => (
-                <TouchableOpacity
-                  key={item.id}
-                  style={styles.completedCard}
-                  onPress={() => openComplaint(item)}
-                  activeOpacity={0.85}
-                >
-                  <View style={styles.completedCardTop}>
-                    <View style={styles.completedBadge}>
-                      <Text style={styles.completedBadgeText}>COMPLETED</Text>
-                    </View>
-                    <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-                  </View>
-
-                  <Text style={styles.completedTitle} numberOfLines={2}>
-                    {item.subIssue || item.customIssue || item.category || "Complaint"}
-                  </Text>
-
-                  {item.assignedToName && (
-                    <View style={styles.assignedRow}>
-                      <Ionicons name="person-outline" size={13} color={colors.textSecondary} />
-                      <Text style={styles.assignedText}>Assigned: {item.assignedToName}</Text>
-                    </View>
-                  )}
-
-                  <View style={styles.resolvedRow}>
-                    <Ionicons name="checkmark-circle" size={13} color={colors.accent} />
-                    <Text style={styles.resolvedText}>
-                      Resolved in {formatResolutionTime(item.acceptedAt, item.completedAt)}
-                    </Text>
-                  </View>
-
-                  <View style={styles.cardFooter}>
-                    <Text style={styles.categoryTag}>CATEGORY: {(item.category || "N/A").toUpperCase()}</Text>
-                    <View style={styles.viewLogBtn}>
-                      <Text style={styles.viewLogBtnText}>VIEW LOG</Text>
-                      <Ionicons name="document-text-outline" size={12} color={colors.accent} />
-                    </View>
-                  </View>
-
-                  {item.rating !== null && item.rating !== undefined && (
-                    <View style={styles.ratingRow}>
-                      {[1, 2, 3, 4, 5].map((i) => (
-                        <Ionicons
-                          key={i}
-                          name={i <= item.rating ? "star" : "star-outline"}
-                          size={13}
-                          color={i <= item.rating ? colors.warning : colors.border}
-                        />
-                      ))}
-                      <Text style={styles.ratingText}>{item.rating}/5</Text>
-                    </View>
-                  )}
-                </TouchableOpacity>
-             ))}
-              </>
-            ) : null}
-          </View>
-        )}
-
-  <ComplaintDetailModal
+      <ComplaintDetailModal
         complaint={selectedComplaint}
         visible={modalVisible}
         onClose={() => setModalVisible(false)}
@@ -295,7 +342,6 @@ const allFlagged = useMemo(() => [...flaggedActive, ...flaggedHistory], [flagged
         onMarkResolved={onMarkResolved}
         actionLoading={actionLoading}
       />
-      </ScrollView>
     </View>
   );
 });

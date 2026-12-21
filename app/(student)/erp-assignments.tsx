@@ -19,7 +19,7 @@ import { useErpTheme } from '@/constants/erpTheme';
 import { useErpScreenGuard } from '@/hooks/useErpScreenGuard';
 import { erpAPI, isErpSessionExpiredError } from '@/services/api';
 import { loadUserCache } from '@/utils/cache';
-import { loadErpResourceCache, saveErpResourceCache } from '@/utils/erpCache';
+import { isErpCacheFresh, loadErpResourceCache, saveErpResourceCache } from '@/utils/erpCache';
 
 type TermItem = {
   termId: string;
@@ -135,7 +135,8 @@ export default memo(function ErpAssignmentsScreen() {
   const loadAssignments = useCallback(
     async (termId?: string, isRefresh = false) => {
       const cacheKey = `assignments:${termId || 'current'}`;
-      const cached = uid ? loadErpResourceCache<AssignmentsCachedPayload>(uid, cacheKey)?.data : null;
+      const cachedEntry = uid ? loadErpResourceCache<AssignmentsCachedPayload>(uid, cacheKey) : null;
+      const cached = cachedEntry?.data ?? null;
       if (cached && !isRefresh) {
         if (cached.terms.length > 0) setTerms(cached.terms);
         setAssignments(cached.assignments);
@@ -146,6 +147,13 @@ export default memo(function ErpAssignmentsScreen() {
         setLoading(true);
       }
       setError(null);
+      // Fresh cache: skip the ERP round-trip. Pull-to-refresh (isRefresh) and
+      // stale/missing cache still hit the upstream, exactly like the dashboard.
+      if (!isRefresh && cachedEntry && isErpCacheFresh(cachedEntry.savedAt)) {
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
       try {
         const res = await erpAPI.getAssignments(termId, isRefresh);
         const nextTerms: TermItem[] = res?.terms ?? [];

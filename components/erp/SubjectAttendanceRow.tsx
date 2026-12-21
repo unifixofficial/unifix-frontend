@@ -1,6 +1,6 @@
 import React, { memo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from "@/components/AppIcon";
 import { useAppTheme } from '@/theme';
 
 export interface SubjectAttendanceItem {
@@ -58,7 +58,7 @@ export const SubjectAttendanceRow = memo(function SubjectAttendanceRow({
         </View>
         <View style={styles.right}>
           <Text style={[styles.pct, { color: toneColor }]}>{pct.toFixed(2)}%</Text>
-          <Ionicons name="calendar-outline" size={16} color={colors.textTertiary} />
+          <AppIcon name="calendar-outline" size={16} color={colors.textTertiary} />
         </View>
       </View>
 

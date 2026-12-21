@@ -1,6 +1,7 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ThemeColors, useAppTheme } from "@/theme";
 import { CategoryIcon } from "@/components/CategoryIcon";
+import { Image as ExpoImage } from "expo-image";
 import {
   ActivityIndicator,
   Animated,
@@ -13,6 +14,8 @@ import {
   Platform,
   RefreshControl,
   ScrollView,
+  SectionList,
+  SectionListData,
   StatusBar,
   StyleSheet,
   Text,
@@ -21,13 +24,20 @@ import {
   View
 } from "react-native";
 
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from "@/components/AppIcon";
 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { complaintsAPI } from "../../services/api";
 
 const { width: SW, height: SH } = Dimensions.get("window");
+
+type HistorySection = {
+  key: string;
+  title: string;
+  icon: string;
+  danger?: boolean;
+};
 
 type Complaint = {
   id: string;
@@ -72,17 +82,17 @@ function ImageViewer({
   const lastX = useRef(0);
   const lastY = useRef(0);
   const initialDistance = useRef(0);
-  const reset = () => {
+  const reset = useCallback(() => {
     lastScale.current = 1;
     lastX.current = 0;
     lastY.current = 0;
     scale.setValue(1);
     translateX.setValue(0);
     translateY.setValue(0);
-  };
+  }, [scale, translateX, translateY]);
   useEffect(() => {
     if (visible) reset();
-  }, [visible]);
+  }, [visible, reset]);
   const panResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
@@ -128,7 +138,7 @@ function ImageViewer({
     >
       <View style={iv.overlay}>
         <TouchableOpacity style={iv.closeBtn} onPress={onClose}>
-          <Ionicons name="close" size={20} color="#fff" />
+          <AppIcon name="close" size={20} color="#fff" />
         </TouchableOpacity>
         <Animated.View
           style={{ transform: [{ scale }, { translateX }, { translateY }] }}
@@ -210,7 +220,6 @@ export default memo(function StaffHistoryScreen({
   } | null>(null);
   const toastAnim = useRef(new Animated.Value(0)).current;
   const toastTimer = useRef<any>(null);
-  const unsubRef = useRef<(() => void) | null>(null);
 
   const showToast = useCallback((
     message: string,
@@ -245,26 +254,6 @@ export default memo(function StaffHistoryScreen({
     Linking.openURL(`tel:${phone.trim()}`);
   }, [showToast]);
 
-  const handleAccept = useCallback(async (complaintId: string) => {
-    setActionLoading(complaintId);
-    try {
-      await complaintsAPI.accept(complaintId);
-      showToast("Task accepted!", "success");
-      setDetailVisible(false);
-    } catch (err: any) {
-      showToast(err.message || "Failed.", "error");
-    } finally {
-      setActionLoading(null);
-    }
-  }, [showToast]);
-
-  const openRejectModal = useCallback((complaintId: string) => {
-    setRejectTarget(complaintId);
-    setRejectReason("");
-    setDetailVisible(false);
-    setRejectVisible(true);
-  }, []);
-
   const handleReject = useCallback(async () => {
     if (!rejectReason.trim()) {
       showToast("Please enter a rejection reason.", "error");
@@ -284,19 +273,6 @@ export default memo(function StaffHistoryScreen({
     }
   }, [rejectReason, rejectTarget, showToast]);
 
-  const handleUpdateStatus = useCallback(async (complaintId: string, status: string) => {
-    setActionLoading(complaintId);
-    try {
-      await complaintsAPI.updateStatus(complaintId, status);
-      showToast("Status updated!", "success");
-      setDetailVisible(false);
-    } catch (err: any) {
-      showToast(err.message || "Failed.", "error");
-    } finally {
-      setActionLoading(null);
-    }
-  }, [showToast]);
-
   const uid = staffUid ?? "";
   const completed = useMemo(() => allComplaints.filter(
     (c) => c.status === "completed" && c.assignedTo === uid,
@@ -308,7 +284,7 @@ export default memo(function StaffHistoryScreen({
 
   const bottomNavHeight = useMemo(() => 60 + insets.bottom, [insets.bottom]);
 
-  const renderTaskCard = (c: Complaint) => {
+  const renderTaskCard = useCallback((c: Complaint) => {
     const sc = STATUS_CONFIG[c.status] || STATUS_CONFIG.pending;
     const catLabel = c.category.charAt(0).toUpperCase() + c.category.slice(1);
     const title = c.subIssue || c.customIssue || "Issue";
@@ -321,10 +297,11 @@ export default memo(function StaffHistoryScreen({
             activeOpacity={0.9}
             style={{ position: "relative" }}
           >
-            <Image
+            <ExpoImage
               source={{ uri: c.photoUrl }}
               style={s.taskPhoto}
-              resizeMode="cover"
+              contentFit="cover"
+              cachePolicy="memory-disk"
             />
             <View style={[s.urgentBadge, { backgroundColor: sc.color }]}>
               <Text style={s.urgentBadgeText}>{sc.label.toUpperCase()}</Text>
@@ -347,7 +324,7 @@ export default memo(function StaffHistoryScreen({
             <Text style={s.taskCatText}>{catLabel.toUpperCase()}</Text>
           </View>
           <View style={s.taskLocationRow}>
-            <Ionicons name="location-outline" size={13} color={colors.textSecondary} />
+            <AppIcon name="location-outline" size={13} color={colors.textSecondary} />
             <Text style={s.taskLocationText} numberOfLines={1}>
               {location}
             </Text>
@@ -365,7 +342,7 @@ export default memo(function StaffHistoryScreen({
           {c.status === "completed" && (c as any).rating != null && (
             <View style={s.taskRatingRow}>
               {[1, 2, 3, 4, 5].map((star) => (
-                <Ionicons
+                <AppIcon
                   key={star}
                   name={star <= (c as any).rating ? "star" : "star-outline"}
                   size={14}
@@ -393,9 +370,9 @@ export default memo(function StaffHistoryScreen({
         </View>
       </View>
     );
-  };
+  }, [STATUS_CONFIG, colors, s]);
 
-  const renderRejectedCard = (c: Complaint) => {
+  const renderRejectedCard = useCallback((c: Complaint) => {
     const catLabel = c.category.charAt(0).toUpperCase() + c.category.slice(1);
     const title = c.subIssue || c.customIssue || "Issue";
     const myRejection = Array.isArray(c.rejectedBy)
@@ -408,10 +385,11 @@ export default memo(function StaffHistoryScreen({
             onPress={() => setImageViewerUri(c.photoUrl!)}
             activeOpacity={0.9}
           >
-            <Image
+            <ExpoImage
               source={{ uri: c.photoUrl }}
               style={s.taskPhoto}
-              resizeMode="cover"
+              contentFit="cover"
+              cachePolicy="memory-disk"
             />
             <View style={[s.urgentBadge, { backgroundColor: colors.danger }]}>
               <Text style={s.urgentBadgeText}>REJECTED</Text>
@@ -434,7 +412,7 @@ export default memo(function StaffHistoryScreen({
             <Text style={s.taskCatText}>{catLabel.toUpperCase()}</Text>
           </View>
           <View style={s.taskLocationRow}>
-            <Ionicons name="location-outline" size={13} color={colors.textSecondary} />
+            <AppIcon name="location-outline" size={13} color={colors.textSecondary} />
             <Text style={s.taskLocationText} numberOfLines={1}>
               {c.building || "Campus"}
             </Text>
@@ -467,28 +445,11 @@ export default memo(function StaffHistoryScreen({
         </View>
       </View>
     );
-  };
+  }, [colors, s, uid]);
 
-return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <View style={{ flex: 1, backgroundColor: colors.bg }}>
-        <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.card} />
-
-        <ScrollView
-          style={s.tabScroll}
-          contentContainerStyle={[
-            s.tabContainer,
-            { paddingBottom: bottomNavHeight + 20 },
-          ]}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              colors={[colors.accent]}
-              tintColor={colors.accent}
-            />
-          }
-        >
+  const listHeader = useMemo(
+    () => (
+      <>
        <View style={s.subHeader}>
   <Text style={s.subHeaderTitle}>History</Text>
 </View>
@@ -529,42 +490,85 @@ return (
           ) : completed.length === 0 && rejected.length === 0 ? (
             <View style={s.emptyState}>
               <View style={s.emptyIconWrap}>
-                <Ionicons name="time-outline" size={36} color={colors.textMuted} />
+                <AppIcon name="time-outline" size={36} color={colors.textMuted} />
               </View>
               <Text style={s.emptyText}>No history yet</Text>
             </View>
           ) : null}
-          {!refreshing && completed.length > 0 && (
-            <>
-              <View style={s.historySection}>
-                <Ionicons
-                  name="checkmark-circle"
-                  size={14}
-                  color={colors.accent}
-                  style={{ marginRight: 6 }}
-                />
-                <Text style={s.historySectionTitle}>Completed</Text>
-              </View>
-              {completed.map((c) => renderTaskCard(c))}
-            </>
+      </>
+    ),
+    [refreshing, completed.length, rejected.length, s, colors],
+  );
+
+  const sections = useMemo<SectionListData<Complaint, HistorySection>[]>(
+    () => {
+      // While refreshing the skeleton cards live in the list header, so the
+      // sections stay empty instead of rendering behind them.
+      if (refreshing) return [];
+      const out: SectionListData<Complaint, HistorySection>[] = [];
+      if (completed.length > 0) {
+        out.push({ key: 'completed', title: 'Completed', icon: 'checkmark-circle', data: completed });
+      }
+      if (rejected.length > 0) {
+        out.push({ key: 'rejected', title: 'Rejected by You', icon: 'close-circle', danger: true, data: rejected });
+      }
+      return out;
+    },
+    [refreshing, completed, rejected],
+  );
+
+
+return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.card} />
+
+        <SectionList
+          style={s.tabScroll}
+          contentContainerStyle={[
+            s.tabContainer,
+            { paddingBottom: bottomNavHeight + 20 },
+          ]}
+          sections={sections}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item, section }) =>
+            section.key === "rejected" ? renderRejectedCard(item) : renderTaskCard(item)
+          }
+          renderSectionHeader={({ section }) => (
+            <View style={s.historySection}>
+              <AppIcon
+                name={section.icon as any}
+                size={14}
+                color={section.danger ? colors.danger : colors.accent}
+                style={{ marginRight: 6 }}
+              />
+              <Text
+                style={[
+                  s.historySectionTitle,
+                  section.danger ? { color: colors.danger } : null,
+                ]}
+              >
+                {section.title}
+              </Text>
+            </View>
           )}
-         {!refreshing && rejected.length > 0 && (
-            <>
-              <View style={s.historySection}>
-                <Ionicons
-                  name="close-circle"
-                  size={14}
-                  color={colors.danger}
-                  style={{ marginRight: 6 }}
-                />
-                <Text style={[s.historySectionTitle, { color: colors.danger }]}>
-                  Rejected by You
-                </Text>
-              </View>
-              {rejected.map((c) => renderRejectedCard(c))}
-            </>
-          )}
-        </ScrollView>
+          ListHeaderComponent={listHeader}
+          stickySectionHeadersEnabled={false}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              colors={[colors.accent]}
+              tintColor={colors.accent}
+            />
+          }
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          updateCellsBatchingPeriod={50}
+          windowSize={7}
+          removeClippedSubviews
+        />
 
         <Modal
           visible={detailVisible}
@@ -578,7 +582,7 @@ return (
                 onPress={() => setDetailVisible(false)}
                 style={s.modalBackBtn}
               >
-                <Ionicons name="arrow-back" size={18} color={colors.text} />
+                <AppIcon name="arrow-back" size={18} color={colors.text} />
               </TouchableOpacity>
               <Text style={s.modalTopTitle}>Task Details</Text>
               <View style={{ width: 36 }} />
@@ -659,13 +663,13 @@ return (
                       handleCall(selectedComplaint.submittedByPhone)
                     }
                   >
-                    <Ionicons name="call-outline" size={20} color={colors.accent} />
+                    <AppIcon name="call-outline" size={20} color={colors.accent} />
                   </TouchableOpacity>
                 </View>
                 <Text style={s.modalSectionLabel}>LOCATION</Text>
                 <View style={s.locationCard}>
                   <View style={s.locationCardIcon}>
-                    <Ionicons
+                    <AppIcon
                       name="location-outline"
                       size={20}
                       color={colors.accent}
@@ -794,7 +798,7 @@ return (
             ]}
             pointerEvents="none"
           >
-            <Ionicons
+            <AppIcon
               name={
                 toast.type === "success"
                   ? "checkmark-circle"

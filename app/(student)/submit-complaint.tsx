@@ -1,4 +1,5 @@
-import { Ionicons } from "@expo/vector-icons";
+import { useMasterData, resolveRoom as resolveRoomFromMaster } from "../../hooks/useMasterData";
+import { AppIcon } from "@/components/AppIcon";
 import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import { getValidAccessToken } from '@/utils/secureAuth';
@@ -22,67 +23,6 @@ import {
 
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BASE_URL;
-import { useMasterData, resolveRoom as resolveRoomFromMaster, type Category } from "../../hooks/useMasterData";
-const SUB_ISSUES: Record<string, string[]> = {
-  electrical: [
-    "Projector not working",
-    "AC not working",
-    "Fan not working",
-    "Light not working",
-    "Power socket issue",
-    "Wiring problem",
-  ],
-  plumbing: [
-    "Water leakage",
-    "Tap not working",
-    "Blocked drain",
-    "No water supply",
-    "Broken pipe",
-  ],
-  carpentry: [
-    "Broken desk",
-    "Broken chair",
-    "Door not closing",
-    "Window damaged",
-    "Cupboard broken",
-    "Shelf damaged",
-  ],
-  cleaning: [
-    "Classroom dirty",
-    "Garbage not collected",
-    "Floor not cleaned",
-    "Dustbin full",
-    "Bad smell",
-  ],
-  technician: [
-    "Computer not working",
-    "Projector issue",
-    "WiFi not working",
-    "Printer issue",
-    "Speaker not working",
-    "Smart board issue",
-  ],
-  safety: [
-    "Emergency",
-    "Fire Hazard",
-    "Broken Stairs",
-    "Loose Railing",
-    "Suspicious Activity",
-    "Medical Emergency",
-  ],
-  washroom: [
-    "Washroom dirty",
-    "Water leakage in washroom",
-    "No water supply",
-    "Broken flush",
-    "Broken door/lock",
-    "Bad smell",
-    "Blocked drain",
-  ],
-  others: [],
-};
-
-
 async function uploadToCloudinary(
   uri: string,
   fileName: string,
@@ -99,7 +39,6 @@ export default function SubmitComplaintScreen() {
 
   const [selectedCategory, setSelectedCategory] = useState(initCategory);
   const [subIssue, setSubIssue] = useState("");
-  const [issueTitle, setIssueTitle] = useState("");
   const [description, setDescription] = useState("");
   const [roomInput, setRoomInput] = useState("");
   const [resolvedRoom, setResolvedRoom] = useState<{
@@ -208,8 +147,10 @@ const handleSubmit = async () => {
     setError("");
     const category = selectedCategory || "others";
     const finalSubIssue = subIssue || null;
-    const finalCustom = issueTitle.trim() || null;
-    if (!finalSubIssue && !finalCustom)
+    // The dedicated custom-issue input was removed, so a complaint is
+    // always submitted with a selected sub-issue.
+    const finalCustom: string | null = null;
+    if (!finalSubIssue)
       return setError("Please select or describe the issue.");
     if (!resolvedRoom) return setError("Please enter a valid room number.");
 
@@ -291,7 +232,7 @@ const selectedCategoryObj = masterData?.categories.find(
               onPress={() => router.replace("/" as any)}
               style={s.backBtn}
             >
-              <Ionicons name="arrow-back" size={18} color={colors.text} />
+              <AppIcon name="arrow-back" size={18} color={colors.text} />
             </TouchableOpacity>
             <Text style={s.headerTitle}>Report Issue</Text>
             <View style={{ width: 36 }} />
@@ -357,7 +298,7 @@ const selectedCategoryObj = masterData?.categories.find(
 
         {selectedCategory === "washroom" && masterData && (
             <View style={s.washroomNote}>
-              <Ionicons
+              <AppIcon
                 name="information-circle-outline"
                 size={14}
                 color={colors.infoText}
@@ -409,7 +350,7 @@ const selectedCategoryObj = masterData?.categories.find(
                   : null,
             ]}
           >
-            <Ionicons
+            <AppIcon
               name="location-outline"
               size={16}
               color={resolvedRoom ? colors.accent : colors.textMuted}
@@ -427,7 +368,7 @@ const selectedCategoryObj = masterData?.categories.find(
           </View>
           {resolvedRoom && (
             <View style={s.resolvedBox}>
-              <Ionicons
+              <AppIcon
                 name="checkmark-circle"
                 size={14}
                 color={colors.accent}
@@ -440,7 +381,7 @@ const selectedCategoryObj = masterData?.categories.find(
           )}
           {roomError ? (
             <View style={s.roomErrorBox}>
-              <Ionicons
+              <AppIcon
                 name="alert-circle-outline"
                 size={13}
                 color={colors.danger}
@@ -471,7 +412,7 @@ const selectedCategoryObj = masterData?.categories.find(
             {photo ? (
               <View style={s.photoSelected}>
                 <View style={s.photoSelectedIcon}>
-                  <Ionicons name="image-outline" size={22} color={colors.accent} />
+                  <AppIcon name="image-outline" size={22} color={colors.accent} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={s.photoName} numberOfLines={1}>
@@ -484,7 +425,7 @@ const selectedCategoryObj = masterData?.categories.find(
             ) : (
               <View style={s.photoEmpty}>
                 <View style={s.cameraIconWrap}>
-                  <Ionicons name="camera-outline" size={22} color={colors.textSecondary} />
+                  <AppIcon name="camera-outline" size={22} color={colors.textSecondary} />
                 </View>
                 <Text style={s.photoEmptyText}>
                   Upload photo or take a picture
@@ -495,7 +436,7 @@ const selectedCategoryObj = masterData?.categories.find(
 
           {error ? (
             <View style={s.errorBox}>
-              <Ionicons
+              <AppIcon
                 name="alert-circle-outline"
                 size={15}
                 color={colors.danger}
@@ -525,7 +466,7 @@ const selectedCategoryObj = masterData?.categories.find(
                 style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
               >
                 <Text style={[s.submitBtnText, !availabilityOpen && { color: colors.disabledText }]}>Submit Report</Text>
-                <Ionicons name="arrow-forward" size={16} color={!availabilityOpen ? colors.disabledText : colors.onPrimary} />
+                <AppIcon name="arrow-forward" size={16} color={!availabilityOpen ? colors.disabledText : colors.onPrimary} />
               </View>
             )}
           </TouchableOpacity>

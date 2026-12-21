@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from "@/components/AppIcon";
 import { setAccessToken, setRefreshToken } from '@/utils/secureAuth';
 import { saveUserCache } from '@/utils/cache';
 import { clearUserSession } from '@/utils/session';
@@ -39,9 +39,14 @@ export default function LoginScreen() {
   const [resetMessage, setResetMessage] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const authInFlightRef = useRef(false);
+  const passwordInputRef = useRef<TextInput>(null);
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     GoogleSignin.configure({ webClientId: WEB_CLIENT_ID, offlineAccess: false });
+    return () => {
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+    };
   }, []);
 
 const navigateByUser = async (userData: any, token: string, refreshToken: string) => {
@@ -196,7 +201,8 @@ const handleForgotPassword = async () => {
     try {
       await authAPI.forgotPassword(email.trim());
       setResetMessage("OTP sent to your email!");
-      setTimeout(() => {
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = setTimeout(() => {
         router.push({
           pathname: "/otp-verification",
           params: { email: email.trim(), fullName: "User", password: "", role: "", type: "password-reset" },
@@ -244,7 +250,7 @@ const handleForgotPassword = async () => {
 
           <Text style={s.label}>Email Address</Text>
           <View style={s.inputWrap}>
-            <Ionicons name="mail-outline" size={17} color={colors.textSecondary} style={s.inputIcon} />
+            <AppIcon name="mail-outline" size={17} color={colors.textSecondary} style={s.inputIcon} />
             <TextInput
               style={s.input}
               placeholder="email@vcet.edu.in"
@@ -254,6 +260,8 @@ const handleForgotPassword = async () => {
               onChangeText={setEmail}
               keyboardType="email-address"
               autoCapitalize="none"
+              returnKeyType="next"
+              onSubmitEditing={() => passwordInputRef.current?.focus()}
             />
           </View>
 
@@ -268,8 +276,9 @@ const handleForgotPassword = async () => {
             </TouchableOpacity>
           </View>
           <View style={s.inputWrap}>
-            <Ionicons name="lock-closed-outline" size={17} color={colors.textSecondary} style={s.inputIcon} />
+            <AppIcon name="lock-closed-outline" size={17} color={colors.textSecondary} style={s.inputIcon} />
             <TextInput
+              ref={passwordInputRef}
               style={s.input}
               placeholder="Enter your password"
               placeholderTextColor={colors.inputPlaceholder}
@@ -277,9 +286,11 @@ const handleForgotPassword = async () => {
               value={password}
               onChangeText={setPassword}
               secureTextEntry={!showPassword}
+              returnKeyType="done"
+              onSubmitEditing={handleLogin}
             />
             <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={s.eyeBtn}>
-              <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={18} color={colors.textSecondary} />
+              <AppIcon name={showPassword ? "eye-off-outline" : "eye-outline"} size={18} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 

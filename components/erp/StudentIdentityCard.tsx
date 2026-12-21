@@ -1,6 +1,7 @@
 import React, { memo, useEffect, useState } from 'react';
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
+import { AppIcon } from "@/components/AppIcon";
 import { useAppTheme } from '@/theme';
 
 export interface StudentIdentityCardProps {
@@ -67,9 +68,11 @@ export const StudentIdentityCard = memo(function StudentIdentityCard({
           ]}
         >
           {showPhoto ? (
-            <Image
+            <ExpoImage
               source={{ uri: photoUrl as string }}
               style={styles.avatarImg}
+              contentFit="cover"
+              cachePolicy="memory-disk"
               onError={() => setImgError(true)}
             />
           ) : (
@@ -132,7 +135,7 @@ export const StudentIdentityCard = memo(function StudentIdentityCard({
       {!!email && (
         <View style={[styles.footer, { borderTopColor: colors.divider }]}>
           <View style={styles.emailRow}>
-            <Ionicons name="mail-outline" size={13} color={colors.accent} />
+            <AppIcon name="mail-outline" size={13} color={colors.accent} />
             <Text style={[styles.emailText, { color: colors.textSecondary }]} numberOfLines={1}>
               {email}
             </Text>

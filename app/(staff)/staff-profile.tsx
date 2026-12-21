@@ -17,7 +17,7 @@ import {
   View
 } from "react-native";
 
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon, type AppIconName } from "@/components/AppIcon";
 import * as ImagePicker from "expo-image-picker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -72,29 +72,43 @@ type ProfileScreen =
   | "reportSecurity"
   | "settings"
   | "legal";
-export default function StaffProfileScreen({ onProfileUpdate }: { onProfileUpdate?: () => void }) {
+export default function StaffProfileScreen({
+  onProfileUpdate,
+  staffData: staffDataProp,
+  allComplaints,
+  staffUid,
+}: {
+  onProfileUpdate?: () => void;
+  /** Already-fetched dashboard profile — when provided the screen must not
+   *  issue its own `/auth/my-profile` request. */
+  staffData?: StaffData | null;
+  /** Already-synced complaints list — when provided the screen must not run
+   *  its own `syncStaffComplaints()` round trip. */
+  allComplaints?: any[];
+  staffUid?: string | null;
+}) {
   const insets = useSafeAreaInsets();
   const { mode, colors } = useAppTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
   const appearanceLabel = mode === "light" ? "Light" : mode === "dark" ? "Dark" : "System Default";
 
-  const [staffData, setStaffData] = useState<StaffData | null>(null);
+  const [staffData, setStaffData] = useState<StaffData | null>(staffDataProp ?? null);
   const [completedCount, setCompletedCount] = useState(0);
   const [profileScreen, setProfileScreen] = useState<ProfileScreen>("main");
-  const [screenHistory, setScreenHistory] = useState<ProfileScreen[]>([]);
+  // Sub-screen navigation history is never rendered: keeping it in a ref
+  // avoids a full re-render of this screen on every push/back.
+  const screenHistoryRef = useRef<ProfileScreen[]>([]);
 
   const navigateTo = (screen: ProfileScreen) => {
-    setScreenHistory((prev) => [...prev, profileScreen]);
+    screenHistoryRef.current = [...screenHistoryRef.current, profileScreen];
     setProfileScreen(screen);
   };
 
   const goBack = () => {
-    setScreenHistory((prev) => {
-      const newHistory = [...prev];
-      const lastScreen = newHistory.pop();
-      setProfileScreen(lastScreen || "main");
-      return newHistory;
-    });
+    const history = screenHistoryRef.current;
+    const lastScreen = history[history.length - 1];
+    screenHistoryRef.current = lastScreen ? history.slice(0, -1) : [];
+    setProfileScreen(lastScreen || "main");
   };
   const [photoUploading, setPhotoUploading] = useState(false);
 
@@ -163,16 +177,31 @@ const computeMonthlyCompleted = useCallback((complaints: any[], uid: string) => 
     }).length;
   }, []);
 
+  // Adopt the dashboard-owned profile whenever it changes so this screen
+  // never has to issue its own duplicate `/auth/my-profile` request.
   useEffect(() => {
-    authAPI.myProfile().then((res) => {
-      if (res?.profile) setStaffData(res.profile as any);
-    }).catch(() => {});
+    if (staffDataProp) setStaffData(staffDataProp);
+  }, [staffDataProp]);
+
+  const bootstrappedRef = useRef(false);
+  useEffect(() => {
+    if (bootstrappedRef.current) return;
+    bootstrappedRef.current = true;
+
+    if (!staffDataProp) {
+      authAPI.myProfile().then((res) => {
+        if (res?.profile) setStaffData(res.profile as any);
+      }).catch(() => {});
+    }
+
+    const uid = staffUid ?? loadUserCache()?.uid;
+    if (!uid) return;
+
+    // The dashboard already keeps a synced complaints list: reuse it instead
+    // of running a second syncStaffComplaints() round trip here.
+    if (allComplaints) return;
 
     (async () => {
-      const cachedUser = loadUserCache();
-      const uid = cachedUser?.uid;
-      if (!uid) return;
-
       const local = await getStaffComplaintsFromDb(uid);
       if (local.length > 0) {
         setCompletedCount(computeMonthlyCompleted(local, uid));
@@ -184,7 +213,15 @@ const computeMonthlyCompleted = useCallback((complaints: any[], uid: string) => 
         setCompletedCount(computeMonthlyCompleted(updated, uid));
       } catch {}
     })();
-  }, [computeMonthlyCompleted]);
+  }, [allComplaints, computeMonthlyCompleted, staffDataProp, staffUid]);
+
+  // Recompute the monthly performance score whenever the shared list updates.
+  useEffect(() => {
+    if (!allComplaints) return;
+    const uid = staffUid ?? loadUserCache()?.uid;
+    if (!uid) return;
+    setCompletedCount(computeMonthlyCompleted(allComplaints, uid));
+  }, [allComplaints, computeMonthlyCompleted, staffUid]);
 
 const handlePickPhoto = useCallback(async () => {
     try {
@@ -209,7 +246,7 @@ const handlePickPhoto = useCallback(async () => {
       if (!res.ok) throw new Error(resJson?.error || `Upload save failed (${res.status})`);
       setStaffData((prev) => (prev ? { ...prev, photoUrl: url } : prev));
       onProfileUpdate?.();
-    } catch (err: any) {
+    } catch {
     } finally {
       setPhotoUploading(false);
     }
@@ -360,7 +397,7 @@ const renderProfileMain = () => (
             {photoUploading ? (
               <ActivityIndicator size="small" color={colors.onPrimary} />
             ) : (
-              <Ionicons name="camera" size={13} color={colors.onPrimary} />
+              <AppIcon name="camera" size={13} color={colors.onPrimary} />
             )}
           </View>
         </TouchableOpacity>
@@ -394,7 +431,7 @@ const renderProfileMain = () => (
      <View style={s.settingsList}>
         {[
           {
-            icon: "person-outline" as keyof typeof Ionicons.glyphMap,
+            icon: "person-outline" as AppIconName,
             bg: colors.surfaceMuted,
             label: "Personal Information",
             color: colors.text,
@@ -407,21 +444,21 @@ const renderProfileMain = () => (
             },
           },
       {
-            icon: "settings-outline" as keyof typeof Ionicons.glyphMap,
+            icon: "settings-outline" as AppIconName,
             bg: colors.surfaceMuted,
             label: "Settings",
             color: colors.text,
             onPress: () => navigateTo("settings"),
           },
           {
-            icon: "information-circle-outline" as keyof typeof Ionicons.glyphMap,
+            icon: "information-circle-outline" as AppIconName,
             bg: colors.infoSoft,
             label: "Legal",
             color: colors.text,
             onPress: () => navigateTo("legal"),
           },
 {
-            icon: "log-out-outline" as keyof typeof Ionicons.glyphMap,
+            icon: "log-out-outline" as AppIconName,
             bg: colors.dangerSoft,
             label: isLoggingOut ? "Logging out..." : "Log Out",
             color: colors.danger,
@@ -434,14 +471,14 @@ const renderProfileMain = () => (
             onPress={item.onPress}
           >
             <View style={[s.settingIcon, { backgroundColor: item.bg }]}>
-              <Ionicons
+              <AppIcon
                 name={item.icon}
                 size={18}
                 color={item.color === colors.danger ? colors.danger : colors.textSecondary}
               />
             </View>
             <Text style={[s.settingLabel, { color: item.color }]}>{item.label}</Text>
-            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+            <AppIcon name="chevron-forward" size={16} color={colors.textMuted} />
           </TouchableOpacity>
         ))}
       </View>
@@ -460,7 +497,7 @@ const renderProfileMain = () => (
       >
         <View style={s.subPageHeader}>
          <TouchableOpacity style={s.backBtn} onPress={goBack}>
-          <Ionicons name="arrow-back" size={18} color={colors.text} />
+          <AppIcon name="arrow-back" size={18} color={colors.text} />
         </TouchableOpacity>
         <Text style={s.subPageTitle}>Personal Information</Text>
         </View>
@@ -557,7 +594,7 @@ const renderProfileMain = () => (
               resizeMode="contain"
             />
             <View style={s.privacyNote}>
-              <Ionicons name="lock-closed-outline" size={16} color={colors.textSecondary} />
+              <AppIcon name="lock-closed-outline" size={16} color={colors.textSecondary} />
               <Text style={s.privacyNoteText}>
                 Your ID card is only visible to you and Admin.
               </Text>
@@ -567,7 +604,7 @@ const renderProfileMain = () => (
         <View style={s.formCard}>
           <Text style={s.formSectionLabel}>ACCOUNT PRIVACY</Text>
           <View style={s.privacyNote}>
-            <Ionicons name="shield-checkmark-outline" size={16} color={colors.textSecondary} />
+            <AppIcon name="shield-checkmark-outline" size={16} color={colors.textSecondary} />
             <Text style={s.privacyNoteText}>
               Your personal data is securely stored and accessible only to Admin.
             </Text>
@@ -589,7 +626,7 @@ const renderProfileMain = () => (
       >
         <View style={s.subPageHeader}>
         <TouchableOpacity style={s.backBtn} onPress={goBack}>
-          <Ionicons name="arrow-back" size={18} color={colors.text} />
+          <AppIcon name="arrow-back" size={18} color={colors.text} />
         </TouchableOpacity>
         <Text style={s.subPageTitle}>Change Password</Text>
         </View>
@@ -607,7 +644,7 @@ const renderProfileMain = () => (
                 secureTextEntry={!showCurrentPw}
               />
               <TouchableOpacity onPress={() => setShowCurrentPw(!showCurrentPw)}>
-                <Ionicons
+                <AppIcon
                   name={showCurrentPw ? "eye-off-outline" : "eye-outline"}
                   size={18}
                   color={colors.textMuted}
@@ -627,7 +664,7 @@ const renderProfileMain = () => (
                 secureTextEntry={!showNewPw}
               />
               <TouchableOpacity onPress={() => setShowNewPw(!showNewPw)}>
-                <Ionicons
+                <AppIcon
                   name={showNewPw ? "eye-off-outline" : "eye-outline"}
                   size={18}
                   color={colors.textMuted}
@@ -647,7 +684,7 @@ const renderProfileMain = () => (
                 secureTextEntry={!showConfirmPw}
               />
               <TouchableOpacity onPress={() => setShowConfirmPw(!showConfirmPw)}>
-                <Ionicons
+                <AppIcon
                   name={showConfirmPw ? "eye-off-outline" : "eye-outline"}
                   size={18}
                   color={colors.textMuted}
@@ -666,7 +703,7 @@ const renderProfileMain = () => (
               },
             ].map((r) => (
               <View key={r.rule} style={s.pwRuleRow}>
-                <Ionicons
+                <AppIcon
                   name={r.ok ? "checkmark-circle" : "ellipse-outline"}
                   size={14}
                   color={r.ok ? colors.accent : colors.textMuted}
@@ -712,7 +749,7 @@ const renderProfileMain = () => (
       >
         <View style={s.subPageHeader}>
           <TouchableOpacity style={s.backBtn} onPress={goBack}>
-          <Ionicons name="arrow-back" size={18} color={colors.text} />
+          <AppIcon name="arrow-back" size={18} color={colors.text} />
         </TouchableOpacity>
         <Text style={s.subPageTitle}>Report Security Issue</Text>
         </View>
@@ -790,7 +827,7 @@ const renderSettings = () => (
     >
       <View style={s.subPageHeader}>
         <TouchableOpacity style={[s.backBtn, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]} onPress={goBack}>
-          <Ionicons name="arrow-back" size={18} color={colors.text} />
+          <AppIcon name="arrow-back" size={18} color={colors.text} />
         </TouchableOpacity>
         <Text style={[s.subPageTitle, { color: colors.text }]}>Settings</Text>
       </View>
@@ -825,10 +862,10 @@ const renderSettings = () => (
           }}
         >
           <View style={[s.settingIcon, { backgroundColor: colors.accentSoft }]}>
-            <Ionicons name="lock-closed-outline" size={18} color={colors.accent} />
+            <AppIcon name="lock-closed-outline" size={18} color={colors.accent} />
           </View>
           <Text style={s.securityRowLabel}>Change Password</Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+          <AppIcon name="chevron-forward" size={16} color={colors.textMuted} />
         </TouchableOpacity>
         <View style={s.securityDivider} />
         <TouchableOpacity
@@ -837,10 +874,10 @@ const renderSettings = () => (
           onPress={handleLogoutAllDevices}
         >
           <View style={[s.settingIcon, { backgroundColor: colors.accentSoft }]}>
-            <Ionicons name="phone-portrait-outline" size={18} color={colors.accent} />
+            <AppIcon name="phone-portrait-outline" size={18} color={colors.accent} />
           </View>
           <Text style={s.securityRowLabel}>Logout from All Devices</Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+          <AppIcon name="chevron-forward" size={16} color={colors.textMuted} />
         </TouchableOpacity>
         <View style={s.securityDivider} />
         <TouchableOpacity
@@ -855,10 +892,10 @@ const renderSettings = () => (
           }}
         >
           <View style={[s.settingIcon, { backgroundColor: colors.warningSoft }]}>
-            <Ionicons name="shield-outline" size={18} color={colors.warning} />
+            <AppIcon name="shield-outline" size={18} color={colors.warning} />
           </View>
           <Text style={s.securityRowLabel}>Report Security Issue</Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+          <AppIcon name="chevron-forward" size={16} color={colors.textMuted} />
         </TouchableOpacity>
         <View style={s.securityDivider} />
         <TouchableOpacity
@@ -867,10 +904,10 @@ const renderSettings = () => (
           onPress={handleDeleteAccount}
         >
           <View style={[s.settingIcon, { backgroundColor: colors.dangerSoft }]}>
-            <Ionicons name="trash-outline" size={18} color={colors.danger} />
+            <AppIcon name="trash-outline" size={18} color={colors.danger} />
           </View>
           <Text style={[s.securityRowLabel, { color: colors.danger }]}>Delete Account</Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.danger} />
+          <AppIcon name="chevron-forward" size={16} color={colors.danger} />
         </TouchableOpacity>
       </View>
     </ScrollView>
@@ -879,33 +916,33 @@ const renderSettings = () => (
 const renderLegal = () => (
     <ScrollView
       style={s.tabScroll}
-      contentContainerStyle={[s.tabContainer, { paddingTop: insets.top + 16, paddingBottom: 40 }]}
+      contentContainerStyle={[s.tabContainer, { paddingTop: insets.top + 20, paddingBottom: 40 }]}
       showsVerticalScrollIndicator={false}
     >
       <View style={s.subPageHeader}>
         <TouchableOpacity style={s.backBtn} onPress={goBack}>
-          <Ionicons name="arrow-back" size={18} color={colors.text} />
+          <AppIcon name="arrow-back" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={s.subPageTitle}>Legal</Text>
       </View>
       {[
-    { label: "Terms & Conditions", icon: "document-text-outline", type: "terms" },
+        { label: "Terms & Conditions", icon: "document-text-outline", type: "terms" },
         { label: "Privacy Policy", icon: "shield-checkmark-outline", type: "privacy" },
-      { label: "Copyright", icon: "ribbon-outline", type: "copyright" },
+        { label: "Copyright", icon: "ribbon-outline", type: "copyright" },
       ].map((item, index) => (
         <TouchableOpacity
           key={index}
           style={s.legalRow}
           activeOpacity={0.85}
-        onPress={() => router.push({ pathname: "/legal/terms-and-conditions", params: { type: item.type } } as any)}
+          onPress={() => router.push({ pathname: "/legal/terms-and-conditions", params: { type: item.type } } as any)}
         >
           <View style={s.menuCardLeft}>
-            <View style={[s.settingIcon, { backgroundColor: colors.infoSoft }]}>
-              <Ionicons name={item.icon as any} size={18} color={colors.info} />
+            <View style={[s.legalIconWrap, { backgroundColor: colors.infoSoft }]}>
+              <AppIcon name={item.icon as any} size={18} color={colors.info} />
             </View>
-            <Text style={s.settingLabel}>{item.label}</Text>
+            <Text style={s.legalLabel}>{item.label}</Text>
           </View>
-          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+          <AppIcon name="chevron-forward" size={20} color={colors.textMuted} />
         </TouchableOpacity>
       ))}
     </ScrollView>
@@ -987,7 +1024,7 @@ return (
           ]}
           pointerEvents="none"
         >
-          <Ionicons
+          <AppIcon
             name={
               toast.type === "success"
                 ? "checkmark-circle"
@@ -1366,6 +1403,23 @@ securityDivider: {
     marginBottom: 12,
     borderWidth: 1.5,
     borderColor: c.border,
+    shadowColor: c.shadow,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 4,
+    elevation: 1,
+  },
+  legalIconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  legalLabel: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: c.text,
   },
   menuCardLeft: {
     flexDirection: "row",

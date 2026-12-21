@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useCallback } from 'react'
 import { useLoadingStore } from '../store/loadingStore'
 
 const MIN_DISPLAY_MS = 300
@@ -11,8 +11,6 @@ type UseLoadingReturn = {
 
 export function useLoading(): UseLoadingReturn {
   const { setLoading, isLoading } = useLoadingStore()
-  const timerRef = useRef<Record<string, number>>({})
-
   const withLoading = useCallback(async <T>(key: string, fn: () => Promise<T>): Promise<T> => {
     setLoading(key, true)
     const startTime = Date.now()

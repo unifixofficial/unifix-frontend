@@ -1,9 +1,9 @@
-import { getValidAccessToken } from '@/utils/secureAuth';
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from "@/components/AppIcon";
+import { apiGet } from "@/services/api";
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Dimensions,
+  FlatList,
   Image,
   Modal,
   RefreshControl,
@@ -15,8 +15,6 @@ import {
   View
 } from "react-native";
 import { ThemeColors, useAppTheme } from "@/theme";
-import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 
 const FILTER_TABS = ["All", "Pending", "Assigned", "In Progress", "Completed", "Rejected"];
 
@@ -55,7 +53,11 @@ function formatTimeAgo(ts: any): string {
   return `${Math.floor(hrs / 24)}d ago`;
 }
 
-const SCREEN_WIDTH = Dimensions.get("window").width;
+/** Cache of /admin/user/{uid} lookups so reopening a complaint modal does not
+ *  refetch the same staff identities. 5-minute TTL, bounded size. */
+const staffDetailsCache = new Map<string, { user: any; ts: number }>();
+const STAFF_DETAILS_TTL_MS = 5 * 60 * 1000;
+const STAFF_DETAILS_MAX_ENTRIES = 200;
 
 function ComplaintCardSkeleton({ styles, surfaceMuted }: { styles: any; surfaceMuted: string }) {
   return (
@@ -74,57 +76,6 @@ function ComplaintCardSkeleton({ styles, surfaceMuted }: { styles: any; surfaceM
   );
 }
 
-function ImageZoom({ uri }: { uri: string }) {
-  const scale = useSharedValue(1);
-  const savedScale = useSharedValue(1);
-  const translateX = useSharedValue(0);
-  const translateY = useSharedValue(0);
-  const savedX = useSharedValue(0);
-  const savedY = useSharedValue(0);
-
-  const pinch = Gesture.Pinch()
-    .onUpdate((e) => { scale.value = Math.min(Math.max(savedScale.value * e.scale, 1), 4); })
-    .onEnd(() => {
-      savedScale.value = scale.value;
-      if (scale.value <= 1) {
-        scale.value = withTiming(1);
-        translateX.value = withTiming(0);
-        translateY.value = withTiming(0);
-        savedScale.value = 1;
-        savedX.value = 0;
-        savedY.value = 0;
-      }
-    });
-
-  const pan = Gesture.Pan()
-    .minPointers(2)
-    .onUpdate((e) => {
-      if (scale.value > 1) {
-        translateX.value = savedX.value + e.translationX;
-        translateY.value = savedY.value + e.translationY;
-      }
-    })
-    .onEnd(() => {
-      savedX.value = translateX.value;
-      savedY.value = translateY.value;
-    });
-
-  const composed = Gesture.Simultaneous(pinch, pan);
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }, { translateX: translateX.value }, { translateY: translateY.value }],
-  }));
-  const imgWidth = SCREEN_WIDTH - 40;
-
-  return (
-    <View style={[{ height: 220, borderRadius: 14, overflow: "hidden", marginTop: 8 }, { width: imgWidth }]}>
-      <GestureDetector gesture={composed}>
-        <Animated.View style={[animatedStyle, { width: imgWidth, height: 220 }]}>
-          <Image source={{ uri }} style={{ width: imgWidth, height: 220 }} resizeMode="cover" />
-        </Animated.View>
-      </GestureDetector>
-    </View>
-  );
-}
 export const ComplaintDetailModal = memo(function ComplaintDetailModal({ complaint, visible, onClose, onIWillHandle, onMarkResolved, actionLoading }: {
   complaint: any;
   visible: boolean;
@@ -154,25 +105,36 @@ const [rejectedByDetails, setRejectedByDetails] = useState<Record<string, any>>(
 
 const fetchStaffDetails = useCallback(async () => {
   if (!visible || !complaint?.rejectedBy?.length) return;
-  const details: Record<string, any> = {};
-  for (const r of complaint.rejectedBy) {
-    if (!r.uid) continue;
-    try {
-const base = process.env.EXPO_PUBLIC_BASE_URL;
-const token = await getValidAccessToken();
-      if (!token) continue;
-
-      const res = await fetch(`${base}/admin/user/${r.uid}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await res.json();
-      if (data.success && data.user) details[r.uid] = data.user;
-    } catch (e) {
-      // console.log("Error fetching staff:", e);
+  try {
+    const uids = Array.from(new Set(complaint.rejectedBy.map((r: any) => r.uid).filter(Boolean))) as string[];
+    const entries = await Promise.all(
+      uids.map(async (uid) => {
+        const cached = staffDetailsCache.get(uid);
+        if (cached && Date.now() - cached.ts < STAFF_DETAILS_TTL_MS) {
+          return [uid, cached.user] as const;
+        }
+        try {
+          const data = await apiGet(`/admin/user/${uid}`);
+          if (data.success && data.user) {
+            if (staffDetailsCache.size >= STAFF_DETAILS_MAX_ENTRIES) staffDetailsCache.clear();
+            staffDetailsCache.set(uid, { user: data.user, ts: Date.now() });
+            return [uid, data.user] as const;
+          }
+          return null;
+        } catch {
+          return null;
+        }
+      })
+    );
+    const details: Record<string, any> = {};
+    for (const entry of entries) {
+      if (entry) details[entry[0]] = entry[1];
     }
+    setRejectedByDetails(details);
+  } catch {
+    // ignore auth/network errors when closing modal
   }
-  setRejectedByDetails(details);
-}, [visible, complaint?.rejectedBy, complaint?.id]);
+}, [visible, complaint?.rejectedBy]);
 
 useEffect(() => {
   fetchStaffDetails();
@@ -193,11 +155,10 @@ const TIMELINE = [
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <GestureHandlerRootView style={{ flex: 1 }}>
         <View style={styles.modalContainer}>
           <View style={styles.modalHeader}>
             <TouchableOpacity onPress={onClose} style={styles.modalBackBtn}>
-              <Ionicons name="arrow-back" size={22} color={colors.text} />
+              <AppIcon name="arrow-back" size={22} color={colors.text} />
             </TouchableOpacity>
             <Text style={styles.modalTitle}>Complaint Details</Text>
             <View style={{ width: 36 }} />
@@ -212,13 +173,13 @@ const TIMELINE = [
               </View>
               {isFlagged && (
                 <View style={styles.flagPill}>
-                  <Ionicons name="flag" size={11} color={colors.danger} />
+                  <AppIcon name="flag" size={11} color={colors.danger} />
                   <Text style={styles.flagPillText}>FLAGGED</Text>
                 </View>
               )}
               {complaint.hodEmailSent && (
                 <View style={styles.hodPill}>
-                  <Ionicons name="mail" size={11} color={colors.warning} />
+                  <AppIcon name="mail" size={11} color={colors.warning} />
                   <Text style={styles.hodPillText}>HOD NOTIFIED</Text>
                 </View>
               )}
@@ -238,7 +199,7 @@ const TIMELINE = [
                 <Modal visible={imageModal} transparent animationType="fade" onRequestClose={() => setImageModal(false)}>
                   <View style={styles.fullImageWrap}>
                     <TouchableOpacity style={styles.closeZoomBtn} onPress={() => setImageModal(false)}>
-                      <Ionicons name="close" size={28} color="#ffffff" />
+                      <AppIcon name="close" size={28} color="#ffffff" />
                     </TouchableOpacity>
                     <Image source={{ uri: complaint.photoUrl }} style={styles.fullImage} resizeMode="contain" />
                   </View>
@@ -302,14 +263,14 @@ const TIMELINE = [
                       <ActivityIndicator size="small" color={colors.textOnAccent} />
                     ) : (
                       <>
-                        <Ionicons name="hand-left" size={16} color={colors.textOnAccent} />
+                        <AppIcon name="hand-left" size={16} color={colors.textOnAccent} />
                         <Text style={styles.iwillhandleBtnText}>I Will Handle</Text>
                       </>
                     )}
                   </TouchableOpacity>
                 ) : (
                   <View style={styles.adminHandlingBadge}>
-                    <Ionicons name="hand-left" size={14} color={colors.accent} />
+                    <AppIcon name="hand-left" size={14} color={colors.accent} />
                     <Text style={styles.adminHandlingText}>You are handling this</Text>
                   </View>
                 )}
@@ -318,7 +279,7 @@ const TIMELINE = [
                     <ActivityIndicator size="small" color={colors.textOnAccent} />
                   ) : (
                     <>
-                      <Ionicons name="checkmark-circle" size={16} color={colors.textOnAccent} />
+                      <AppIcon name="checkmark-circle" size={16} color={colors.textOnAccent} />
                       <Text style={styles.resolveBtnText}>Mark as Resolved</Text>
                     </>
                   )}
@@ -328,7 +289,7 @@ const TIMELINE = [
 
             {complaint.flagResolved && (
               <View style={styles.flagResolvedBadge}>
-                <Ionicons name="checkmark-circle" size={16} color={colors.accent} />
+                <AppIcon name="checkmark-circle" size={16} color={colors.accent} />
                 <Text style={styles.flagResolvedText}>Resolved by {complaint.flagResolvedBy === "admin" ? "Admin" : "Staff"}</Text>
               </View>
             )}
@@ -338,7 +299,7 @@ const TIMELINE = [
                 <Text style={styles.sectionLabel}>Student Rating</Text>
                 <View style={styles.starsRow}>
                   {[1, 2, 3, 4, 5].map(i => (
-                    <Ionicons key={i} name={i <= complaint.rating ? "star" : "star-outline"} size={20} color={i <= complaint.rating ? colors.warning : colors.border} />
+                    <AppIcon key={i} name={i <= complaint.rating ? "star" : "star-outline"} size={20} color={i <= complaint.rating ? colors.warning : colors.border} />
                   ))}
                   <Text style={styles.ratingNum}>{complaint.rating}/5</Text>
                 </View>
@@ -369,13 +330,13 @@ const TIMELINE = [
             <View style={{ backgroundColor: colors.card, borderRadius: 8, padding: 10, marginBottom: 8, gap: 4 }}>
               {staffInfo.email && (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <Ionicons name="mail-outline" size={13} color={colors.textSecondary} />
+                  <AppIcon name="mail-outline" size={13} color={colors.textSecondary} />
                   <Text style={{ fontSize: 12, color: colors.text, fontWeight: "500" }}>{staffInfo.email}</Text>
                 </View>
               )}
               {staffInfo.phone && (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <Ionicons name="call-outline" size={13} color={colors.textSecondary} />
+                  <AppIcon name="call-outline" size={13} color={colors.textSecondary} />
                   <Text style={{ fontSize: 12, color: colors.text, fontWeight: "500" }}>{staffInfo.phone}</Text>
                 </View>
               )}
@@ -393,8 +354,84 @@ const TIMELINE = [
             <View style={{ height: 40 }} />
           </ScrollView>
         </View>
-      </GestureHandlerRootView>
     </Modal>
+  );
+});
+
+const ComplaintCard = memo(function ComplaintCard({
+  item,
+  styles,
+  colors,
+  statusColors,
+  statusBg,
+  onPress,
+}: {
+  item: any;
+  styles: any;
+  colors: ThemeColors;
+  statusColors: Record<string, string>;
+  statusBg: Record<string, string>;
+  onPress: (item: any) => void;
+}) {
+  const isFlagged = item.flagged && ["pending", "assigned", "in_progress"].includes(item.status);
+  const statusColor = statusColors[item.status] || colors.textSecondary;
+  const statusBackground = statusBg[item.status] || colors.surfaceMuted;
+
+  return (
+    <TouchableOpacity
+      style={[styles.complaintCard, isFlagged && styles.complaintCardFlagged]}
+      onPress={() => onPress(item)}
+      activeOpacity={0.85}
+    >
+      <View style={styles.complaintCardTop}>
+        <Text style={styles.complaintId}>#{item.ticketId || item.id?.slice(0, 6)} · {formatTimeAgo(item.createdAt)}</Text>
+        <View style={[styles.statusChip, { backgroundColor: statusBackground }]}>
+          <Text style={[styles.statusChipText, { color: statusColor }]}>
+            {isFlagged ? "FLAGGED" : item.status?.replace("_", " ").toUpperCase()}
+          </Text>
+        </View>
+      </View>
+      <Text style={styles.complaintTitle} numberOfLines={1}>
+        {item.subIssue || item.customIssue || item.category || "Complaint"}
+      </Text>
+      <View style={styles.complaintMeta}>
+        <View style={styles.complaintMetaItem}>
+          <AppIcon name="person-outline" size={12} color={colors.textSecondary} />
+          <Text style={styles.complaintMetaText}>{item.submittedByName || "N/A"} ({item.submittedByRole || ""})</Text>
+        </View>
+        <View style={styles.complaintMetaItem}>
+          <AppIcon name="construct-outline" size={12} color={colors.textSecondary} />
+          <Text style={styles.complaintMetaText}>{item.category || "N/A"}</Text>
+        </View>
+      </View>
+      {item.assignedToName ? (
+        <View style={styles.assignedRow}>
+          <View style={styles.assignedAvatar}>
+            <AppIcon name="person" size={12} color={colors.accent} />
+          </View>
+          <View>
+            <Text style={styles.assignedLabel}>STAFF</Text>
+            <Text style={styles.assignedName}>{item.assignedToName}</Text>
+          </View>
+          <View style={styles.assignedEditBtn}>
+            <AppIcon name="create-outline" size={14} color={colors.accent} />
+          </View>
+        </View>
+      ) : (
+        <View style={styles.unassignedRow}>
+          <Text style={styles.unassignedText}>Unassigned</Text>
+          <View style={styles.assignIconBtn}>
+            <AppIcon name="person-add-outline" size={16} color={colors.textSecondary} />
+          </View>
+        </View>
+      )}
+      {item.hodEmailSent && (
+        <View style={styles.hodMiniTag}>
+          <AppIcon name="mail" size={11} color={colors.warning} />
+          <Text style={styles.hodMiniTagText}>HOD Notified</Text>
+        </View>
+      )}
+    </TouchableOpacity>
   );
 });
 interface ComplaintsScreenProps {
@@ -433,13 +470,26 @@ export default memo(function AdminComplaintsScreen({
   const [activeFilter, setActiveFilter] = useState("All");
 const [selectedComplaintId, setSelectedComplaintId] = useState<string | null>(null);
 const [modalVisible, setModalVisible] = useState(false);
-const selectedComplaint = allComplaints.find((c) => c.id === selectedComplaintId) ?? null;
+const selectedComplaint = useMemo(
+  () => allComplaints.find((c) => c.id === selectedComplaintId) ?? null,
+  [allComplaints, selectedComplaintId]
+);
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
   const searchInputRef = useRef<any>(null);
 
+  useEffect(() => {
+    if (!searchQuery.trim()) {
+      setDebouncedQuery("");
+      return;
+    }
+    const timer = setTimeout(() => setDebouncedQuery(searchQuery), 200);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
 const filteredComplaints = useMemo(() => allComplaints.filter((c) => {
-  const q = searchQuery.trim().toLowerCase();
+  const q = debouncedQuery.trim().toLowerCase();
   let statusMatch = false;
   if (activeFilter === "All") statusMatch = true;
   else if (activeFilter === "Rejected") {
@@ -456,7 +506,7 @@ const filteredComplaints = useMemo(() => allComplaints.filter((c) => {
     const searchable = [c.submittedByName, c.submittedByEmail, c.assignedToName, c.category, c.subIssue, c.customIssue, c.description, c.location, c.roomNumber, c.floor, c.building, c.roomDetail, c.ticketId, c.submittedByRole]
       .filter(Boolean).join(" ").toLowerCase();
     return statusMatch && searchable.includes(q);
-  }), [allComplaints, activeFilter, searchQuery]);
+  }), [allComplaints, activeFilter, debouncedQuery]);
 
 const dynamicSuggestions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -465,7 +515,6 @@ const dynamicSuggestions = useMemo(() => {
   }, [searchQuery]);
 
 const openTasksCount = useMemo(() => allComplaints.filter((c) => ["pending", "assigned", "in_progress"].includes(c.status)).length, [allComplaints]);
-const rejectedCount = useMemo(() => allComplaints.filter((c) => c.status === "rejected").length, [allComplaints]);
 
 const getSuggestionIcon = useCallback((query: string) => {
     if (query.startsWith("role:")) return "person";
@@ -481,6 +530,126 @@ const openComplaint = useCallback((item: any) => {
   setModalVisible(true);
 }, []);
 
+const listHeader = useMemo(() => (
+  <View style={styles.section}>
+    <View style={styles.searchWrapper}>
+      <View style={[styles.searchBox, searchFocused && styles.searchBoxFocused]}>
+        <AppIcon name="search" size={16} color={colors.textSecondary} />
+        <TextInput
+          ref={searchInputRef}
+          style={styles.searchInput}
+          placeholder="Search by ID, category or student name..."
+          placeholderTextColor={colors.textMuted}
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          onFocus={() => setSearchFocused(true)}
+          onBlur={() => setTimeout(() => setSearchFocused(false), 150)}
+          returnKeyType="search"
+        />
+        {searchQuery.length > 0 && (
+          <TouchableOpacity onPress={() => setSearchQuery("")} style={styles.clearBtn}>
+            <AppIcon name="close" size={14} color={colors.textSecondary} />
+          </TouchableOpacity>
+        )}
+      </View>
+      {searchFocused && (
+        <View style={styles.suggestionsBox}>
+          {dynamicSuggestions.map((s, i) => (
+            <TouchableOpacity
+              key={i}
+              style={[styles.suggestionRow, i < dynamicSuggestions.length - 1 && styles.suggestionRowBorder]}
+              onPress={() => { searchInputRef.current?.blur(); setSearchFocused(false); setSearchQuery(s.query); }}
+            >
+              <AppIcon name={getSuggestionIcon(s.query) as any} size={14} color={colors.textMuted} />
+              <Text style={styles.suggestionText}>{s.label}</Text>
+              <AppIcon name="arrow-forward" size={14} color={colors.textMuted} />
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+    </View>
+
+    <View style={styles.openTasksCard}>
+      <View>
+        <Text style={styles.openTasksLabel}>OPEN TASKS</Text>
+        <Text style={styles.openTasksValue}>{openTasksCount} Active</Text>
+      </View>
+      <AppIcon name="flash" size={28} color={colors.accent} />
+    </View>
+
+    {debouncedQuery.length > 0 && (
+      <Text style={styles.resultCount}>{filteredComplaints.length} result{filteredComplaints.length !== 1 ? "s" : ""} for &quot;{debouncedQuery}&quot;</Text>
+    )}
+
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterRow}>
+      {FILTER_TABS.map((tab) => (
+        <TouchableOpacity
+          key={tab}
+          style={[styles.filterChip, activeFilter === tab && styles.filterChipActive]}
+          onPress={() => setActiveFilter(tab)}
+        >
+          <Text style={[styles.filterChipText, activeFilter === tab && styles.filterChipTextActive]}>{tab}</Text>
+        </TouchableOpacity>
+      ))}
+    </ScrollView>
+  </View>
+), [
+  styles,
+  colors,
+  searchFocused,
+  searchQuery,
+  debouncedQuery,
+  dynamicSuggestions,
+  getSuggestionIcon,
+  openTasksCount,
+  filteredComplaints.length,
+  activeFilter,
+]);
+
+const listEmpty = useMemo(() => {
+  if (refreshing) {
+    return (
+      <View style={styles.listContentPad}>
+        <ComplaintCardSkeleton styles={styles} surfaceMuted={colors.surfaceMuted} />
+        <ComplaintCardSkeleton styles={styles} surfaceMuted={colors.surfaceMuted} />
+        <ComplaintCardSkeleton styles={styles} surfaceMuted={colors.surfaceMuted} />
+        <ComplaintCardSkeleton styles={styles} surfaceMuted={colors.surfaceMuted} />
+      </View>
+    );
+  }
+  return (
+    <View style={[styles.emptyCard, styles.listContentPad]}>
+      <AppIcon name={debouncedQuery ? "search-outline" : "documents-outline"} size={36} color={colors.textMuted} style={{ marginBottom: 10 }} />
+      <Text style={styles.emptyTitle}>
+        {debouncedQuery ? `No results for "${debouncedQuery}"` : activeFilter !== "All" ? `No ${activeFilter.toLowerCase()} complaints` : "No complaints yet"}
+      </Text>
+      <Text style={styles.emptySubText}>
+        {debouncedQuery ? "Try a different search term" : "Complaints will appear here once submitted"}
+      </Text>
+      {searchQuery.length > 0 && (
+        <TouchableOpacity style={styles.clearSearchBtn} onPress={() => setSearchQuery("")}>
+          <Text style={styles.clearSearchBtnText}>Clear Search</Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+}, [refreshing, styles, colors.surfaceMuted, colors.textMuted, debouncedQuery, activeFilter, searchQuery.length]);
+
+const renderComplaintItem = useCallback(({ item }: { item: any }) => (
+  <View style={styles.listContentPad}>
+    <ComplaintCard
+      item={item}
+      styles={styles}
+      colors={colors}
+      statusColors={STATUS_COLORS}
+      statusBg={STATUS_BG}
+      onPress={openComplaint}
+    />
+  </View>
+), [styles, colors, STATUS_COLORS, STATUS_BG, openComplaint]);
+
+const keyExtractor = useCallback((item: any) => item.id, []);
+
   return (
     <View style={styles.root}>
       <View style={styles.header}>
@@ -488,10 +657,20 @@ const openComplaint = useCallback((item: any) => {
         <Text style={styles.headerSubtitle}>Oversee and resolve campus facility issues</Text>
       </View>
 
-     <ScrollView
+      <FlatList
         style={styles.scroll}
+        data={refreshing ? [] : filteredComplaints}
+        keyExtractor={keyExtractor}
+        renderItem={renderComplaintItem}
+        ListHeaderComponent={listHeader}
+        ListHeaderComponentStyle={{ zIndex: 100, elevation: 100 }}
+        ListEmptyComponent={listEmpty}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: 100 }}
+        initialNumToRender={10}
+        maxToRenderPerBatch={10}
+        windowSize={7}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -500,160 +679,7 @@ const openComplaint = useCallback((item: any) => {
             tintColor={colors.accent}
           />
         }
-      >
-
-     
-
-        <View style={styles.section}>
-          <View style={styles.searchWrapper}>
-            <View style={[styles.searchBox, searchFocused && styles.searchBoxFocused]}>
-              <Ionicons name="search" size={16} color={colors.textSecondary} />
-              <TextInput
-                ref={searchInputRef}
-                style={styles.searchInput}
-                placeholder="Search by ID, category or student name..."
-                placeholderTextColor={colors.textMuted}
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                onFocus={() => setSearchFocused(true)}
-                onBlur={() => setTimeout(() => setSearchFocused(false), 150)}
-                returnKeyType="search"
-              />
-              {searchQuery.length > 0 && (
-                <TouchableOpacity onPress={() => setSearchQuery("")} style={styles.clearBtn}>
-                  <Ionicons name="close" size={14} color={colors.textSecondary} />
-                </TouchableOpacity>
-              )}
-            </View>
-            {searchFocused && (
-              <View style={styles.suggestionsBox}>
-                {dynamicSuggestions.map((s, i) => (
-                  <TouchableOpacity
-                    key={i}
-                    style={[styles.suggestionRow, i < dynamicSuggestions.length - 1 && styles.suggestionRowBorder]}
-                    onPress={() => { searchInputRef.current?.blur(); setSearchFocused(false); setSearchQuery(s.query); }}
-                  >
-                    <Ionicons name={getSuggestionIcon(s.query) as any} size={14} color={colors.textMuted} />
-                    <Text style={styles.suggestionText}>{s.label}</Text>
-                    <Ionicons name="arrow-forward" size={14} color={colors.textMuted} />
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-          </View>
-
-          <View style={styles.openTasksCard}>
-            <View>
-              <Text style={styles.openTasksLabel}>OPEN TASKS</Text>
-              <Text style={styles.openTasksValue}>{openTasksCount} Active</Text>
-            </View>
-            <Ionicons name="flash" size={28} color={colors.accent} />
-          </View>
-
-          {searchQuery.length > 0 && (
-           <Text style={styles.resultCount}>{filteredComplaints.length} result{filteredComplaints.length !== 1 ? "s" : ""} for &quot;{searchQuery}&quot;</Text>
-          )}
-
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterRow}>
-            {FILTER_TABS.map((tab) => (
-              <TouchableOpacity
-                key={tab}
-                style={[styles.filterChip, activeFilter === tab && styles.filterChipActive]}
-                onPress={() => setActiveFilter(tab)}
-              >
-                <Text style={[styles.filterChipText, activeFilter === tab && styles.filterChipTextActive]}>{tab}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-
-       {refreshing ? (
-            <>
-              <ComplaintCardSkeleton styles={styles} surfaceMuted={colors.surfaceMuted} />
-              <ComplaintCardSkeleton styles={styles} surfaceMuted={colors.surfaceMuted} />
-              <ComplaintCardSkeleton styles={styles} surfaceMuted={colors.surfaceMuted} />
-              <ComplaintCardSkeleton styles={styles} surfaceMuted={colors.surfaceMuted} />
-            </>
-          ) : filteredComplaints.length === 0 ? (
-            <View style={styles.emptyCard}>
-              <Ionicons name={searchQuery ? "search-outline" : "documents-outline"} size={36} color={colors.textMuted} style={{ marginBottom: 10 }} />
-              <Text style={styles.emptyTitle}>
-                {searchQuery ? `No results for "${searchQuery}"` : activeFilter !== "All" ? `No ${activeFilter.toLowerCase()} complaints` : "No complaints yet"}
-              </Text>
-              <Text style={styles.emptySubText}>
-                {searchQuery ? "Try a different search term" : "Complaints will appear here once submitted"}
-              </Text>
-              {searchQuery.length > 0 && (
-                <TouchableOpacity style={styles.clearSearchBtn} onPress={() => setSearchQuery("")}>
-                  <Text style={styles.clearSearchBtnText}>Clear Search</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          ) : (
-            filteredComplaints.map((item) => {
-              const isFlagged = item.flagged && ["pending", "assigned", "in_progress"].includes(item.status);
-              const statusColor = STATUS_COLORS[item.status] || colors.textSecondary;
-              const statusBg = STATUS_BG[item.status] || colors.surfaceMuted;
-              return (
-                <TouchableOpacity
-                  key={item.id}
-                  style={[styles.complaintCard, isFlagged && styles.complaintCardFlagged]}
-                  onPress={() => openComplaint(item)}
-                  activeOpacity={0.85}
-                >
-                  <View style={styles.complaintCardTop}>
-                    <Text style={styles.complaintId}>#{item.ticketId || item.id?.slice(0, 6)} · {formatTimeAgo(item.createdAt)}</Text>
-                    <View style={[styles.statusChip, { backgroundColor: statusBg }]}>
-                      <Text style={[styles.statusChipText, { color: statusColor }]}>
-                        {isFlagged ? "FLAGGED" : item.status?.replace("_", " ").toUpperCase()}
-                      </Text>
-                    </View>
-                  </View>
-                  <Text style={styles.complaintTitle} numberOfLines={1}>
-                    {item.subIssue || item.customIssue || item.category || "Complaint"}
-                  </Text>
-                  <View style={styles.complaintMeta}>
-                    <View style={styles.complaintMetaItem}>
-                      <Ionicons name="person-outline" size={12} color={colors.textSecondary} />
-                      <Text style={styles.complaintMetaText}>{item.submittedByName || "N/A"} ({item.submittedByRole || ""})</Text>
-                    </View>
-                    <View style={styles.complaintMetaItem}>
-                      <Ionicons name="construct-outline" size={12} color={colors.textSecondary} />
-                      <Text style={styles.complaintMetaText}>{item.category || "N/A"}</Text>
-                    </View>
-                  </View>
-                  {item.assignedToName ? (
-                    <View style={styles.assignedRow}>
-                      <View style={styles.assignedAvatar}>
-                        <Ionicons name="person" size={12} color={colors.accent} />
-                      </View>
-                      <View>
-                        <Text style={styles.assignedLabel}>STAFF</Text>
-                        <Text style={styles.assignedName}>{item.assignedToName}</Text>
-                      </View>
-                      <View style={styles.assignedEditBtn}>
-                        <Ionicons name="create-outline" size={14} color={colors.accent} />
-                      </View>
-                    </View>
-                  ) : (
-                    <View style={styles.unassignedRow}>
-                      <Text style={styles.unassignedText}>Unassigned</Text>
-                      <View style={styles.assignIconBtn}>
-                        <Ionicons name="person-add-outline" size={16} color={colors.textSecondary} />
-                      </View>
-                    </View>
-                  )}
-                  {item.hodEmailSent && (
-                    <View style={styles.hodMiniTag}>
-                      <Ionicons name="mail" size={11} color={colors.warning} />
-                      <Text style={styles.hodMiniTagText}>HOD Notified</Text>
-                    </View>
-                  )}
-                </TouchableOpacity>
-              );
-            })
-          )}
-        </View>
-      </ScrollView>
+      />
 
   <ComplaintDetailModal
   complaint={selectedComplaint}
@@ -673,7 +699,8 @@ const createStyles = (c: ThemeColors, isDark: boolean) => StyleSheet.create({
   headerTitle: { fontSize: 24, fontWeight: "800", color: c.text, marginBottom: 2 },
   headerSubtitle: { fontSize: 13, color: c.textSecondary },
   scroll: { flex: 1 },
-  section: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8 },
+  section: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 },
+  listContentPad: { paddingHorizontal: 16 },
   sectionHeaderRow: { flexDirection: "row", alignItems: "center", marginBottom: 12, gap: 8 },
   sectionTitle: { fontSize: 14, fontWeight: "700", color: c.text, flex: 1 },
   countBadge: { backgroundColor: c.warning, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },

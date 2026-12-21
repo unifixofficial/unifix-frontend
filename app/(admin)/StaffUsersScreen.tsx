@@ -1,94 +1,38 @@
-import { Ionicons } from "@expo/vector-icons"
+import { AppIcon } from "@/components/AppIcon";
+import { Image as ExpoImage } from "expo-image";
 import { useRouter } from "expo-router"
-import { useEffect, useMemo, useState } from "react"
+import { memo, useCallback, useEffect, useMemo, useState } from "react"
 import { useAppTheme, ThemeColors } from "@/theme"
 import { ActivityIndicator, FlatList, Image, Modal, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native"
-import { getValidAccessToken } from "@/utils/secureAuth"
+import { apiGet } from "@/services/api"
 
-async function getToken() {
-const token = await getValidAccessToken()
-  if (!token) throw new Error("Not authenticated")
-  return token
-}
-const ROLE_COLOR: Record<string, string> = { student: "#3b82f6", teacher: "#8b5cf6", staff: "#f59e0b" }
-const ROLE_BG: Record<string, string> = { student: "#eff6ff", teacher: "#f5f3ff", staff: "#fffbeb" }
 
-export default function StaffUsersScreen() {
-  const router = useRouter()
-  const { colors, resolvedScheme } = useAppTheme()
-  const s = useMemo(() => createStyles(colors), [colors])
-  const roleColor: Record<string, string> = { student: colors.info, teacher: colors.purple, staff: colors.warning }
-  const roleBg: Record<string, string> = { student: colors.infoSoft, teacher: colors.purpleSoft, staff: colors.warningSoft }
-  const [users, setUsers] = useState<any[]>([])
-  const [tab, setTab] = useState<"student" | "teacher" | "staff">("student")
-  const [loading, setLoading] = useState(true)
- const [refreshing, setRefreshing] = useState(false)
-const [expanded, setExpanded] = useState<string | null>(null)
-  const [zoomImage, setZoomImage] = useState<string | null>(null)
-
-  async function fetchUsers(silent = false) {
-    try {
-      if (!silent) setLoading(true)
-      const token = await getToken()
-      const res = await fetch(`${process.env.EXPO_PUBLIC_BASE_URL}/admin/all-users?_=${Date.now()}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      const data = await res.json()
-      setUsers(data.users ?? [])
-    } catch {}
-    finally { setLoading(false) }
-  }
-
-  useEffect(() => { fetchUsers() }, [])
-  const visible = users.filter(u => u.role === tab)
-
-return (
-    <View style={s.root}>
-      <Modal visible={!!zoomImage} transparent animationType="fade" onRequestClose={() => setZoomImage(null)}>
-        <View style={s.zoomOverlay}>
-          <TouchableOpacity style={s.zoomClose} onPress={() => setZoomImage(null)}>
-            <Ionicons name="close" size={28} color="#fff" />
-          </TouchableOpacity>
-          <ScrollView maximumZoomScale={5} minimumZoomScale={1} centerContent contentContainerStyle={s.zoomScroll}>
-            {zoomImage && <Image source={{ uri: zoomImage }} style={s.zoomImage} resizeMode="contain" />}
-          </ScrollView>
-        </View>
-      </Modal>
-      <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
-      <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
-          <Ionicons name="arrow-back" size={22} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={s.title}>Staff & Users</Text>
-      </View>
-
-      <View style={s.tabs}>
-        {(["student", "teacher", "staff"] as const).map(t => (
-          <TouchableOpacity key={t} style={[s.tab, tab === t && s.tabActive]} onPress={() => setTab(t)}>
-            <Text style={[s.tabText, tab === t && s.tabTextActive]}>{t.charAt(0).toUpperCase() + t.slice(1)}</Text>
-            <View style={[s.tabBadge, { backgroundColor: tab === t ? colors.accent : colors.surfaceAlt }]}>
-              <Text style={[s.tabBadgeText, { color: tab === t ? colors.white : colors.textSecondary }]}>
-                {users.filter(x => x.role === t).length}
-              </Text>
-            </View>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      {loading ? <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} /> : (
-        <FlatList
-          data={visible}
-          keyExtractor={i => i.id}
-          contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await fetchUsers(true); setRefreshing(false) }} colors={[colors.accent]} tintColor={colors.accent} />}
-          ListEmptyComponent={<View style={s.empty}><Ionicons name="people-outline" size={40} color={colors.textTertiary} /><Text style={s.emptyText}>No {tab}s found</Text></View>}
-    renderItem={({ item }) => {
-            const isExpanded = expanded === item.id
-            return (
+/** Memoized row: only the toggled row re-renders on expand/collapse. */
+const UserRow = memo(function UserRow({
+  item,
+  expanded,
+  s,
+  colors,
+  roleColor,
+  roleBg,
+  onToggle,
+  onZoom,
+}: {
+  item: any
+  expanded: boolean
+  s: ReturnType<typeof createStyles>
+  colors: ThemeColors
+  roleColor: Record<string, string>
+  roleBg: Record<string, string>
+  onToggle: (id: string) => void
+  onZoom: (url: string) => void
+}) {
+  const isExpanded = expanded
+  return (
               <TouchableOpacity
                 style={s.card}
                 activeOpacity={0.9}
-                onPress={() => setExpanded(isExpanded ? null : item.id)}
+                onPress={() => onToggle(item.id)}
               >
          {/* Top Row */}
                 <View style={s.topRow}>
@@ -102,7 +46,7 @@ return (
                     <View style={[s.roleBadge, { backgroundColor: roleBg[item.role] ?? colors.surfaceAlt }]}>
                       <Text style={[s.roleText, { color: roleColor[item.role] ?? colors.textSecondary }]}>{item.role}</Text>
                     </View>
-                    <Ionicons name={isExpanded ? "chevron-up" : "chevron-down"} size={14} color={colors.textMuted} />
+                    <AppIcon name={isExpanded ? "chevron-up" : "chevron-down"} size={14} color={colors.textMuted} />
                   </View>
                 </View>
 
@@ -112,22 +56,22 @@ return (
                     <View style={s.divider} />
 
                     <View style={s.detailRow}>
-                      <Ionicons name="call-outline" size={14} color={colors.textSecondary} />
+                      <AppIcon name="call-outline" size={14} color={colors.textSecondary} />
                       <Text style={s.detailText}>{item.phone || "No phone"}</Text>
                     </View>
                     <View style={s.detailRow}>
-                      <Ionicons name="transgender-outline" size={14} color={colors.textSecondary} />
+                      <AppIcon name="transgender-outline" size={14} color={colors.textSecondary} />
                       <Text style={s.detailText}>Gender: {item.gender || "—"}</Text>
                     </View>
 
                     {/* Student fields */}
                     {item.role === "student" && <>
                       <View style={s.detailRow}>
-                        <Ionicons name="card-outline" size={14} color={colors.textSecondary} />
+                        <AppIcon name="card-outline" size={14} color={colors.textSecondary} />
                         <Text style={s.detailText}>Roll No: {item.rollNumber || "—"}</Text>
                       </View>
                       <View style={s.detailRow}>
-                        <Ionicons name="school-outline" size={14} color={colors.textSecondary} />
+                        <AppIcon name="school-outline" size={14} color={colors.textSecondary} />
                         <Text style={s.detailText}>Branch: {item.branch || "—"} | Year: {item.year || "—"}</Text>
                       </View>
                     </>}
@@ -135,11 +79,11 @@ return (
                     {/* Teacher fields */}
                     {item.role === "teacher" && <>
                       <View style={s.detailRow}>
-                        <Ionicons name="business-outline" size={14} color={colors.textSecondary} />
+                        <AppIcon name="business-outline" size={14} color={colors.textSecondary} />
                         <Text style={s.detailText}>Dept: {item.department || "—"}</Text>
                       </View>
                       <View style={s.detailRow}>
-                        <Ionicons name="ribbon-outline" size={14} color={colors.textSecondary} />
+                        <AppIcon name="ribbon-outline" size={14} color={colors.textSecondary} />
                         <Text style={s.detailText}>Designation: {item.designation || "—"}</Text>
                       </View>
                     </>}
@@ -147,19 +91,19 @@ return (
                     {/* Staff fields */}
                     {item.role === "staff" && <>
                       <View style={s.detailRow}>
-                        <Ionicons name="construct-outline" size={14} color={colors.textSecondary} />
+                        <AppIcon name="construct-outline" size={14} color={colors.textSecondary} />
                         <Text style={s.detailText}>Category: {item.category || item.department || "—"}</Text>
                       </View>
                       <View style={s.detailRow}>
-                        <Ionicons name="id-card-outline" size={14} color={colors.textSecondary} />
+                        <AppIcon name="id-card-outline" size={14} color={colors.textSecondary} />
                         <Text style={s.detailText}>Employee ID: {item.employeeId || "—"}</Text>
                       </View>
                       <View style={s.detailRow}>
-                        <Ionicons name="star-outline" size={14} color={colors.textSecondary} />
+                        <AppIcon name="star-outline" size={14} color={colors.textSecondary} />
                         <Text style={s.detailText}>Experience: {item.experience || "—"}</Text>
                       </View>
                       <View style={s.detailRow}>
-                        <Ionicons name="checkmark-circle-outline" size={14} color={colors.textSecondary} />
+                        <AppIcon name="checkmark-circle-outline" size={14} color={colors.textSecondary} />
                         <Text style={[s.detailText, {
                           color: item.verificationStatus === "approved" ? colors.accent
                             : item.verificationStatus === "rejected" ? colors.danger : colors.warning
@@ -170,7 +114,7 @@ return (
                     </>}
 
               <View style={s.detailRow}>
-                      <Ionicons name="time-outline" size={14} color={colors.textSecondary} />
+                      <AppIcon name="time-outline" size={14} color={colors.textSecondary} />
                       <Text style={s.detailText}>
                         Joined: {item.createdAt?._seconds
                           ? new Date(item.createdAt._seconds * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
@@ -184,10 +128,10 @@ return (
                       return idUrl ? (
                         <View style={{ marginTop: 10 }}>
                           <Text style={s.idLabel}>🪪 ID Card</Text>
-                          <TouchableOpacity onPress={() => setZoomImage(idUrl)} activeOpacity={0.85}>
-                            <Image source={{ uri: idUrl }} style={s.idThumb} resizeMode="cover" />
+                          <TouchableOpacity onPress={() => onZoom(idUrl)} activeOpacity={0.85}>
+                            <ExpoImage source={{ uri: idUrl }} style={s.idThumb} contentFit="cover" cachePolicy="memory-disk" />
                             <View style={s.tapHint}>
-                              <Ionicons name="expand-outline" size={12} color="#fff" />
+                              <AppIcon name="expand-outline" size={12} color="#fff" />
                               <Text style={s.tapHintText}>Tap to zoom</Text>
                             </View>
                           </TouchableOpacity>
@@ -197,8 +141,98 @@ return (
                   </View>
                 )}
               </TouchableOpacity>
-            )
-          }}
+  )
+})
+
+export default function StaffUsersScreen() {
+  const router = useRouter()
+  const { colors, resolvedScheme } = useAppTheme()
+  const s = useMemo(() => createStyles(colors), [colors])
+  const roleColor = useMemo<Record<string, string>>(() => ({ student: colors.info, teacher: colors.purple, staff: colors.warning }), [colors])
+  const roleBg = useMemo<Record<string, string>>(() => ({ student: colors.infoSoft, teacher: colors.purpleSoft, staff: colors.warningSoft }), [colors])
+  const [users, setUsers] = useState<any[]>([])
+  const [tab, setTab] = useState<"student" | "teacher" | "staff">("student")
+  const [loading, setLoading] = useState(true)
+ const [refreshing, setRefreshing] = useState(false)
+const [expanded, setExpanded] = useState<string | null>(null)
+  const [zoomImage, setZoomImage] = useState<string | null>(null)
+
+  async function fetchUsers(silent = false) {
+    try {
+      if (!silent) setLoading(true)
+      const data = await apiGet(`/admin/all-users?_=${Date.now()}`)
+      setUsers(data.users ?? [])
+    } catch {}
+    finally { setLoading(false) }
+  }
+
+  useEffect(() => { fetchUsers() }, [])
+  const visible = useMemo(() => users.filter(u => u.role === tab), [users, tab])
+  const roleCounts = useMemo(() => {
+    const counts: Record<string, number> = {}
+    for (const u of users) counts[u.role] = (counts[u.role] ?? 0) + 1
+    return counts
+  }, [users])
+
+  const toggleExpand = useCallback((id: string) => {
+    setExpanded((prev) => (prev === id ? null : id))
+  }, [])
+  const onZoom = useCallback((url: string) => setZoomImage(url), [])
+  const keyExtractor = useCallback((i: any) => i.id, [])
+  const renderItem = useCallback(({ item }: { item: any }) => (
+    <UserRow
+      item={item}
+      expanded={expanded === item.id}
+      s={s}
+      colors={colors}
+      roleColor={roleColor}
+      roleBg={roleBg}
+      onToggle={toggleExpand}
+      onZoom={onZoom}
+    />
+  ), [expanded, s, colors, roleColor, roleBg, toggleExpand, onZoom])
+
+  return (
+    <View style={s.root}>
+      <Modal visible={!!zoomImage} transparent animationType="fade" onRequestClose={() => setZoomImage(null)}>
+        <View style={s.zoomOverlay}>
+          <TouchableOpacity style={s.zoomClose} onPress={() => setZoomImage(null)}>
+            <AppIcon name="close" size={28} color="#fff" />
+          </TouchableOpacity>
+          <ScrollView maximumZoomScale={5} minimumZoomScale={1} centerContent contentContainerStyle={s.zoomScroll}>
+            {zoomImage && <Image source={{ uri: zoomImage }} style={s.zoomImage} resizeMode="contain" />}
+          </ScrollView>
+        </View>
+      </Modal>
+      <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
+      <View style={s.header}>
+        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+          <AppIcon name="arrow-back" size={22} color={colors.text} />
+        </TouchableOpacity>
+        <Text style={s.title}>Staff & Users</Text>
+      </View>
+
+      <View style={s.tabs}>
+        {(["student", "teacher", "staff"] as const).map(t => (
+          <TouchableOpacity key={t} style={[s.tab, tab === t && s.tabActive]} onPress={() => setTab(t)}>
+            <Text style={[s.tabText, tab === t && s.tabTextActive]}>{t.charAt(0).toUpperCase() + t.slice(1)}</Text>
+            <View style={[s.tabBadge, { backgroundColor: tab === t ? colors.accent : colors.surfaceAlt }]}>
+              <Text style={[s.tabBadgeText, { color: tab === t ? colors.white : colors.textSecondary }]}>
+                {roleCounts[t] ?? 0}
+              </Text>
+            </View>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {loading ? <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} /> : (
+        <FlatList
+          data={visible}
+          keyExtractor={keyExtractor}
+          contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await fetchUsers(true); setRefreshing(false) }} colors={[colors.accent]} tintColor={colors.accent} />}
+          ListEmptyComponent={<View style={s.empty}><AppIcon name="people-outline" size={40} color={colors.textTertiary} /><Text style={s.emptyText}>No {tab}s found</Text></View>}
+          renderItem={renderItem}
         />
       )}
  </View>

@@ -54,7 +54,14 @@ export default function NetworkBanner() {
     if (status === 'online') {
       translateY.setValue(HIDE_OFFSET);
     }
-  }, [status]);
+
+    return () => {
+      if (hideTimer.current) {
+        clearTimeout(hideTimer.current);
+        hideTimer.current = null;
+      }
+    };
+  }, [status, translateY]);
 
   const isOffline = status === 'offline';
 

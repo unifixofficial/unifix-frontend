@@ -1,15 +1,11 @@
-import { Ionicons } from "@expo/vector-icons"
+import { AppIcon } from "@/components/AppIcon";
+import { Image as ExpoImage } from "expo-image";
 import { useRouter } from "expo-router"
 import { useEffect, useMemo, useState } from "react"
 import { useAppTheme, ThemeColors } from "@/theme"
 import { ActivityIndicator, FlatList, Image, Modal, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native"
-import { getValidAccessToken } from "@/utils/secureAuth"
+import { apiGet, apiPost } from "@/services/api"
 
-async function getToken() {
-const token = await getValidAccessToken()
-  if (!token) throw new Error("Not authenticated")
-  return token
-}
 export default function IdCardsScreen() {
   const router = useRouter()
   const { colors, resolvedScheme } = useAppTheme()
@@ -23,11 +19,7 @@ const [actionLoading, setActionLoading] = useState<string | null>(null)
   async function fetchRequests(silent = false) {
     try {
       if (!silent) setLoading(true)
-      const token = await getToken()
-      const res = await fetch(`${process.env.EXPO_PUBLIC_BASE_URL}/admin/idcard-requests?_=${Date.now()}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      const data = await res.json()
+      const data = await apiGet(`/admin/idcard-requests?_=${Date.now()}`)
       setRequests(data.requests ?? [])
     } catch {}
     finally { setLoading(false) }
@@ -36,15 +28,10 @@ const [actionLoading, setActionLoading] = useState<string | null>(null)
   async function handleAction(requestId: string, action: "approve" | "reject") {
     try {
       setActionLoading(requestId)
-      const token = await getToken()
       const endpoint = action === "approve" ? "/admin/approve-idcard" : "/admin/reject-idcard"
       const body: any = { requestId }
       if (action === "reject") body.reason = "Rejected by admin."
-      await fetch(`${process.env.EXPO_PUBLIC_BASE_URL}${endpoint}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify(body),
-      })
+      await apiPost(endpoint, body)
       await fetchRequests(true)
     } catch {}
     finally { setActionLoading(null) }
@@ -59,7 +46,7 @@ const [actionLoading, setActionLoading] = useState<string | null>(null)
       <Modal visible={!!zoomImage} transparent animationType="fade" onRequestClose={() => setZoomImage(null)}>
         <View style={s.zoomOverlay}>
           <TouchableOpacity style={s.zoomClose} onPress={() => setZoomImage(null)}>
-            <Ionicons name="close" size={28} color="#fff" />
+            <AppIcon name="close" size={28} color="#fff" />
           </TouchableOpacity>
           <ScrollView maximumZoomScale={5} minimumZoomScale={1} centerContent contentContainerStyle={s.zoomScroll}>
             {zoomImage && <Image source={{ uri: zoomImage }} style={s.zoomImage} resizeMode="contain" />}
@@ -69,7 +56,7 @@ const [actionLoading, setActionLoading] = useState<string | null>(null)
       <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
-          <Ionicons name="arrow-back" size={22} color={colors.text} />
+          <AppIcon name="arrow-back" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={s.title}>ID Card Requests</Text>
         {pending.length > 0 && <View style={s.headerBadge}><Text style={s.headerBadgeText}>{pending.length}</Text></View>}
@@ -81,7 +68,7 @@ const [actionLoading, setActionLoading] = useState<string | null>(null)
           keyExtractor={i => i.id}
           contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await fetchRequests(true); setRefreshing(false) }} colors={[colors.accent]} tintColor={colors.accent} />}
-          ListEmptyComponent={<View style={s.empty}><Ionicons name="card-outline" size={40} color={colors.textTertiary} /><Text style={s.emptyText}>No ID card requests</Text></View>}
+          ListEmptyComponent={<View style={s.empty}><AppIcon name="card-outline" size={40} color={colors.textTertiary} /><Text style={s.emptyText}>No ID card requests</Text></View>}
           renderItem={({ item }) => (
             <View style={[s.card, item.status === "pending" && s.cardPending]}>
               <View style={s.cardTop}>
@@ -96,9 +83,9 @@ const [actionLoading, setActionLoading] = useState<string | null>(null)
               </View>
             {item.newIdCardUrl && (
                 <TouchableOpacity onPress={() => setZoomImage(item.newIdCardUrl)} activeOpacity={0.85} style={{ marginBottom: 12 }}>
-                  <Image source={{ uri: item.newIdCardUrl }} style={s.idImage} resizeMode="cover" />
+                  <ExpoImage source={{ uri: item.newIdCardUrl }} style={s.idImage} contentFit="cover" cachePolicy="memory-disk" />
                   <View style={s.tapHint}>
-                    <Ionicons name="expand-outline" size={12} color="#fff" />
+                    <AppIcon name="expand-outline" size={12} color="#fff" />
                     <Text style={s.tapHintText}>Tap to zoom</Text>
                   </View>
                 </TouchableOpacity>

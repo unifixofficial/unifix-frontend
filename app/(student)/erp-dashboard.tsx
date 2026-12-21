@@ -1,17 +1,22 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  FlatList,
   Image,
   Linking,
   Platform,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Animated, {
+  runOnJS,
+  useAnimatedScrollHandler,
+  useSharedValue,
+} from 'react-native-reanimated';
+import { AppIcon } from "@/components/AppIcon";
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ConfirmModal from '@/components/ConfirmModal';
@@ -33,15 +38,18 @@ import { useAppTheme } from '@/theme';
 import { loadUserCache } from '@/utils/cache';
 import {
   clearErpLocalState,
+  dedupeErpRequest,
+  isErpCacheFresh,
   loadErpOverviewCache,
   loadErpResourceCache,
   saveErpOverviewCache,
   saveErpResourceCache,
 } from '@/utils/erpCache';
-import { notifyErpScroll } from '@/utils/erpFabVisibility';
+import { getErpFabVisible, notifyErpScroll } from '@/utils/erpFabVisibility';
 import { openOrShareErpPdf } from '@/utils/erpPdf';
 import {
   clearAllErpAuth,
+  getAccessTokenUid,
   getErpSessionId,
   hasSavedErpCredentials,
   setErpSessionId,
@@ -211,6 +219,8 @@ export default memo(function ErpDashboardScreen() {
   const { handleErpSessionExpired } = useErpScreenGuard();
   const erpEnabled = isErpFeatureEnabled();
   const networkStatus = useNetworkStore((s) => s.status);
+  const networkStatusRef = useRef(networkStatus);
+  networkStatusRef.current = networkStatus;
 
   const [cachedUser] = useState(() => loadUserCache());
   const uid = cachedUser?.uid ?? '';
@@ -302,7 +312,8 @@ export default memo(function ErpDashboardScreen() {
       try {
         let sessionId = await getErpSessionId();
         if (!sessionId) {
-          if (uid && (await hasSavedErpCredentials(uid))) {
+          const activeUid = uid ?? (await getAccessTokenUid());
+          if (activeUid && (await hasSavedErpCredentials(activeUid))) {
             sessionId = await erpAPI.renewSession();
           } else {
             const status = await erpAPI.status(false).catch(() => null);
@@ -322,14 +333,14 @@ export default memo(function ErpDashboardScreen() {
         const shouldFetchPhoto = isRefresh || !erpPhotoRef.current;
         const { year: istYear, month: istMonth } = getTodayIstParts();
         setBulletinError(null);
-        const [ovRes, attRes, termsRes, calRes, bulletinRes, photoRes] = await Promise.all([
-          erpAPI.getOverview(isRefresh),
-          erpAPI.getAttendance(isRefresh).catch(() => null),
-          erpAPI.getTerms(false).catch(() => null),
-          erpAPI.getUpdates(istMonth, istYear, isRefresh).catch(() => null),
-          erpAPI.getBulletinBoard(30, 0, isRefresh).catch((e) => ({ __err: e })),
-          shouldFetchPhoto ? erpAPI.getProfilePhoto(isRefresh).catch(() => null) : Promise.resolve(null),
-        ]);
+
+        // Fetch primary overview first so dashboard identity & overall metrics render promptly
+        // without slamming the ERP scraper with 6 simultaneous requests on mount.
+        const ovRes = await dedupeErpRequest(
+          'erp:overview',
+          () => erpAPI.getOverview(isRefresh),
+          isRefresh
+        );
 
         const ovData: OverviewPayload | null = ovRes?.overview ?? ovRes?.data?.overview ?? null;
         if (!ovData) {
@@ -342,6 +353,35 @@ export default memo(function ErpDashboardScreen() {
 
         setOverview(ovData);
         if (uid) saveErpOverviewCache(uid, ovData);
+
+        // Determine which secondary dashboard widgets need a network fetch (skip fresh caches on non-refresh mount).
+        const attCache = !isRefresh && uid ? loadErpResourceCache<CachedAttendanceSummary>(uid, 'attendance') : null;
+        const termsCache = !isRefresh && uid ? loadErpResourceCache<TermOption[]>(uid, 'terms') : null;
+        const calCache = !isRefresh && uid ? loadErpResourceCache<{ events?: DashboardCalendarEvent[] }>(uid, `calendar_v3:${istYear}-${istMonth}`) : null;
+        const bulletinCache = !isRefresh && uid ? loadErpResourceCache<{ posts?: NoticeItem[] }>(uid, 'bulletin:30:0') : null;
+
+        const needAtt = isRefresh || !isErpCacheFresh(attCache?.savedAt);
+        const needTerms = isRefresh || !isErpCacheFresh(termsCache?.savedAt, 30 * 60 * 1000);
+        const needCal = isRefresh || !isErpCacheFresh(calCache?.savedAt);
+        const needBulletin = isRefresh || !isErpCacheFresh(bulletinCache?.savedAt);
+
+        const [attRes, termsRes, calRes, bulletinRes, photoRes] = await Promise.all([
+          needAtt
+            ? dedupeErpRequest('erp:attendance', () => erpAPI.getAttendance(isRefresh), isRefresh).catch(() => null)
+            : Promise.resolve(null),
+          needTerms
+            ? dedupeErpRequest('erp:terms', () => erpAPI.getTerms(false), false).catch(() => null)
+            : Promise.resolve(null),
+          needCal
+            ? dedupeErpRequest(`erp:updates:${istYear}-${istMonth}`, () => erpAPI.getUpdates(istMonth, istYear, isRefresh), isRefresh).catch(() => null)
+            : Promise.resolve(null),
+          needBulletin
+            ? dedupeErpRequest('erp:bulletin:30:0', () => erpAPI.getBulletinBoard(30, 0, isRefresh), isRefresh).catch((e) => ({ __err: e }))
+            : Promise.resolve(null),
+          shouldFetchPhoto
+            ? dedupeErpRequest('erp:profile_photo', () => erpAPI.getProfilePhoto(isRefresh), isRefresh).catch(() => null)
+            : Promise.resolve(null),
+        ]);
 
         const attPayload = attRes?.attendance ?? attRes?.data?.attendance ?? null;
         if (attPayload?.overall) {
@@ -385,7 +425,7 @@ export default memo(function ErpDashboardScreen() {
         }
         setBulletinLoading(false);
 
-        setSyncState(networkStatus === 'offline' ? 'offline' : 'synced');
+        setSyncState(networkStatusRef.current === 'offline' ? 'offline' : 'synced');
         if (isRefresh) showToast('ERP data synchronized', 'success');
       } catch (err: any) {
         if (isErpSessionExpiredError(err)) {
@@ -402,7 +442,7 @@ export default memo(function ErpDashboardScreen() {
           }, 500);
           return;
         }
-        setSyncState(networkStatus === 'offline' ? 'offline' : 'error');
+        setSyncState(networkStatusRef.current === 'offline' ? 'offline' : 'error');
         if (!overviewRef.current) {
           setError(err?.message || 'Could not reach VCET ERP. Pull down to retry.');
         }
@@ -411,7 +451,7 @@ export default memo(function ErpDashboardScreen() {
         setRefreshing(false);
       }
     },
-    [erpEnabled, handleErpSessionExpired, networkStatus, showToast, uid]
+    [erpEnabled, handleErpSessionExpired, showToast, uid]
   );
 
   useEffect(() => {
@@ -499,7 +539,31 @@ export default memo(function ErpDashboardScreen() {
 
   const overallAttPct =
     attTotals?.percentage ?? overview?.metrics.overallAttendancePercentage ?? null;
-  const hasUnreadDot = !bellSeen && notices.some((n) => n.isNew);
+  const hasUnreadDot = useMemo(
+    () => !bellSeen && notices.some((n) => n.isNew),
+    [bellSeen, notices]
+  );
+  const lastSyncedLabel = useMemo(
+    () => formatSyncTime(overview?.lastSyncedAt ?? null),
+    [overview?.lastSyncedAt]
+  );
+
+  const hasRevealedShared = useSharedValue(getErpFabVisible());
+  const isScrolledShared = useSharedValue(false);
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      const y = event.contentOffset.y;
+      if (!hasRevealedShared.value && y >= 6) {
+        hasRevealedShared.value = true;
+        runOnJS(notifyErpScroll)(y);
+      }
+      const nextScrolled = y > 8;
+      if (nextScrolled !== isScrolledShared.value) {
+        isScrolledShared.value = nextScrolled;
+        runOnJS(setScrolled)(nextScrolled);
+      }
+    },
+  });
 
   return (
     <ScreenContainer>
@@ -544,7 +608,7 @@ export default memo(function ErpDashboardScreen() {
             accessibilityRole="button"
             accessibilityLabel="Back to UniFiX Home"
           >
-            <Ionicons name="chevron-back" size={19} color={colors.text} />
+            <AppIcon name="chevron-back" size={19} color={colors.text} />
           </TouchableOpacity>
           <View style={styles.greetingWrap}>
             <View style={styles.greetingRow}>
@@ -579,7 +643,7 @@ export default memo(function ErpDashboardScreen() {
             {syncState === 'syncing' || refreshing ? (
               <ActivityIndicator size="small" color={colors.accent} />
             ) : (
-              <Ionicons name="refresh-outline" size={18} color={colors.text} />
+              <AppIcon name="refresh-outline" size={18} color={colors.text} />
             )}
           </TouchableOpacity>
 
@@ -596,7 +660,7 @@ export default memo(function ErpDashboardScreen() {
             accessibilityRole="button"
             accessibilityLabel="Notifications"
           >
-            <Ionicons name="notifications-outline" size={18} color={colors.text} />
+            <AppIcon name="notifications-outline" size={18} color={colors.text} />
             {hasUnreadDot && (
               <View
                 style={[
@@ -609,14 +673,9 @@ export default memo(function ErpDashboardScreen() {
         </View>
       </View>
 
-      <ScrollView
-        onScroll={(e) => {
-          const y = e.nativeEvent.contentOffset.y;
-          notifyErpScroll(y);
-          if (y > 8 && !scrolled) setScrolled(true);
-          else if (y <= 8 && scrolled) setScrolled(false);
-        }}
-        scrollEventThrottle={32}
+      <Animated.ScrollView
+        onScroll={scrollHandler}
+        scrollEventThrottle={16}
         contentContainerStyle={[
           styles.scrollContent,
           { paddingBottom: Math.max(insets.bottom + 96, 108) },
@@ -637,7 +696,7 @@ export default memo(function ErpDashboardScreen() {
         <View style={styles.column}>
           <SyncStatusIndicator
             state={syncState}
-            lastSyncedLabel={formatSyncTime(overview?.lastSyncedAt ?? null)}
+            lastSyncedLabel={lastSyncedLabel}
             onRetry={() => loadDashboardData(true)}
           />
 
@@ -740,7 +799,7 @@ export default memo(function ErpDashboardScreen() {
                       </Text>
                       {overview.metrics.latestSgpa !== null ? (
                         <View style={styles.passRow}>
-                          <Ionicons name="checkmark-circle" size={13} color={colors.success} />
+                          <AppIcon name="checkmark-circle" size={13} color={colors.success} />
                           <Text
                             style={[styles.passText, { color: colors.success }]}
                             numberOfLines={1}
@@ -772,7 +831,7 @@ export default memo(function ErpDashboardScreen() {
                       { backgroundColor: colors.surface, borderColor: colors.border },
                     ]}
                   >
-                    <Ionicons name="calendar-outline" size={20} color={colors.accent} />
+                    <AppIcon name="calendar-outline" size={20} color={colors.accent} />
                     <Text style={[styles.emptyMiniText, { color: colors.textSecondary }]}>
                       No upcoming campus events
                     </Text>
@@ -884,7 +943,7 @@ export default memo(function ErpDashboardScreen() {
                   ]}
                 >
                   <View style={[styles.accountIcon, { backgroundColor: colors.accentSoftBg }]}>
-                    <Ionicons name="person-outline" size={17} color={colors.accent} />
+                    <AppIcon name="person-outline" size={17} color={colors.accent} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.accountTitle, { color: colors.text }]}>
@@ -894,7 +953,7 @@ export default memo(function ErpDashboardScreen() {
                       Enrollment, GR/PRN & academic details
                     </Text>
                   </View>
-                  <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+                  <AppIcon name="chevron-forward" size={16} color={colors.muted} />
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -903,7 +962,7 @@ export default memo(function ErpDashboardScreen() {
                   style={styles.accountRow}
                 >
                   <View style={[styles.accountIcon, { backgroundColor: colors.dangerSoft }]}>
-                    <Ionicons name="log-out-outline" size={17} color={colors.danger} />
+                    <AppIcon name="log-out-outline" size={17} color={colors.danger} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.accountTitle, { color: colors.danger }]}>
@@ -913,13 +972,13 @@ export default memo(function ErpDashboardScreen() {
                       Sign out of ERP without leaving UniFiX
                     </Text>
                   </View>
-                  <Ionicons name="chevron-forward" size={16} color={colors.danger} />
+                  <AppIcon name="chevron-forward" size={16} color={colors.danger} />
                 </TouchableOpacity>
               </View>
             </View>
           ) : null}
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
 
       {/* Bottom Sheet Modals */}
       <ThemedBottomSheet
@@ -1045,7 +1104,7 @@ export default memo(function ErpDashboardScreen() {
                             style={{ flexShrink: 0 }}
                           />
                         ) : (
-                          <Ionicons
+                          <AppIcon
                             name={att.isPdf ? 'document-text-outline' : 'attach-outline'}
                             size={17}
                             color={colors.accent}
@@ -1060,7 +1119,7 @@ export default memo(function ErpDashboardScreen() {
                           {att.name}
                         </Text>
                       </View>
-                      <Ionicons
+                      <AppIcon
                         name="download-outline"
                         size={18}
                         color={colors.accent}
@@ -1081,26 +1140,35 @@ export default memo(function ErpDashboardScreen() {
                 No announcements posted right now.
               </Text>
             ) : (
-              notices.map((n) => (
-                <TouchableOpacity
-                  key={n.id}
-                  onPress={() => setSheet({ type: 'notice', notice: n })}
-                  style={[
-                    styles.serviceItem,
-                    { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle },
-                  ]}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.serviceTitle, { color: colors.text }]}>
-                      {decodeSafeText(n.title)}
-                    </Text>
-                    <Text style={[styles.sheetMeta, { color: colors.textSecondary, marginTop: 2 }]}>
-                      {[n.author, n.date].filter(Boolean).join(' · ')}
-                    </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-                </TouchableOpacity>
-              ))
+              <FlatList
+                data={notices}
+                keyExtractor={(n) => n.id}
+                style={{ maxHeight: 380 }}
+                contentContainerStyle={{ gap: 10 }}
+                nestedScrollEnabled
+                showsVerticalScrollIndicator={false}
+                initialNumToRender={8}
+                windowSize={5}
+                renderItem={({ item: n }) => (
+                  <TouchableOpacity
+                    onPress={() => setSheet({ type: 'notice', notice: n })}
+                    style={[
+                      styles.serviceItem,
+                      { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle },
+                    ]}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.serviceTitle, { color: colors.text }]}>
+                        {decodeSafeText(n.title)}
+                      </Text>
+                      <Text style={[styles.sheetMeta, { color: colors.textSecondary, marginTop: 2 }]}>
+                        {[n.author, n.date].filter(Boolean).join(' · ')}
+                      </Text>
+                    </View>
+                    <AppIcon name="chevron-forward" size={16} color={colors.muted} />
+                  </TouchableOpacity>
+                )}
+              />
             )}
             <TouchableOpacity
               onPress={() => {

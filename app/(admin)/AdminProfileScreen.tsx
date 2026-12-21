@@ -1,8 +1,8 @@
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from "@/components/AppIcon";
 import ConfirmModal from "@/components/ConfirmModal";
 import Toast from "@/components/Toast";
 import { useToast } from "@/hooks/useToast";
-import { getValidAccessToken } from '@/utils/secureAuth';
+import { apiPost } from '@/services/api';
 import { uploadPhotoViaBackend } from '@/services/photoUpload';
 import { logoutSession } from '@/utils/session';
 import * as ImagePicker from "expo-image-picker";
@@ -13,13 +13,9 @@ import { SettingsRow } from "@/components/ui";
 import React, { memo, useCallback, useMemo, useState } from "react";
 import {
   Image,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -36,18 +32,9 @@ export default memo(function AdminProfileScreen({ adminData, allComplaints }: Pr
   const { mode, colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const appearanceLabel = mode === "light" ? "Light" : mode === "dark" ? "Dark" : "System Default";
-const [pwModalVisible, setPwModalVisible] = useState(false);
 const [logoutModalVisible, setLogoutModalVisible] = useState(false);
 const [isLoggingOut, setIsLoggingOut] = useState(false);  
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
- const [confirmPassword, setConfirmPassword] = useState("");
-  const [pwLoading, setPwLoading] = useState(false);
-  const [pwError, setPwError] = useState("");
- const [pwSuccess, setPwSuccess] = useState("");
-  const [showCurrentPw, setShowCurrentPw] = useState(false);
-  const [showNewPw, setShowNewPw] = useState(false);
-const { toast, toastProps } = useToast();
+    const { toast, toastProps } = useToast();
  
 const [profileScreen, setProfileScreen] = useState<"main" | "legal" | "settings" | "changePassword">("main");
 
@@ -83,17 +70,12 @@ const handleLogout = useCallback(async () => {
       const uri = result.assets[0].uri;
       const name = uri.split("/").pop() || `upload_${Date.now()}.jpg`;
       const url = await uploadPhotoViaBackend(uri, 'profile', name);
-const token = await getValidAccessToken();
-      await fetch(`${process.env.EXPO_PUBLIC_BASE_URL}/auth/update-profile`,{
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ photoUrl: url }),
-      });
+await apiPost("/auth/update-profile", { photoUrl: url });
 toast("Profile photo updated!", "success");
     } catch (e: any) {
       toast(e.message || "Failed to upload photo.", "error");
     }
-  }, []);
+  }, [toast]);
 
 const MENU_ITEMS = useMemo(() => [
     { icon: "settings-outline", label: "Settings", color: "#8b5cf6", onPress: () => setProfileScreen("settings") },
@@ -104,7 +86,7 @@ const renderLegal = () => (
     <View style={styles.root}>
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <TouchableOpacity onPress={() => setProfileScreen("main")} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Ionicons name="arrow-back" size={20} color={colors.text} />
+          <AppIcon name="arrow-back" size={20} color={colors.text} />
           <Text style={styles.headerTitle}>Legal</Text>
         </TouchableOpacity>
       </View>
@@ -123,10 +105,10 @@ const renderLegal = () => (
             onPress={() => router.push({ pathname: "/legal/terms-and-conditions", params: { type: item.type } } as any)}
             >
               <View style={[styles.menuIcon, { backgroundColor: colors.infoSoft }]}>
-                <Ionicons name={item.icon as any} size={18} color={colors.info} />
+                <AppIcon name={item.icon as any} size={18} color={colors.info} />
               </View>
               <Text style={styles.menuLabel}>{item.label}</Text>
-              <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+              <AppIcon name="chevron-forward" size={16} color={colors.textTertiary} />
             </TouchableOpacity>
           ))}
         </View>
@@ -138,7 +120,7 @@ const renderSettings = () => (
     <View style={[styles.root, { backgroundColor: colors.bg }]}>
       <View style={[styles.header, { paddingTop: insets.top + 12, backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
         <TouchableOpacity onPress={() => setProfileScreen("main")} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Ionicons name="arrow-back" size={20} color={colors.text} />
+          <AppIcon name="arrow-back" size={20} color={colors.text} />
           <Text style={[styles.headerTitle, { color: colors.text }]}>Settings</Text>
         </TouchableOpacity>
       </View>
@@ -159,10 +141,10 @@ const renderSettings = () => (
             onPress={() => setProfileScreen("changePassword")}
           >
             <View style={[styles.menuIcon, { backgroundColor: `${colors.accent}18` }]}>
-              <Ionicons name="lock-closed-outline" size={18} color={colors.accent} />
+              <AppIcon name="lock-closed-outline" size={18} color={colors.accent} />
             </View>
             <Text style={[styles.menuLabel, { color: colors.text }]}>Change Password</Text>
-            <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+            <AppIcon name="chevron-forward" size={16} color={colors.textTertiary} />
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -175,7 +157,7 @@ if (profileScreen === "changePassword") return (
     <View style={styles.root}>
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <TouchableOpacity onPress={() => setProfileScreen("settings")} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Ionicons name="arrow-back" size={20} color={colors.text} />
+          <AppIcon name="arrow-back" size={20} color={colors.text} />
           <Text style={styles.headerTitle}>Change Password</Text>
         </TouchableOpacity>
       </View>
@@ -221,13 +203,13 @@ return (
               </View>
             )}
             <View style={[styles.onlineDot, { backgroundColor: colors.accent, width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" }]}>
-              <Ionicons name="camera" size={11} color={colors.white} />
+              <AppIcon name="camera" size={11} color={colors.white} />
             </View>
           </TouchableOpacity>
           <Text style={styles.profileName}>{adminData?.fullName ?? "Admin"}</Text>
           <Text style={styles.profileEmail}>{adminData?.email ?? "admin@unifix.com"}</Text>
           <View style={styles.roleBadge}>
-            <Ionicons name="shield-checkmark" size={13} color={colors.accent} />
+            <AppIcon name="shield-checkmark" size={13} color={colors.accent} />
             <Text style={styles.roleBadgeText}>Administrator</Text>
           </View>
         </View>
@@ -251,10 +233,10 @@ return (
           {MENU_ITEMS.map((item, index) => (
             <TouchableOpacity key={index} style={styles.menuRow} onPress={item.onPress} activeOpacity={0.7}>
               <View style={[styles.menuIcon, { backgroundColor: item.color + "18" }]}>
-                <Ionicons name={item.icon as any} size={18} color={item.color} />
+                <AppIcon name={item.icon as any} size={18} color={item.color} />
               </View>
               <Text style={styles.menuLabel}>{item.label}</Text>
-              <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+              <AppIcon name="chevron-forward" size={16} color={colors.textTertiary} />
             </TouchableOpacity>
           ))}
         </View>
@@ -265,34 +247,12 @@ return (
           activeOpacity={0.85}
           disabled={isLoggingOut}
         >
-          <Ionicons name="log-out-outline" size={18} color={colors.danger} />
+          <AppIcon name="log-out-outline" size={18} color={colors.danger} />
           <Text style={styles.logoutBtnText}>{isLoggingOut ? "Logging out..." : "Log Out"}</Text>
         </TouchableOpacity>
 
       </ScrollView>
 
-      <Modal visible={pwModalVisible} animationType="slide" transparent onRequestClose={() => setPwModalVisible(false)}>
-        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.pwModalOverlay}>
-          <View style={styles.pwModalSheet}>
-            <View style={styles.pwModalHandle} />
-            <Text style={styles.pwModalTitle}>Change Password</Text>
-
-            <View style={styles.pwInputWrap}>
-              <Ionicons name="lock-closed-outline" size={16} color={colors.textMuted} style={{ marginLeft: 4 }} />
-              <TextInput style={styles.pwInput} placeholder="Current password" placeholderTextColor={colors.textMuted} secureTextEntry={!showCurrentPw} value={currentPassword} onChangeText={setCurrentPassword} />
-              <TouchableOpacity activeOpacity={0.7} onPress={() => setShowCurrentPw(!showCurrentPw)}>
-                <Ionicons name={showCurrentPw ? "eye-off-outline" : "eye-outline"} size={18} color={colors.textSecondary} />
-              </TouchableOpacity>
-            </View>
-
-         
-
-            {pwError ? <Text style={styles.pwError}>{pwError}</Text> : null}
-            {pwSuccess ? <Text style={styles.pwSuccess}>{pwSuccess}</Text> : null}
-
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
     </View>
   );
 });
@@ -360,14 +320,6 @@ header: { paddingHorizontal: 20, paddingBottom: 16, backgroundColor: c.bg },
   },
   logoutBtnText: { fontSize: 15, fontWeight: "700", color: c.danger },
   version: { textAlign: "center", fontSize: 12, color: c.textMuted, marginBottom: 8 },
-  pwModalOverlay: { flex: 1, backgroundColor: c.modalBackdrop, justifyContent: "flex-end" },
-  pwModalSheet: { backgroundColor: c.modalBg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: 40, borderTopWidth: 1, borderColor: c.border },
-  pwModalHandle: { width: 36, height: 4, borderRadius: 2, backgroundColor: c.border, alignSelf: "center", marginBottom: 20 },
-  pwModalTitle: { fontSize: 18, fontWeight: "800", color: c.text, marginBottom: 20, textAlign: "center" },
-  pwInputWrap: { flexDirection: "row", alignItems: "center", backgroundColor: c.inputBg, borderRadius: 12, borderWidth: 1.5, borderColor: c.inputBorder, paddingRight: 14, marginBottom: 12, gap: 8 },
-  pwInput: { flex: 1, padding: 13, fontSize: 14, color: c.text },
-  pwError: { fontSize: 13, color: c.danger, fontWeight: "600", textAlign: "center", marginBottom: 10 },
-  pwSuccess: { fontSize: 13, color: c.accent, fontWeight: "600", textAlign: "center", marginBottom: 10 },
   pwBtnRow: { flexDirection: "row", gap: 10, marginTop: 4 },
   pwCancelBtn: { flex: 1, backgroundColor: c.surfaceAlt, borderRadius: 12, paddingVertical: 14, alignItems: "center", borderWidth: 1.5, borderColor: c.border },
   pwCancelText: { fontSize: 14, fontWeight: "600", color: c.textSecondary },

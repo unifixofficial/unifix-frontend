@@ -1,15 +1,10 @@
-import { Ionicons } from "@expo/vector-icons"
+import { AppIcon } from "@/components/AppIcon";
 import { useRouter } from "expo-router"
 import { useEffect, useMemo, useState } from "react"
 import { useAppTheme, ThemeColors } from "@/theme"
 import { ActivityIndicator, FlatList, RefreshControl, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native"
-import { getValidAccessToken } from "@/utils/secureAuth"
+import { apiGet, apiPost } from "@/services/api"
 import ConfirmModal from "@/components/ConfirmModal"
-async function getToken() {
-const token = await getValidAccessToken()
-  if (!token) throw new Error("Not authenticated")
-  return token
-}
 
 function formatDate(ts: any) {
   if (!ts) return "—"
@@ -31,11 +26,7 @@ const [actionLoading, setActionLoading] = useState<string | null>(null)
   async function fetchIssues(silent = false) {
     try {
       if (!silent) setLoading(true)
-      const token = await getToken()
-      const res = await fetch(`${process.env.EXPO_PUBLIC_BASE_URL}/admin/security-issues?_=${Date.now()}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      const data = await res.json()
+      const data = await apiGet(`/admin/security-issues?_=${Date.now()}`)
       setIssues(data.issues ?? [])
     } catch {}
     finally { setLoading(false) }
@@ -51,12 +42,7 @@ function handleResolve(issueId: string) {
     setResolveModal(null)
     try {
       setActionLoading(issueId)
-      const token = await getToken()
-      await fetch(`${process.env.EXPO_PUBLIC_BASE_URL}/admin/resolve-security-issue`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ issueId, resolution: "Resolved by admin." }),
-      })
+      await apiPost("/admin/resolve-security-issue", { issueId, resolution: "Resolved by admin." })
       await fetchIssues(true)
     } catch {}
     finally { setActionLoading(null) }
@@ -71,7 +57,7 @@ function handleResolve(issueId: string) {
       <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
-          <Ionicons name="arrow-back" size={22} color={colors.text} />
+          <AppIcon name="arrow-back" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={s.title}>Security Issues</Text>
         {open.length > 0 && <View style={s.headerBadge}><Text style={s.headerBadgeText}>{open.length}</Text></View>}
@@ -83,7 +69,7 @@ function handleResolve(issueId: string) {
           keyExtractor={i => i.id}
           contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await fetchIssues(true); setRefreshing(false) }} colors={[colors.accent]} tintColor={colors.accent} />}
-          ListEmptyComponent={<View style={s.empty}><Ionicons name="shield-checkmark-outline" size={40} color={colors.textTertiary} /><Text style={s.emptyText}>No security issues</Text></View>}
+          ListEmptyComponent={<View style={s.empty}><AppIcon name="shield-checkmark-outline" size={40} color={colors.textTertiary} /><Text style={s.emptyText}>No security issues</Text></View>}
        renderItem={({ item }) => {
             const isOpen = item.status === "open"
             const isExpanded = expanded === item.id
@@ -95,7 +81,7 @@ function handleResolve(issueId: string) {
               >
                 <View style={s.cardTop}>
                   <View style={[s.iconWrap, { backgroundColor: isOpen ? colors.dangerSoft : colors.accentSoft }]}>
-                    <Ionicons name={isOpen ? "warning" : "shield-checkmark"} size={20} color={isOpen ? colors.danger : colors.accent} />
+                    <AppIcon name={isOpen ? "warning" : "shield-checkmark"} size={20} color={isOpen ? colors.danger : colors.accent} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={s.name}>{item.type ?? item.issueType ?? "Security Issue"}</Text>
@@ -108,7 +94,7 @@ function handleResolve(issueId: string) {
                     <View style={[s.statusBadge, { backgroundColor: isOpen ? colors.dangerSoft : colors.accentSoft }]}>
                       <Text style={[s.statusText, { color: isOpen ? colors.danger : colors.accent }]}>{item.status}</Text>
                     </View>
-                    <Ionicons name={isExpanded ? "chevron-up" : "chevron-down"} size={14} color={colors.textMuted} />
+                    <AppIcon name={isExpanded ? "chevron-up" : "chevron-down"} size={14} color={colors.textMuted} />
                   </View>
                 </View>
 
@@ -119,19 +105,19 @@ function handleResolve(issueId: string) {
                     {/* Reporter Info */}
                     <Text style={s.detailSectionTitle}>Reporter Details</Text>
                 <View style={s.detailRow}>
-                      <Ionicons name="person-outline" size={14} color={colors.textSecondary} />
+                      <AppIcon name="person-outline" size={14} color={colors.textSecondary} />
                       <Text style={s.detailText}>{item.fullName ?? "—"}</Text>
                     </View>
                     <View style={s.detailRow}>
-                      <Ionicons name="mail-outline" size={14} color={colors.textSecondary} />
+                      <AppIcon name="mail-outline" size={14} color={colors.textSecondary} />
                       <Text style={s.detailText}>{item.email ?? "—"}</Text>
                     </View>
                     <View style={s.detailRow}>
-                      <Ionicons name="call-outline" size={14} color={colors.textSecondary} />
+                      <AppIcon name="call-outline" size={14} color={colors.textSecondary} />
                       <Text style={s.detailText}>{item.phone ?? "No phone saved"}</Text>
                     </View>
                     <View style={s.detailRow}>
-                      <Ionicons name="shield-outline" size={14} color={colors.textSecondary} />
+                      <AppIcon name="shield-outline" size={14} color={colors.textSecondary} />
                       <Text style={s.detailText}>Role: {item.role ?? "—"}</Text>
                     </View>
 
@@ -158,7 +144,7 @@ function handleResolve(issueId: string) {
                     onPress={() => handleResolve(item.id)}
                     disabled={actionLoading === item.id}
                   >
-                    <Ionicons name="checkmark-circle" size={16} color={colors.white} />
+                    <AppIcon name="checkmark-circle" size={16} color={colors.white} />
                     <Text style={s.resolveBtnText}>{actionLoading === item.id ? "Resolving…" : "Mark Resolved"}</Text>
                   </TouchableOpacity>
                 )}

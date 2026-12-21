@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { CategoryIcon } from "@/components/CategoryIcon";
+import { mmkvGetJSON, mmkvSetJSON } from "@/utils/mmkv";
 
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -7,7 +8,6 @@ import {
   Animated,
   AppState, AppStateStatus,
   Dimensions,
-  Image,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -22,11 +22,13 @@ import {
   TouchableOpacity,
   View
 } from "react-native";
+import { FlashList } from "@shopify/flash-list";
+import { Image as ExpoImage } from "expo-image";
 import StaffFoundScreen from "./staff-found";
 import StaffHistoryScreen from "./staff-history";
 import StaffProfileScreen from "./staff-profile";
 
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon, type AppIconName } from "@/components/AppIcon";
 
 import * as Notifications from "expo-notifications";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -35,7 +37,6 @@ import { authAPI, complaintsAPI } from "../../services/api";
 
 import { useLoadingStore } from "@/store/loadingStore";
 import ScreenWrapper from "@/wrappers/ScreenWrapper";
-import { getValidAccessToken } from '@/utils/secureAuth';
 import { getStaffComplaintsFromDb, syncStaffComplaints } from "../../sync/syncManager";
 import { loadUserCache, saveUserCache } from "../../utils/cache";
 import { isAuthError } from "../../utils/session";
@@ -114,17 +115,17 @@ function ImageViewer({
   const lastX = useRef(0);
   const lastY = useRef(0);
   const initialDistance = useRef(0);
-  const reset = () => {
+  const reset = useCallback(() => {
     lastScale.current = 1;
     lastX.current = 0;
     lastY.current = 0;
     scale.setValue(1);
     translateX.setValue(0);
     translateY.setValue(0);
-  };
+  }, [scale, translateX, translateY]);
   useEffect(() => {
     if (visible) reset();
-  }, [visible]);
+  }, [visible, reset]);
   const panResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
@@ -170,7 +171,7 @@ function ImageViewer({
     >
       <View style={iv.overlay}>
         <TouchableOpacity style={iv.closeBtn} onPress={onClose}>
-          <Ionicons name="close" size={20} color="#fff" />
+          <AppIcon name="close" size={20} color="#fff" />
         </TouchableOpacity>
         <Animated.View
           style={{ transform: [{ scale }, { translateX }, { translateY }] }}
@@ -183,7 +184,7 @@ function ImageViewer({
             }}
             onLongPress={reset}
           >
-            <Image source={{ uri }} style={iv.image} resizeMode="contain" />
+            <ExpoImage source={{ uri }} style={iv.image} contentFit="contain" cachePolicy="memory-disk" />
           </TouchableOpacity>
         </Animated.View>
       </View>
@@ -213,6 +214,177 @@ const iv = StyleSheet.create({
   image: { width: SW, height: SH },
 });
 
+type StaffTaskCardProps = {
+  c: Complaint;
+  sc: { label: string; color: string; bg: string };
+  isActionLoading: boolean;
+  onAccept: (id: string) => void;
+  onUpdateStatus: (id: string, status: string) => void;
+  onOpenDetail: (c: Complaint) => void;
+  onOpenImage: (uri: string) => void;
+  colors: ThemeColors;
+  s: ReturnType<typeof createStyles>;
+};
+
+const StaffTaskCard = memo(function StaffTaskCard({
+  c,
+  sc,
+  isActionLoading,
+  onAccept,
+  onUpdateStatus,
+  onOpenDetail,
+  onOpenImage,
+  colors,
+  s,
+}: StaffTaskCardProps) {
+  const catLabel = c.category.charAt(0).toUpperCase() + c.category.slice(1);
+  const title = c.subIssue || c.customIssue || "Issue";
+  const location = c.building || "Campus";
+  const rating = (c as any).rating;
+
+  return (
+    <View style={s.taskCard}>
+      {c.photoUrl ? (
+        <TouchableOpacity
+          onPress={() => onOpenImage(c.photoUrl!)}
+          activeOpacity={0.9}
+          style={{ position: "relative" }}
+        >
+          <ExpoImage
+            source={{ uri: c.photoUrl }}
+            style={s.taskPhoto}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+          />
+          <View style={[s.urgentBadge, { backgroundColor: sc.color }]}>
+            <Text style={s.urgentBadgeText}>{sc.label.toUpperCase()}</Text>
+          </View>
+        </TouchableOpacity>
+      ) : null}
+      <View style={s.taskBody}>
+        {!c.photoUrl && (
+          <View style={[s.statusBadgeTop, { backgroundColor: sc.bg }]}>
+            <Text style={[s.statusBadgeTopText, { color: sc.color }]}>
+              {sc.label}
+            </Text>
+          </View>
+        )}
+        <Text style={s.taskTitle} numberOfLines={2}>
+          {title}
+        </Text>
+        <View style={s.taskCatBadge}>
+          <CategoryIcon category={c.category} size={16} />
+          <Text style={s.taskCatText}>{catLabel.toUpperCase()}</Text>
+        </View>
+        <View style={s.taskLocationRow}>
+          <AppIcon name="location-outline" size={13} color={colors.textSecondary} />
+          <Text style={s.taskLocationText} numberOfLines={1}>
+            {location}
+          </Text>
+        </View>
+        <View style={s.taskReporterRow}>
+          <View style={s.taskReporterAvatar}>
+            <Text style={s.taskReporterAvatarText}>
+              {c.submittedByName?.[0]?.toUpperCase()}
+            </Text>
+          </View>
+          <Text style={s.taskReporterName}>
+            Reporter: {c.submittedByName}
+          </Text>
+        </View>
+        {c.status === "completed" && rating != null && (
+          <View style={s.taskRatingRow}>
+            {[1, 2, 3, 4, 5].map((star) => (
+              <AppIcon
+                key={star}
+                name={star <= rating ? "star" : "star-outline"}
+                size={14}
+                color={star <= rating ? colors.warning : colors.border}
+              />
+            ))}
+            <Text style={s.taskRatingText}>
+              {rating}/5, rated by reporter
+            </Text>
+          </View>
+        )}
+        <View style={s.taskBtnRow}>
+          {c.status === "pending" && (
+            <>
+              <TouchableOpacity
+                style={s.acceptBtn}
+                onPress={() => onAccept(c.id)}
+                disabled={isActionLoading}
+              >
+                {isActionLoading ? (
+                  <ActivityIndicator color={colors.textOnAccent} size="small" />
+                ) : (
+                  <Text style={s.acceptBtnText}>Accept</Text>
+                )}
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={s.detailBtn}
+                onPress={() => onOpenDetail(c)}
+              >
+                <Text style={s.detailBtnText}>View Details</Text>
+              </TouchableOpacity>
+            </>
+          )}
+          {c.status === "assigned" && (
+            <>
+              <TouchableOpacity
+                style={s.progressBtn}
+                onPress={() => onUpdateStatus(c.id, "in_progress")}
+                disabled={isActionLoading}
+              >
+                {isActionLoading ? (
+                  <ActivityIndicator color={colors.textOnAccent} size="small" />
+                ) : (
+                  <Text style={s.acceptBtnText}>Start Work</Text>
+                )}
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={s.detailBtn}
+                onPress={() => onOpenDetail(c)}
+              >
+                <Text style={s.detailBtnText}>View Details</Text>
+              </TouchableOpacity>
+            </>
+          )}
+          {c.status === "in_progress" && (
+            <>
+              <TouchableOpacity
+                style={s.acceptBtn}
+                onPress={() => onUpdateStatus(c.id, "completed")}
+                disabled={isActionLoading}
+              >
+                {isActionLoading ? (
+                  <ActivityIndicator color={colors.textOnAccent} size="small" />
+                ) : (
+                  <Text style={s.acceptBtnText}>Mark Complete</Text>
+                )}
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={s.detailBtn}
+                onPress={() => onOpenDetail(c)}
+              >
+                <Text style={s.detailBtnText}>View Details</Text>
+              </TouchableOpacity>
+            </>
+          )}
+          {(c.status === "completed" || c.status === "rejected") && (
+            <TouchableOpacity
+              style={[s.detailBtn, { flex: 1 }]}
+              onPress={() => onOpenDetail(c)}
+            >
+              <Text style={s.detailBtnText}>View Details</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+    </View>
+  );
+});
+
 export default memo(function StaffDashboardScreen() {
   const insets = useSafeAreaInsets();
   const { colors, resolvedScheme } = useAppTheme();
@@ -234,7 +406,7 @@ export default memo(function StaffDashboardScreen() {
 
  const [staffData, setStaffData] = useState<StaffData | null>(null);
   const [staffUid, setStaffUid] = useState<string | null>(null);
- const [loading, setLoading] = useState(true);
+ const [, setLoading] = useState(true);
   const [dataReady, setDataReady] = useState(false);
  const hasBootstrapped = useRef(false);
   const appStateRef = useRef(AppState.currentState);
@@ -268,7 +440,6 @@ const activeTabRef = useRef<TabType>(activeTab);
   } | null>(null);
   const toastAnim = useRef(new Animated.Value(0)).current;
   const toastTimer = useRef<any>(null);
-  const unsubRef = useRef<(() => void) | null>(null);
   const pendingOpenComplaintId = useRef<string | null>(null);
 
 
@@ -294,21 +465,18 @@ const activeTabRef = useRef<TabType>(activeTab);
       }).start(() => setToast(null));
     }, 3000);
   }, [toastAnim]);
-const subscribeToComplaints = useCallback((uid: string) => {
-    // Replaced by SQLite sync no live Firestore listeners needed
-  }, []);
-
 const refreshStaffProfile = useCallback((uid: string) => {
     authAPI.myProfile().then((res) => {
       if (res?.profile) {
         setStaffData(res.profile as any);
-        const { mmkvSetJSON } = require('@/utils/mmkv');
+        setAvgRating(res.profile.avgRating ?? null);
+        setRatingCount(res.profile.ratingCount ?? 0);
         mmkvSetJSON(`user_${uid}`, res.profile);
       }
     }).catch(() => {});
   }, []);
 
-const refetchAll = useCallback(async (uid: string, skipCache = false, silent = false) => {
+const refetchAll = useCallback(async (uid: string, skipCache = false, silent = false, withProfile = false) => {
     try {
       const local = await getStaffComplaintsFromDb(uid);
       if (local.length > 0) {
@@ -336,13 +504,21 @@ const refetchAll = useCallback(async (uid: string, skipCache = false, silent = f
       }
     }
 
-    try {
-      const profileRes = await authAPI.myProfile();
-      if (profileRes?.profile) {
-        setAvgRating(profileRes.profile.avgRating ?? null);
-        setRatingCount(profileRes.profile.ratingCount ?? 0);
-      }
-    } catch {}
+    // The profile changes rarely (rating / designation / photo). Only refresh
+    // it on bootstrap, pull-to-refresh and foreground restore instead of on
+    // every complaint action — that removed a `/auth/my-profile` round trip
+    // from each accept / reject / status update.
+    if (withProfile) {
+      try {
+        const profileRes = await authAPI.myProfile();
+        if (profileRes?.profile) {
+          setStaffData(profileRes.profile as any);
+          setAvgRating(profileRes.profile.avgRating ?? null);
+          setRatingCount(profileRes.profile.ratingCount ?? 0);
+          mmkvSetJSON(`user_${uid}`, profileRes.profile);
+        }
+      } catch {}
+    }
   }, []);
 
 const registerPushToken = useCallback(async () => {
@@ -397,10 +573,9 @@ useEffect(() => {
         hasBootstrapped.current = true;
         setStaffUid(cachedUser.uid);
 
-    const { mmkvGetJSON } = require('@/utils/mmkv');
         const cachedStaff = mmkvGetJSON(`user_${cachedUser.uid}`);
         if (cachedStaff) {
-          setStaffData(cachedStaff);
+          setStaffData(cachedStaff as StaffData);
         }
         const localComplaints = await getStaffComplaintsFromDb(cachedUser.uid);
         if (localComplaints.length > 0) {
@@ -412,11 +587,8 @@ useEffect(() => {
         setLoading(false);
         setSkeletonEnabled(false);
 
-      refreshStaffProfile(cachedUser.uid);
-
-        // background: subscribe + refetch
-        subscribeToComplaints(cachedUser.uid);
-        refetchAll(cachedUser.uid, true);
+        // background: refetch complaints + profile in a single pass
+        refetchAll(cachedUser.uid, true, false, true);
         registerPushToken();
         return;
       }
@@ -425,11 +597,7 @@ useEffect(() => {
     };
 
     bootstrap();
-
-return () => {
-      if (unsubRef.current) unsubRef.current();
-    };
-  }, [router, subscribeToComplaints, registerPushToken, refetchAll]);
+  }, [registerPushToken, refetchAll]);
 
   useEffect(() => {
     if (openComplaintId) {
@@ -458,7 +626,6 @@ return () => {
   }, [openTab]);
 
  
-const lastBgTime = useRef<number | null>(null);
   const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const inFlightSyncRef = useRef<boolean>(false);
   const syncPendingRef = useRef<boolean>(false);
@@ -514,7 +681,7 @@ const lastBgTime = useRef<number | null>(null);
     const sub = AppState.addEventListener("change", (next: AppStateStatus) => {
       if (appStateRef.current.match(/inactive|background/) && next === "active") {
         if (staffUid) {
-          refetchAll(staffUid, true, true);
+          refetchAll(staffUid, true, true, true);
           startPolling(staffUid);
         }
       } else if (next.match(/inactive|background/)) {
@@ -531,18 +698,18 @@ const lastBgTime = useRef<number | null>(null);
     return () => stopPolling();
   }, [staffUid, startPolling, stopPolling]);
 
-  const onRefresh = async () => {
+  const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
       if (staffUid) {
        const { setMeta } = await import('../../db/metadataDb');
         await setMeta('staff_complaints_hash', '');
-        await refetchAll(staffUid, true);
+        await refetchAll(staffUid, true, false, true);
       }
     } finally {
       setRefreshing(false);
     }
-  };
+  }, [staffUid, refetchAll]);
 
   const handleCall = useCallback((phone?: string) => {
     if (!phone?.trim()) {
@@ -599,7 +766,7 @@ const handleAccept = useCallback(async (complaintId: string) => {
     } finally {
       setActionLoading(null);
     }
-  }, [rejectReason, rejectTarget, showToast]);
+  }, [rejectReason, rejectTarget, showToast, staffUid, refetchAll]);
 
 const handleUpdateStatus = useCallback(async (complaintId: string, status: string) => {
     setActionLoading(complaintId);
@@ -651,9 +818,14 @@ const handleUpdateStatus = useCallback(async (complaintId: string, status: strin
   const firstName = useMemo(() => staffData?.fullName?.split(" ")[0] ?? "Team", [staffData?.fullName]);
   const bottomNavHeight = useMemo(() => 60 + insets.bottom, [insets.bottom]);
 
+  const completedCount = useMemo(
+    () => allComplaints.filter((c) => c.status === "completed" && c.assignedTo === uid).length,
+    [allComplaints, uid],
+  );
+
   const STAT_ITEMS = useMemo(() => [
     {
-      iconName: "clipboard-outline" as keyof typeof Ionicons.glyphMap,
+      iconName: "clipboard-outline" as AppIconName,
       iconBg: colors.accentSoft,
       iconColor: colors.accent,
       label: "PENDING",
@@ -662,25 +834,25 @@ const handleUpdateStatus = useCallback(async (complaintId: string, status: strin
       subColor: colors.purple,
     },
     {
-      iconName: "flash-outline" as keyof typeof Ionicons.glyphMap,
+      iconName: "flash-outline" as AppIconName,
       iconBg: colors.warningSoft,
       iconColor: colors.warning,
       label: "IN PROGRESS",
-      value: active.filter((c) => c.status === "in_progress").length,
+      value: inProgress.length,
       sub: `${Math.min(active.length, 4)} Priority`,
       subColor: colors.warning,
     },
     {
-      iconName: "checkmark-circle-outline" as keyof typeof Ionicons.glyphMap,
+      iconName: "checkmark-circle-outline" as AppIconName,
       iconBg: colors.accentSoft,
       iconColor: colors.accent,
       label: "COMPLETED",
-      value: allComplaints.filter((c) => c.status === "completed" && c.assignedTo === uid).length,
-sub: "Last 7 days",
-subColor: colors.accent,
+      value: completedCount,
+      sub: "Last 7 days",
+      subColor: colors.accent,
     },
     {
-      iconName: "star-outline" as keyof typeof Ionicons.glyphMap,
+      iconName: "star-outline" as AppIconName,
       iconBg: colors.warningSoft,
       iconColor: colors.warning,
       label: "RATING",
@@ -691,172 +863,159 @@ subColor: colors.accent,
           : "No ratings yet",
       subColor: colors.warning,
     },
-  ], [pending.length, active, allComplaints, uid, avgRating, ratingCount, colors]);
+  ], [pending.length, inProgress.length, active.length, completedCount, avgRating, ratingCount, colors]);
 
-  const renderTaskCard = (c: Complaint) => {
-    const sc = STATUS_CONFIG[c.status] || STATUS_CONFIG.pending;
-    const catLabel = c.category.charAt(0).toUpperCase() + c.category.slice(1);
-    const title = c.subIssue || c.customIssue || "Issue";
-    const location = c.building || "Campus";
-    return (
-      <View key={c.id} style={s.taskCard}>
-        {c.photoUrl ? (
-          <TouchableOpacity
-            onPress={() => setImageViewerUri(c.photoUrl!)}
-            activeOpacity={0.9}
-            style={{ position: "relative" }}
-          >
-            <Image
-              source={{ uri: c.photoUrl }}
-              style={s.taskPhoto}
-              resizeMode="cover"
-            />
-            <View style={[s.urgentBadge, { backgroundColor: sc.color }]}>
-              <Text style={s.urgentBadgeText}>{sc.label.toUpperCase()}</Text>
+  const handleOpenDetail = useCallback((c: Complaint) => {
+    setSelectedComplaint(c);
+    setDetailVisible(true);
+  }, []);
+
+  const handleOpenImage = useCallback((uri: string) => {
+    setImageViewerUri(uri);
+  }, []);
+
+  const taskKeyExtractor = useCallback((item: Complaint) => item.id, []);
+
+  const renderTaskItem = useCallback(
+    ({ item }: { item: Complaint }) => (
+      <StaffTaskCard
+        c={item}
+        sc={STATUS_CONFIG[item.status] || STATUS_CONFIG.pending}
+        isActionLoading={actionLoading === item.id}
+        onAccept={handleAccept}
+        onUpdateStatus={handleUpdateStatus}
+        onOpenDetail={handleOpenDetail}
+        onOpenImage={handleOpenImage}
+        colors={colors}
+        s={s}
+      />
+    ),
+    [STATUS_CONFIG, actionLoading, handleAccept, handleUpdateStatus, handleOpenDetail, handleOpenImage, colors, s],
+  );
+
+  const tasksListHeader = useMemo(
+    () => (
+      <>
+        <View style={s.topBar}>
+          <View style={s.topBarLeft}>
+            <View style={s.topBarLogoCircle}>
+              <UniFiXLogo size={32} />
             </View>
-          </TouchableOpacity>
-        ) : null}
-        <View style={s.taskBody}>
-          {!c.photoUrl && (
-            <View style={[s.statusBadgeTop, { backgroundColor: sc.bg }]}>
-              <Text style={[s.statusBadgeTopText, { color: sc.color }]}>
-                {sc.label}
-              </Text>
-            </View>
-          )}
-          <Text style={s.taskTitle} numberOfLines={2}>
-            {title}
-          </Text>
-          <View style={s.taskCatBadge}>
-            <CategoryIcon category={c.category} size={16} />
-            <Text style={s.taskCatText}>{catLabel.toUpperCase()}</Text>
+            <Text style={s.topBarTitle}>UniFiX</Text>
           </View>
-          <View style={s.taskLocationRow}>
-            <Ionicons name="location-outline" size={13} color={colors.textSecondary} />
-            <Text style={s.taskLocationText} numberOfLines={1}>
-              {location}
-            </Text>
-          </View>
-          <View style={s.taskReporterRow}>
-            <View style={s.taskReporterAvatar}>
-              <Text style={s.taskReporterAvatarText}>
-                {c.submittedByName?.[0]?.toUpperCase()}
-              </Text>
-            </View>
-            <Text style={s.taskReporterName}>
-              Reporter: {c.submittedByName}
-            </Text>
-          </View>
-          {c.status === "completed" && (c as any).rating != null && (
-            <View style={s.taskRatingRow}>
-              {[1, 2, 3, 4, 5].map((star) => (
-                <Ionicons
-                  key={star}
-                  name={star <= (c as any).rating ? "star" : "star-outline"}
-                  size={14}
-                  color={star <= (c as any).rating ? colors.warning : colors.border}
+          <View style={s.topBarRight}>
+            <TouchableOpacity onPress={() => setActiveTab("profile")}>
+              {staffData?.photoUrl ? (
+                <ExpoImage
+                  source={{ uri: staffData.photoUrl }}
+                  style={s.topBarAvatar}
+                  contentFit="cover"
+                  cachePolicy="memory-disk"
                 />
-              ))}
-              <Text style={s.taskRatingText}>
-                {(c as any).rating}/5, rated by reporter
-              </Text>
-            </View>
-          )}
-          <View style={s.taskBtnRow}>
-            {c.status === "pending" && (
-              <>
-                <TouchableOpacity
-                  style={s.acceptBtn}
-                  onPress={() => handleAccept(c.id)}
-                  disabled={actionLoading === c.id}
-                >
-                  {actionLoading === c.id ? (
-                    <ActivityIndicator color={colors.textOnAccent} size="small" />
-                  ) : (
-                    <Text style={s.acceptBtnText}>Accept</Text>
-                  )}
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={s.detailBtn}
-                  onPress={() => {
-                    setSelectedComplaint(c);
-                    setDetailVisible(true);
-                  }}
-                >
-                  <Text style={s.detailBtnText}>View Details</Text>
-                </TouchableOpacity>
-              </>
-            )}
-            {c.status === "assigned" && (
-              <>
-                <TouchableOpacity
-                  style={s.progressBtn}
-                  onPress={() => handleUpdateStatus(c.id, "in_progress")}
-                  disabled={actionLoading === c.id}
-                >
-                  {actionLoading === c.id ? (
-                    <ActivityIndicator color={colors.textOnAccent} size="small" />
-                  ) : (
-                    <Text style={s.acceptBtnText}>Start Work</Text>
-                  )}
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={s.detailBtn}
-                  onPress={() => {
-                    setSelectedComplaint(c);
-                    setDetailVisible(true);
-                  }}
-                >
-                  <Text style={s.detailBtnText}>View Details</Text>
-                </TouchableOpacity>
-              </>
-            )}
-            {c.status === "in_progress" && (
-              <>
-                <TouchableOpacity
-                  style={s.acceptBtn}
-                  onPress={() => handleUpdateStatus(c.id, "completed")}
-                  disabled={actionLoading === c.id}
-                >
-                  {actionLoading === c.id ? (
-                    <ActivityIndicator color={colors.textOnAccent} size="small" />
-                  ) : (
-                    <Text style={s.acceptBtnText}>Mark Complete</Text>
-                  )}
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={s.detailBtn}
-                  onPress={() => {
-                    setSelectedComplaint(c);
-                    setDetailVisible(true);
-                  }}
-                >
-                  <Text style={s.detailBtnText}>View Details</Text>
-                </TouchableOpacity>
-              </>
-            )}
-            {(c.status === "completed" || c.status === "rejected") && (
-              <TouchableOpacity
-                style={[s.detailBtn, { flex: 1 }]}
-                onPress={() => {
-                  setSelectedComplaint(c);
-                  setDetailVisible(true);
-                }}
-              >
-                <Text style={s.detailBtnText}>View Details</Text>
-              </TouchableOpacity>
-            )}
+              ) : (
+                <View style={s.topBarAvatarEmpty}>
+                  <Text style={s.topBarAvatarText}>
+                    {staffData?.fullName?.[0]?.toUpperCase() || "S"}
+                  </Text>
+                </View>
+              )}
+            </TouchableOpacity>
           </View>
         </View>
-      </View>
-    );
-  };
+        {isOffline && (
+          <View
+            style={{
+              backgroundColor: colors.warning,
+              padding: 8,
+              alignItems: "center",
+              borderRadius: 8,
+              marginBottom: 12,
+            }}
+          >
+            <Text
+              style={{ color: colors.textOnAccent, fontSize: 12, fontWeight: "600" }}
+            >
+              {"You're offline, showing cached data"}
+            </Text>
+          </View>
+        )}
+        <View style={s.welcomeBanner}>
+          <Text style={s.welcomeLabel}>STAFF DASHBOARD</Text>
+          <Text style={s.welcomeName}>Welcome, {firstName}</Text>
+          <View style={s.welcomeDateRow}>
+            <AppIcon name="calendar-outline" size={13} color={colors.textSecondary} />
+            <Text style={s.welcomeDate}>{today}</Text>
+          </View>
+        </View>
+        <View style={s.statsGrid}>
+          {STAT_ITEMS.map((stat) => (
+            <View key={stat.label} style={s.statCard}>
+              <View
+                style={[s.statIconWrap, { backgroundColor: stat.iconBg }]}
+              >
+                <AppIcon
+                  name={stat.iconName}
+                  size={20}
+                  color={stat.iconColor}
+                />
+              </View>
+              <Text style={s.statLabel}>{stat.label}</Text>
+              <Text style={s.statValue}>{stat.value}</Text>
+              <Text style={[s.statSub, { color: stat.subColor }]}>
+                {stat.sub}
+              </Text>
+            </View>
+          ))}
+        </View>
+        <View style={s.sectionHeader}>
+          <Text style={s.sectionTitle}>Active Tasks</Text>
+        </View>
+      </>
+    ),
+    [s, staffData?.photoUrl, staffData?.fullName, isOffline, colors, firstName, today, STAT_ITEMS],
+  );
+
+  const tasksListEmpty = useMemo(
+    () =>
+      refreshing ? (
+        <>
+          <View style={[s.taskCard, { opacity: 0.6 }]}>
+            <View style={{ padding: 16 }}>
+              <View style={{ height: 20, width: 80, backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 12 }} />
+              <View style={{ height: 16, width: "70%", backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 10 }} />
+              <View style={{ height: 13, width: "40%", backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 10 }} />
+              <View style={{ height: 13, width: "50%", backgroundColor: colors.surfaceMuted, borderRadius: 6 }} />
+            </View>
+          </View>
+          <View style={[s.taskCard, { opacity: 0.6 }]}>
+            <View style={{ padding: 16 }}>
+              <View style={{ height: 20, width: 80, backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 12 }} />
+              <View style={{ height: 16, width: "70%", backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 10 }} />
+              <View style={{ height: 13, width: "40%", backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 10 }} />
+              <View style={{ height: 13, width: "50%", backgroundColor: colors.surfaceMuted, borderRadius: 6 }} />
+            </View>
+          </View>
+        </>
+      ) : (
+        <View style={s.emptyState}>
+          <View style={s.emptyIconWrap}>
+            <AppIcon
+              name="checkmark-circle-outline"
+              size={36}
+              color={colors.accent}
+            />
+          </View>
+          <Text style={s.emptyText}>All clear! No tasks assigned.</Text>
+        </View>
+      ),
+    [refreshing, s, colors],
+  );
 
 
 const BOTTOM_TABS = useMemo<{
   key: TabType;
-  iconName: keyof typeof Ionicons.glyphMap;
-  iconActive: keyof typeof Ionicons.glyphMap;
+  iconName: AppIconName;
+  iconActive: AppIconName;
   label: string;
   badge?: number;
 }[]>(() => [
@@ -870,134 +1029,32 @@ const BOTTOM_TABS = useMemo<{
 <ScreenWrapper
       loading={skeletonEnabled && !dataReady}
       skeleton="staff"
-      roleReady={true}
     >
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
         <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.card} />
 
       {activeTab === "tasks" ? (
-  <ScrollView
-            style={s.tabScroll}
-            contentContainerStyle={[
-              s.tabContainer,
-              { paddingBottom: bottomNavHeight + 20 },
-            ]}
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={onRefresh}
-                colors={[colors.accent]}
-                tintColor={colors.accent}
-              />
-            }
-          >
-            <View style={s.topBar}>
-              <View style={s.topBarLeft}>
-                <View style={s.topBarLogoCircle}>
-                  <UniFiXLogo size={32} />
-                </View>
-                <Text style={s.topBarTitle}>UniFiX</Text>
-              </View>
-              <View style={s.topBarRight}>
-                <TouchableOpacity onPress={() => setActiveTab("profile")}>
-                  {staffData?.photoUrl ? (
-                    <Image
-                      source={{ uri: staffData.photoUrl }}
-                      style={s.topBarAvatar}
-                    />
-                  ) : (
-                    <View style={s.topBarAvatarEmpty}>
-                      <Text style={s.topBarAvatarText}>
-                        {staffData?.fullName?.[0]?.toUpperCase() || "S"}
-                      </Text>
-                    </View>
-                  )}
-                </TouchableOpacity>
-              </View>
-            </View>
-            {isOffline && (
-              <View
-                style={{
-                  backgroundColor: colors.warning,
-                  padding: 8,
-                  alignItems: "center",
-                  borderRadius: 8,
-                  marginBottom: 12,
-                }}
-              >
-                <Text
-                  style={{ color: colors.textOnAccent, fontSize: 12, fontWeight: "600" }}
-                >
-                  {"You're offline, showing cached data"}
-                </Text>
-              </View>
-            )}
-            <View style={s.welcomeBanner}>
-              <Text style={s.welcomeLabel}>STAFF DASHBOARD</Text>
-              <Text style={s.welcomeName}>Welcome, {firstName}</Text>
-              <View style={s.welcomeDateRow}>
-                <Ionicons name="calendar-outline" size={13} color={colors.textSecondary} />
-                <Text style={s.welcomeDate}>{today}</Text>
-              </View>
-            </View>
-            <View style={s.statsGrid}>
-              {STAT_ITEMS.map((stat) => (
-                <View key={stat.label} style={s.statCard}>
-                  <View
-                    style={[s.statIconWrap, { backgroundColor: stat.iconBg }]}
-                  >
-                    <Ionicons
-                      name={stat.iconName}
-                      size={20}
-                      color={stat.iconColor}
-                    />
-                  </View>
-                  <Text style={s.statLabel}>{stat.label}</Text>
-                  <Text style={s.statValue}>{stat.value}</Text>
-                  <Text style={[s.statSub, { color: stat.subColor }]}>
-                    {stat.sub}
-                  </Text>
-                </View>
-              ))}
-            </View>
-            <View style={s.sectionHeader}>
-              <Text style={s.sectionTitle}>Active Tasks</Text>
-            </View>
-       {refreshing ? (
-              <>
-                <View style={[s.taskCard, { opacity: 0.6 }]}>
-                  <View style={{ padding: 16 }}>
-                    <View style={{ height: 20, width: 80, backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 12 }} />
-                    <View style={{ height: 16, width: "70%", backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 10 }} />
-                    <View style={{ height: 13, width: "40%", backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 10 }} />
-                    <View style={{ height: 13, width: "50%", backgroundColor: colors.surfaceMuted, borderRadius: 6 }} />
-                  </View>
-                </View>
-                <View style={[s.taskCard, { opacity: 0.6 }]}>
-                  <View style={{ padding: 16 }}>
-                    <View style={{ height: 20, width: 80, backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 12 }} />
-                    <View style={{ height: 16, width: "70%", backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 10 }} />
-                    <View style={{ height: 13, width: "40%", backgroundColor: colors.surfaceMuted, borderRadius: 6, marginBottom: 10 }} />
-                    <View style={{ height: 13, width: "50%", backgroundColor: colors.surfaceMuted, borderRadius: 6 }} />
-                  </View>
-                </View>
-              </>
-            ) : allTasks.length === 0 ? (
-              <View style={s.emptyState}>
-                <View style={s.emptyIconWrap}>
-                  <Ionicons
-                    name="checkmark-circle-outline"
-                    size={36}
-                    color={colors.accent}
-                  />
-                </View>
-                <Text style={s.emptyText}>All clear! No tasks assigned.</Text>
-              </View>
-            ) : (
-     allTasks.map((c) => renderTaskCard(c))
-            )}
-          </ScrollView>
-        ) : null}
+        <FlashList
+          data={refreshing ? [] : allTasks}
+          keyExtractor={taskKeyExtractor}
+          renderItem={renderTaskItem}
+          ListHeaderComponent={tasksListHeader}
+          ListEmptyComponent={tasksListEmpty}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{
+            paddingHorizontal: 16,
+            paddingBottom: bottomNavHeight + 20,
+          }}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              colors={[colors.accent]}
+              tintColor={colors.accent}
+            />
+          }
+        />
+      ) : null}
 
 <View style={{ flex: 1, display: activeTab === "lostfound" ? "flex" : "none" }}>
   <StaffFoundScreen initialTab={openLFTab as any} />
@@ -1013,7 +1070,12 @@ const BOTTOM_TABS = useMemo<{
 </View>
 
 <View style={{ flex: 1, display: activeTab === "profile" ? "flex" : "none" }}>
-  <StaffProfileScreen onProfileUpdate={() => staffUid && refreshStaffProfile(staffUid)} />
+  <StaffProfileScreen
+    onProfileUpdate={() => staffUid && refreshStaffProfile(staffUid)}
+    staffData={staffData}
+    allComplaints={allComplaints}
+    staffUid={staffUid}
+  />
 </View>
         <View
           style={[
@@ -1034,7 +1096,7 @@ onPress={() => {
 }}
               >
                 <View style={{ position: "relative" }}>
-                  <Ionicons
+                  <AppIcon
                     name={isActive ? tab.iconActive : tab.iconName}
                     size={22}
                     color={isActive ? colors.accent : colors.textMuted}
@@ -1065,7 +1127,7 @@ onPress={() => {
                 onPress={() => setDetailVisible(false)}
                 style={s.modalBackBtn}
               >
-                <Ionicons name="arrow-back" size={18} color={colors.text} />
+                <AppIcon name="arrow-back" size={18} color={colors.text} />
               </TouchableOpacity>
               <Text style={s.modalTopTitle}>Task Details</Text>
               <View style={{ width: 36 }} />
@@ -1079,10 +1141,11 @@ onPress={() => {
                     }
                     activeOpacity={0.9}
                   >
-                    <Image
+                    <ExpoImage
                       source={{ uri: selectedComplaint.photoUrl }}
                       style={s.modalPhoto}
-                      resizeMode="cover"
+                      contentFit="cover"
+                      cachePolicy="memory-disk"
                     />
                   </TouchableOpacity>
                 ) : null}
@@ -1146,13 +1209,13 @@ onPress={() => {
                       handleCall(selectedComplaint.submittedByPhone)
                     }
                   >
-                    <Ionicons name="call-outline" size={20} color={colors.accent} />
+                    <AppIcon name="call-outline" size={20} color={colors.accent} />
                   </TouchableOpacity>
                 </View>
                 <Text style={s.modalSectionLabel}>LOCATION</Text>
                 <View style={s.locationCard}>
                   <View style={s.locationCardIcon}>
-                    <Ionicons
+                    <AppIcon
                       name="location-outline"
                       size={20}
                       color={colors.accent}
@@ -1348,7 +1411,7 @@ onPress={() => {
             ]}
             pointerEvents="none"
           >
-            <Ionicons
+            <AppIcon
               name={
                 toast.type === "success"
                   ? "checkmark-circle"

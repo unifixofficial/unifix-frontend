@@ -11,7 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from "@/components/AppIcon";
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Toast from '@/components/Toast';
 import { AttendanceProgress, computeAttendanceRecovery } from '@/components/erp/AttendanceProgress';
@@ -37,6 +37,7 @@ import { useAppTheme } from '@/theme';
 import { loadUserCache } from '@/utils/cache';
 import {
   clearErpLocalState,
+  isErpCacheFresh,
   loadErpResourceCache,
   saveErpResourceCache,
 } from '@/utils/erpCache';
@@ -133,6 +134,15 @@ export default memo(function ErpAttendanceScreen() {
 
       if (!isRefresh && !attendanceRef.current) setLoading(true);
       setError(null);
+      // Term-specific loads always fetch; only the default view is gated.
+      const attendanceEntry = !targetTerm && uid ? loadErpResourceCache<AttendanceData>(uid, 'attendance') : null;
+      // Fresh cache: skip the ERP round-trip. Pull-to-refresh (isRefresh) and
+      // stale/missing cache still hit the upstream, exactly like the dashboard.
+      if (!isRefresh && attendanceEntry?.data && isErpCacheFresh(attendanceEntry.savedAt)) {
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
 
       try {
         if (targetTerm && !targetTerm.isCurrent) {
@@ -383,7 +393,7 @@ export default memo(function ErpAttendanceScreen() {
             accessibilityRole="button"
             accessibilityLabel="Back"
           >
-            <Ionicons name="chevron-back" size={21} color={colors.text} />
+            <AppIcon name="chevron-back" size={21} color={colors.text} />
           </TouchableOpacity>
           <Text style={[styles.topbarTitle, { color: colors.text }]}>Attendance</Text>
         </View>
@@ -409,7 +419,7 @@ export default memo(function ErpAttendanceScreen() {
             {refreshing ? (
               <ActivityIndicator size="small" color={colors.accent} />
             ) : (
-              <Ionicons name="refresh-outline" size={18} color={colors.text} />
+              <AppIcon name="refresh-outline" size={18} color={colors.text} />
             )}
           </TouchableOpacity>
         </View>
@@ -547,7 +557,7 @@ export default memo(function ErpAttendanceScreen() {
                       { backgroundColor: colors.inputBg, borderColor: colors.inputBorder },
                     ]}
                   >
-                    <Ionicons name="search" size={15} color={colors.textTertiary} />
+                    <AppIcon name="search" size={15} color={colors.textTertiary} />
                     <TextInput
                       value={searchQuery}
                       onChangeText={setSearchQuery}
@@ -567,7 +577,7 @@ export default memo(function ErpAttendanceScreen() {
                     <Text style={[styles.sortText, { color: colors.text }]}>
                       {SORT_LABELS[sortBy]}
                     </Text>
-                    <Ionicons name="chevron-down" size={13} color={colors.textSecondary} />
+                    <AppIcon name="chevron-down" size={13} color={colors.textSecondary} />
                   </TouchableOpacity>
                 </View>
 
@@ -670,7 +680,7 @@ export default memo(function ErpAttendanceScreen() {
                     ? 'Attendance: High to Low'
                     : 'Course Name: A–Z'}
                 </Text>
-                {active && <Ionicons name="checkmark-circle" size={18} color={colors.accent} />}
+                {active && <AppIcon name="checkmark-circle" size={18} color={colors.accent} />}
               </TouchableOpacity>
             );
           })}

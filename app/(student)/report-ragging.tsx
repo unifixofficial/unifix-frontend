@@ -1,7 +1,7 @@
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from "@/components/AppIcon";
 import { useRouter } from "expo-router";
 import { getValidAccessToken } from '@/utils/secureAuth';
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppTheme, ThemeColors } from "@/theme";
 import ConfirmModal from "@/components/ConfirmModal";
 import Toast from "@/components/Toast";
@@ -41,7 +41,6 @@ export default function ReportRaggingScreen() {
   const [dateError, setDateError] = useState("");
   const [incidentTime, setIncidentTime] = useState("");
   const [roomInput, setRoomInput] = useState("");
-const [roomError, setRoomError] = useState("");
   const [description, setDescription] = useState("");
   const { colors, resolvedScheme } = useAppTheme();
   const s = useMemo(() => createStyles(colors), [colors]);
@@ -53,12 +52,19 @@ const [roomError, setRoomError] = useState("");
   const [submitModalMessage, setSubmitModalMessage] = useState("");
   const { toast, toastProps } = useToast();
   const router = useRouter();
+  const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-useEffect(() => {
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
     getValidAccessToken().then((token) => {
       if (!token) router.replace("/login" as any);
     });
-  }, []);
+  }, [router]);
 
   const handleDateInput = (val: string) => {
     let digits = val.replace(/\D/g, "").slice(0, 8);
@@ -74,7 +80,6 @@ useEffect(() => {
 
 const handleRoomInput = (val: string) => {
     setRoomInput(val);
-    setRoomError("");
   };
 const locationText = roomInput.trim();
 
@@ -106,7 +111,8 @@ const handleSubmit = () => {
         isAnonymous,
       });
       toast("Your ragging report has been submitted. The HOD has been notified and will take appropriate action.", "success");
-      setTimeout(() => router.back(), 3000);
+      if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+      redirectTimerRef.current = setTimeout(() => router.back(), 3000);
     } catch (err: any) {
       setError(err.message || "Failed to submit. Please try again.");
     } finally {
@@ -131,7 +137,7 @@ const handleSubmit = () => {
         />
         <View style={s.header}>
           <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
-            <Ionicons name="arrow-back" size={18} color={colors.text} />
+            <AppIcon name="arrow-back" size={18} color={colors.text} />
           </TouchableOpacity>
           <Text style={s.headerTitle}>Report Ragging</Text>
           <View style={{ width: 36 }} />
@@ -141,7 +147,7 @@ const handleSubmit = () => {
 
           {/* Warning Banner */}
           <View style={s.warningBanner}>
-            <Ionicons name="shield-checkmark" size={22} color={colors.danger} style={{ marginRight: 10 }} />
+            <AppIcon name="shield-checkmark" size={22} color={colors.danger} style={{ marginRight: 10 }} />
             <View style={{ flex: 1 }}>
               <Text style={s.warningTitle}>Confidential Report</Text>
               <Text style={s.warningDesc}>This report goes directly to the HOD only. Your information is protected under UGC Anti-Ragging regulations.</Text>
@@ -165,7 +171,7 @@ const handleSubmit = () => {
             </View>
             {!isAnonymous && (
               <View style={s.namedNote}>
-                <Ionicons name="information-circle-outline" size={14} color={colors.info} style={{ marginRight: 6 }} />
+                <AppIcon name="information-circle-outline" size={14} color={colors.info} style={{ marginRight: 6 }} />
                 <Text style={s.namedNoteText}>Your name, email, roll number, branch and year will be shared with HOD only.</Text>
               </View>
             )}
@@ -238,7 +244,7 @@ const handleSubmit = () => {
 
           {/* Legal Note */}
           <View style={s.legalNote}>
-            <Ionicons name="document-text-outline" size={16} color={colors.textSecondary} style={{ marginRight: 8, marginTop: 1 }} />
+            <AppIcon name="document-text-outline" size={16} color={colors.textSecondary} style={{ marginRight: 8, marginTop: 1 }} />
             <Text style={s.legalText}>
               Under UGC Regulations 2009 and Maharashtra Prohibition of Ragging Act, all ragging complaints must be addressed within 72 hours. False complaints are also punishable.
             </Text>
@@ -246,7 +252,7 @@ const handleSubmit = () => {
 
           {error ? (
             <View style={s.errorBox}>
-              <Ionicons name="alert-circle-outline" size={15} color={colors.danger} style={{ marginRight: 6 }} />
+              <AppIcon name="alert-circle-outline" size={15} color={colors.danger} style={{ marginRight: 6 }} />
               <Text style={s.errorText}>{error}</Text>
             </View>
           ) : null}
@@ -264,7 +270,7 @@ const handleSubmit = () => {
               </View>
             ) : (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <Ionicons name="send-outline" size={16} color={colors.white} />
+                <AppIcon name="send-outline" size={16} color={colors.white} />
                 <Text style={s.submitBtnText}>Submit Report to HOD</Text>
               </View>
             )}

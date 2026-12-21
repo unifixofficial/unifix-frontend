@@ -1,6 +1,6 @@
 import React, { memo, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from "@/components/AppIcon";
 import { ThemedBottomSheet } from '@/components/ui';
 import { useAppTheme } from '@/theme';
 import { computeAttendanceRecovery } from './AttendanceProgress';
@@ -212,7 +212,7 @@ export const SubjectAttendanceCalendar = memo(function SubjectAttendanceCalendar
             accessibilityRole="button"
             accessibilityLabel="Previous month"
           >
-            <Ionicons name="chevron-back" size={17} color={canGoPrev ? colors.text : colors.textTertiary} />
+            <AppIcon name="chevron-back" size={17} color={canGoPrev ? colors.text : colors.textTertiary} />
           </TouchableOpacity>
           <Text style={[styles.calMonth, { color: colors.text }]}>
             {MONTH_NAMES[month]} {year}
@@ -224,7 +224,7 @@ export const SubjectAttendanceCalendar = memo(function SubjectAttendanceCalendar
             accessibilityRole="button"
             accessibilityLabel="Next month"
           >
-            <Ionicons name="chevron-forward" size={17} color={canGoNext ? colors.text : colors.textTertiary} />
+            <AppIcon name="chevron-forward" size={17} color={canGoNext ? colors.text : colors.textTertiary} />
           </TouchableOpacity>
         </View>
 

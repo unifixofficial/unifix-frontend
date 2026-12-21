@@ -1,5 +1,5 @@
 import { useLoadingStore } from "@/store/loadingStore";
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from "@/components/AppIcon";
 import { ThemeColors, useAppTheme } from "@/theme";
 import { getValidAccessToken, getAccessToken } from '@/utils/secureAuth';
 import * as Notifications from "expo-notifications";
@@ -17,7 +17,7 @@ import {
 } from "react-native";
 import Toast from "@/components/Toast";
 import { useToast } from "@/hooks/useToast";
-import { authAPI } from "../../services/api";
+import { apiGet, apiPost, authAPI } from "../../services/api";
 import { getAdminComplaintsFromDb, syncAdminComplaints } from "../../sync/syncManager";
 import { isAuthError } from "../../utils/session";
 import AdminComplaintsScreen from "./AdminComplaintsScreen";
@@ -45,7 +45,6 @@ const [activeTab, setActiveTab] = useState<TabName>(
   const [flaggedComplaints, setFlaggedComplaints] = useState<any[]>([]);
   const [allComplaints, setAllComplaints] = useState<any[]>([]);
   const [pendingStaff, setPendingStaff] = useState<any[]>([]);
-  const [approvingUid, setApprovingUid] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 const [refreshing, setRefreshing] = useState(false);
   const [adminData, setAdminData] = useState<any>(null);
@@ -58,26 +57,17 @@ const [refreshing, setRefreshing] = useState(false);
     confirmText?: string;
     onConfirm?: () => void;
   }>({ variant: "info" as any, title: "", message: "" });
-const [resolveComplaintId, setResolveComplaintId] = useState<string | null>(null);
   const { toast, toastProps } = useToast();
 
-  const showDashAlert = (config: typeof dashAlertConfig) => {
+  const showDashAlert = useCallback((config: typeof dashAlertConfig) => {
     setDashAlertConfig(config);
     setDashAlertVisible(true);
-  };
-const [loading, setLoading] = useState(true);
-  const [dataReady, setDataReady] = useState(false);
+  }, []);
 const hasFetchedRef = useRef(false);
 const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const cacheCheckedRef = useRef(useLoadingStore.getState().isLoaded('admin_cache_checked'));
   const appStateRef = useRef(AppState.currentState);
   const mountedRef = useRef(true);
-
-async function getAdminToken(): Promise<string> {
-    const token = await getValidAccessToken();
-    if (!token) throw new Error("Not authenticated");
-    return token;
-  }
   const inFlightAdminSyncRef = useRef(false);
   const adminSyncPendingRef = useRef(false);
 
@@ -88,25 +78,47 @@ async function getAdminToken(): Promise<string> {
     }
     inFlightAdminSyncRef.current = true;
     try {
-      if (!silent && !hasFetchedRef.current) setLoading(true);
-      const token = await getAdminToken();
-      const base = process.env.EXPO_PUBLIC_BASE_URL;
+      let authErr: any = null;
+      let loadError: string | null = null;
 
       if (!silent) {
-        const [staffRes, userRes] = await Promise.all([
-          fetch(`${base}/admin/all-staff?_=${Date.now()}`, { headers: { Authorization: `Bearer ${token}` } }),
-          fetch(`${base}/admin/me?_=${Date.now()}`, { headers: { Authorization: `Bearer ${token}` } }),
+        const [staffResult, profileResult] = await Promise.allSettled([
+          apiGet(`/admin/all-staff?_=${Date.now()}`),
+          authAPI.myProfile(),
         ]);
-        const staffData = await staffRes.json();
-        const userData = await userRes.json();
-        const pending = (staffData.staff ?? []).filter((s: any) => s.verificationStatus === "pending");
-        setPendingStaff(pending);
-        if (userData.admin) setAdminData(userData.admin);
+
+        if (staffResult.status === "fulfilled") {
+          const staffData = staffResult.value;
+          const pending = (staffData?.staff ?? []).filter(
+            (s: any) => s.verificationStatus === "pending"
+          );
+          setPendingStaff(pending);
+        } else {
+          if (isAuthError(staffResult.reason)) authErr = staffResult.reason;
+          else loadError = staffResult.reason?.message || "Failed to load staff data.";
+        }
+
+        if (profileResult.status === "fulfilled") {
+          const userData = profileResult.value;
+          const adminProfile = userData?.profile ?? userData?.admin ?? null;
+          if (adminProfile) setAdminData(adminProfile);
+        } else if (isAuthError(profileResult.reason)) {
+          authErr = profileResult.reason;
+        }
       }
 
-      await syncAdminComplaints();
-      const all = await getAdminComplaintsFromDb();
+      if (authErr) throw authErr;
 
+      try {
+        await syncAdminComplaints();
+      } catch (syncErr: any) {
+        if (isAuthError(syncErr)) throw syncErr;
+        if (!silent && !loadError) {
+          loadError = syncErr?.message || "Failed to sync complaints.";
+        }
+      }
+
+      const all = await getAdminComplaintsFromDb();
       setAllComplaints(all as any);
       setFlaggedComplaints(
         all.filter((c: any) =>
@@ -116,11 +128,17 @@ async function getAdminToken(): Promise<string> {
         )
       );
       hasFetchedRef.current = true;
+
+      if (loadError && mountedRef.current && !silent) {
+        toast(loadError, "error");
+      }
     } catch (e: any) {
       // A dead/expired session must return the user to the login screen
       // instead of silently rendering an empty dashboard.
       if (isAuthError(e) && mountedRef.current) {
         router.replace("/(auth)/login" as any);
+      } else if (mountedRef.current && !silent) {
+        toast(e?.message || "Failed to load admin dashboard data.", "error");
       }
     } finally {
       inFlightAdminSyncRef.current = false;
@@ -129,12 +147,10 @@ async function getAdminToken(): Promise<string> {
         fetchAdminData(false);
       }
       if (mountedRef.current && !silent) {
-        setLoading(false);
-        setDataReady(true);
         cacheCheckedRef.current = true;
       }
     }
-  }, []);
+  }, [router, toast]);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -161,33 +177,42 @@ useEffect(() => {
       }
       cacheCheckedRef.current = true;
       useLoadingStore.getState().markLoaded('admin_cache_checked');
-      setDataReady(true);
     });
   }, []);
   
 useEffect(() => {
-     if (activeTab === "complaints") {
-    pollIntervalRef.current = setInterval(() => {
-      fetchAdminData(true);
-    }, 30000); // refresh every 30 seconds
-  } else {
+  const startPolling = () => {
+    if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+    if (activeTab === "complaints") {
+      pollIntervalRef.current = setInterval(() => {
+        fetchAdminData(true);
+      }, 30000); // refresh every 30 seconds
+    }
+  };
+
+  const stopPolling = () => {
     if (pollIntervalRef.current) {
       clearInterval(pollIntervalRef.current);
       pollIntervalRef.current = null;
     }
-  }
+  };
+
+  startPolling();
 
   const sub = AppState.addEventListener("change", (next: AppStateStatus) => {
-      if (appStateRef.current.match(/inactive|background/) && next === "active") {
-        fetchAdminData(true); // always silent -no loading state
-      }
-      appStateRef.current = next;
-    });
-   return () => {
-      sub.remove();
-      if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
-    };
-  }, [fetchAdminData, activeTab]);
+    if (appStateRef.current.match(/inactive|background/) && next === "active") {
+      fetchAdminData(true); // always silent -no loading state
+      startPolling();
+    } else if (next.match(/inactive|background/)) {
+      stopPolling();
+    }
+    appStateRef.current = next;
+  });
+  return () => {
+    sub.remove();
+    stopPolling();
+  };
+}, [fetchAdminData, activeTab]);
 
 useEffect(() => {
     mountedRef.current = true;
@@ -196,8 +221,6 @@ useEffect(() => {
         await fetchAdminData();
         await registerAdminPushToken();
       } else {
-        setLoading(false);
-        setDataReady(true);
         // No usable session: the admin dashboard is a protected route.
         // Only redirect when the access token is truly absent — a temporary
         // refresh failure (e.g. network) keeps the user signed in; a dead
@@ -211,7 +234,7 @@ useEffect(() => {
     return () => {
       mountedRef.current = false;
     };
-  }, []);
+  }, [fetchAdminData, router]);
 
 async function registerAdminPushToken() {
     try {
@@ -269,43 +292,12 @@ useEffect(() => {
       sub.remove();
       recvSub.remove();
     };
-  }, [fetchAdminData]);
-
-  const handleStaffAction = useCallback(async (uid: string, action: "approve" | "reject") => {
-    try {
-      setApprovingUid(uid);
-      const base = process.env.EXPO_PUBLIC_BASE_URL;
-      const token = await getAdminToken();
-      const endpoint = action === "approve" ? "/admin/approve-staff" : "/admin/reject-staff";
-      const body: any = { uid };
-      if (action === "reject") body.rejectionMessage = "Rejected by admin via mobile dashboard.";
-      const res = await fetch(`${base}${endpoint}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify(body),
-      });
-      const result = await res.json();
-      if (!result.success) throw new Error(result.message);
-showDashAlert({ variant: "success", title: "Success", message: `Staff ${action === "approve" ? "approved" : "rejected"} successfully.`, confirmText: "OK", onConfirm: () => setDashAlertVisible(false) });
-      await fetchAdminData();
-    } catch (e: any) {
-      showDashAlert({ variant: "error", title: "Error", message: e.message || "Action failed", confirmText: "OK", onConfirm: () => setDashAlertVisible(false) });
-    } finally {
-      setApprovingUid(null);
-    }
-  }, [fetchAdminData]);
+  }, [fetchAdminData, router]);
 
 const handleIWillHandle = useCallback(async (complaintId: string) => {
     try {
       setActionLoading("iwillhandle_" + complaintId);
-      const token = await getAdminToken();
-      const base = process.env.EXPO_PUBLIC_BASE_URL;
-      const res = await fetch(`${base}/admin/iwillhandle`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ complaintId }),
-      });
-      const result = await res.json();
+      const result = await apiPost("/admin/iwillhandle", { complaintId });
       if (!result.success) throw new Error(result.message);
    toast("You are now handling this complaint.", "success");
       const { setMeta } = await import('../../db/metadataDb');
@@ -316,10 +308,9 @@ showDashAlert({ variant: "error", title: "Error", message: e.message || "Action 
     } finally {
       setActionLoading(null);
     }
-  }, [fetchAdminData]);
+  }, [fetchAdminData, showDashAlert, toast]);
 
   const handleMarkResolved = useCallback((complaintId: string) => {
-    setResolveComplaintId(complaintId);
     showDashAlert({
       variant: "confirm",
       title: "Mark as Resolved",
@@ -330,14 +321,7 @@ showDashAlert({ variant: "error", title: "Error", message: e.message || "Action 
         setDashAlertVisible(false);
         try {
           setActionLoading("resolve_" + complaintId);
-          const token = await getAdminToken();
-          const base = process.env.EXPO_PUBLIC_BASE_URL;
-          const res = await fetch(`${base}/admin/mark-flag-resolved`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ complaintId }),
-          });
-          const result = await res.json();
+          const result = await apiPost("/admin/mark-flag-resolved", { complaintId });
           if (!result.success) throw new Error(result.message);
         toast("Complaint marked as resolved. Student notified.", "success");
           const { setMeta } = await import('../../db/metadataDb');
@@ -350,9 +334,11 @@ showDashAlert({ variant: "error", title: "Error", message: e.message || "Action 
         }
       },
     });
-  }, [fetchAdminData]);
+  }, [fetchAdminData, showDashAlert, toast]);
 const flaggedCount = useMemo(() => flaggedComplaints.length, [flaggedComplaints]);
   const pendingStaffCount = useMemo(() => pendingStaff.length, [pendingStaff]);
+  const navigateToComplaints = useCallback(() => setActiveTab("complaints"), []);
+  const navigateToHistory = useCallback(() => setActiveTab("history"), []);
 
 
 return (
@@ -378,11 +364,10 @@ return (
               allComplaints={allComplaints}
               pendingStaff={pendingStaff}
               adminData={adminData}
-              onNavigateToComplaints={() => setActiveTab("complaints")}
-              onNavigateToHistory={() => setActiveTab("history")}
+              onNavigateToComplaints={navigateToComplaints}
+              onNavigateToHistory={navigateToHistory}
               refreshing={refreshing}
               onRefresh={handleRefresh}
-              getAdminToken={getAdminToken}
             />
           </View>
           <View style={{ flex: 1, display: activeTab === "complaints" ? "flex" : "none" }}>
@@ -432,7 +417,7 @@ return (
                 activeOpacity={0.7}
               >
                 <View style={[styles.tabIconWrap, isActive && styles.tabIconWrapActive]}>
-                  <Ionicons
+                  <AppIcon
                     name={(isActive ? tab.activeIcon : tab.icon) as any}
                     size={20}
                     color={isActive ? colors.accent : colors.textMuted}

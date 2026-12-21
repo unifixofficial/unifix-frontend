@@ -8,7 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from "@/components/AppIcon";
 import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Skeleton } from 'moti/skeleton';
@@ -28,7 +28,7 @@ import {
   WEEKDAYS,
 } from '@/utils/calendarGrid';
 import { loadUserCache } from '@/utils/cache';
-import { loadErpResourceCache, saveErpResourceCache } from '@/utils/erpCache';
+import { isErpCacheFresh, loadErpResourceCache, saveErpResourceCache } from '@/utils/erpCache';
 
 type EventCategory = 'holiday' | 'weekly_off' | 'academic';
 
@@ -119,7 +119,8 @@ export default memo(function ErpAcademicCalendarScreen() {
   const loadCalendar = useCallback(
     async (m: number, y: number, isRefresh = false) => {
       const cacheKey = `calendar_v3:${y}-${m}`;
-      const cached = !isRefresh && uid ? loadErpResourceCache<AcademicCalendarPayload>(uid, cacheKey)?.data : null;
+      const cachedEntry = !isRefresh && uid ? loadErpResourceCache<AcademicCalendarPayload>(uid, cacheKey) : null;
+      const cached = cachedEntry?.data ?? null;
       if (cached) {
         setData(cached);
         dataRef.current = cached;
@@ -127,6 +128,13 @@ export default memo(function ErpAcademicCalendarScreen() {
         setLoading(true);
       }
       setError(null);
+      // Fresh cache: skip the ERP round-trip. Pull-to-refresh (isRefresh) and
+      // stale/missing cache still hit the upstream, exactly like the dashboard.
+      if (!isRefresh && cachedEntry && isErpCacheFresh(cachedEntry.savedAt)) {
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
       try {
         const res = await erpAPI.getUpdates(m, y, isRefresh);
         const next: AcademicCalendarPayload | null = res?.updates ?? null;
@@ -341,7 +349,7 @@ export default memo(function ErpAcademicCalendarScreen() {
                 style={styles.navBtn}
                 accessibilityLabel="Previous month"
               >
-                <Ionicons name="chevron-back" size={20} color={palette.text} />
+                <AppIcon name="chevron-back" size={20} color={palette.text} />
               </TouchableOpacity>
 
               <Text style={[styles.monthTitle, { color: palette.text }]}>
@@ -363,7 +371,7 @@ export default memo(function ErpAcademicCalendarScreen() {
                   style={styles.navBtn}
                   accessibilityLabel="Next month"
                 >
-                  <Ionicons name="chevron-forward" size={20} color={palette.text} />
+                  <AppIcon name="chevron-forward" size={20} color={palette.text} />
                 </TouchableOpacity>
               </View>
             </View>
@@ -493,7 +501,7 @@ export default memo(function ErpAcademicCalendarScreen() {
 
             {selectedEvents.length === 0 ? (
               <View style={styles.emptyDayWrap}>
-                <Ionicons name="calendar-clear-outline" size={24} color={palette.textTertiary} />
+                <AppIcon name="calendar-clear-outline" size={24} color={palette.textTertiary} />
                 <Text style={[styles.emptyDayTitle, { color: palette.text }]}>
                   {selectedDateKey === today.key
                     ? 'No academic events scheduled for today.'
@@ -547,7 +555,7 @@ export default memo(function ErpAcademicCalendarScreen() {
                       </View>
                       {!!ev.startDate && (
                         <View style={styles.metaRow}>
-                          <Ionicons name="calendar-outline" size={13} color={palette.textSecondary} />
+                          <AppIcon name="calendar-outline" size={13} color={palette.textSecondary} />
                           <Text style={[styles.metaText, { color: palette.textSecondary }]}>
                             {ev.endDate && ev.endDate !== ev.startDate
                               ? `${ev.startDate} to ${ev.endDate}`

@@ -1,7 +1,7 @@
 import React, { memo, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from "@/components/AppIcon";
 import { useAppTheme } from '@/theme';
 import type { SubjectAttendanceItem } from './SubjectAttendanceRow';
 
@@ -88,7 +88,7 @@ export const AttendanceTrendChart = memo(function AttendanceTrendChart({
             { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle },
           ]}
         >
-          <Ionicons name="information-circle-outline" size={18} color={colors.textSecondary} />
+          <AppIcon name="information-circle-outline" size={18} color={colors.textSecondary} />
           <Text style={[styles.infoText, { color: colors.textSecondary }]}>
             Daily and weekly lecture timestamps are not exposed by VCET ERP&apos;s cumulative summary endpoint. Use the Subjects view to compare course percentages against the 75% target.
           </Text>
@@ -230,11 +230,11 @@ export const AttendanceTrendChart = memo(function AttendanceTrendChart({
         style={styles.insightsLink}
         activeOpacity={0.75}
       >
-        <Ionicons name="options-outline" size={15} color={colors.accent} />
+        <AppIcon name="options-outline" size={15} color={colors.accent} />
         <Text style={[styles.insightsText, { color: colors.accent }]}>
           Attendance Insights & Calculator
         </Text>
-        <Ionicons name="arrow-forward" size={14} color={colors.accent} />
+        <AppIcon name="arrow-forward" size={14} color={colors.accent} />
       </TouchableOpacity>
     </View>
   );

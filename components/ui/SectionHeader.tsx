@@ -1,13 +1,13 @@
 import React, { memo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon, type AppIconName } from "@/components/AppIcon";
 import { useAppTheme } from '@/theme';
 
 export interface SectionHeaderProps {
   title: string;
   actionLabel?: string;
   onActionPress?: () => void;
-  actionIcon?: keyof typeof Ionicons.glyphMap;
+  actionIcon?: AppIconName;
 }
 
 export const SectionHeader = memo(function SectionHeader({
@@ -29,7 +29,7 @@ export const SectionHeader = memo(function SectionHeader({
           accessibilityRole="button"
         >
           <Text style={[styles.actionText, { color: colors.accent }]}>{actionLabel}</Text>
-          <Ionicons name={actionIcon} size={14} color={colors.accent} />
+          <AppIcon name={actionIcon} size={14} color={colors.accent} />
         </TouchableOpacity>
       )}
     </View>

@@ -3,6 +3,36 @@ import { mmkvClearByPrefix, mmkvGetJSON, mmkvSetJSON } from './mmkv';
 const RESOURCE_PREFIX = 'erp_res_';
 const OVERVIEW_PREFIX = 'erp_overview_';
 
+const inFlightRequests = new Map<string, Promise<any>>();
+
+/**
+ * Deduplicate concurrent in-flight ERP requests for the same key.
+ * When `forceRefresh` is true, bypasses any existing non-refresh promise.
+ */
+export function dedupeErpRequest<T>(
+  key: string,
+  fetcher: () => Promise<T>,
+  forceRefresh = false
+): Promise<T> {
+  const dedupeKey = forceRefresh ? `${key}:refresh` : key;
+  const existing = inFlightRequests.get(dedupeKey);
+  if (existing) {
+    return existing as Promise<T>;
+  }
+  const promise = fetcher().finally(() => {
+    if (inFlightRequests.get(dedupeKey) === promise) {
+      inFlightRequests.delete(dedupeKey);
+    }
+  });
+  inFlightRequests.set(dedupeKey, promise);
+  return promise;
+}
+
+export function isErpCacheFresh(savedAt: number | undefined | null, ttlMs = 5 * 60 * 1000): boolean {
+  if (!savedAt) return false;
+  return Date.now() - savedAt < ttlMs;
+}
+
 function sanitizeResourceKey(key: string): string {
   return key.replace(/[^a-zA-Z0-9:_-]/g, '_');
 }
@@ -43,5 +73,6 @@ export function loadErpOverviewCache<T>(uid: string): { data: T; savedAt: number
 }
 
 export function clearErpLocalState(): void {
+  inFlightRequests.clear();
   mmkvClearByPrefix('erp_');
 }

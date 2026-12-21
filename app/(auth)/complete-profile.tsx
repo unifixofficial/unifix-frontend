@@ -1,12 +1,12 @@
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon, type AppIconName } from "@/components/AppIcon";
 import { getAccessToken, clearAuthTokens } from '@/utils/secureAuth';
-import { uploadPhotoViaBackend, uploadFileViaBackend } from '@/services/photoUpload';
+import { uploadFileViaBackend } from '@/services/photoUpload';
 import { saveUserCache, clearUserCache } from '@/utils/cache';
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import AttachmentPickerModal from "@/components/AttachmentPickerModal";
-import { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme, ThemeColors } from "@/theme";
 import {
@@ -35,7 +35,7 @@ const DESIGNATIONS = [
   "Cleaner",
   "Safety Officer",
 ];
-const GENDERS: { value: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+const GENDERS: { value: string; icon: AppIconName }[] = [
   { value: "Male", icon: "man-outline" },
   { value: "Female", icon: "woman-outline" },
   { value: "Other", icon: "person-outline" },
@@ -49,7 +49,7 @@ async function uploadToCloudinary(
   return uploadFileViaBackend(uri, fileName, 'idcard');
 }
 
-function DropdownPicker({
+const DropdownPicker = React.memo(function DropdownPicker({
   label,
   options,
   selected,
@@ -60,7 +60,7 @@ function DropdownPicker({
   options: string[];
   selected: string;
   onSelect: (v: string) => void;
-  iconName?: keyof typeof Ionicons.glyphMap;
+  iconName?: AppIconName;
 }) {
   const { colors } = useAppTheme();
   const dp = useMemo(() => createDpStyles(colors), [colors]);
@@ -72,7 +72,7 @@ function DropdownPicker({
         onPress={() => setOpen(!open)}
       >
         {iconName && (
-          <Ionicons
+          <AppIcon
             name={iconName}
             size={16}
             color={colors.textMuted}
@@ -82,7 +82,7 @@ function DropdownPicker({
         <Text style={selected ? dp.selected : dp.placeholder}>
           {selected || `Select ${label}`}
         </Text>
-        <Ionicons
+        <AppIcon
           name={open ? "chevron-up" : "chevron-down"}
           size={14}
           color={colors.textMuted}
@@ -105,7 +105,7 @@ function DropdownPicker({
                 {opt}
               </Text>
               {selected === opt && (
-                <Ionicons name="checkmark" size={14} color={colors.accent} />
+                <AppIcon name="checkmark" size={14} color={colors.accent} />
               )}
             </TouchableOpacity>
           ))}
@@ -113,7 +113,7 @@ function DropdownPicker({
       )}
     </View>
   );
-}
+});
 
 const createDpStyles = (c: ThemeColors) => StyleSheet.create({
   trigger: {
@@ -159,7 +159,7 @@ const createDpStyles = (c: ThemeColors) => StyleSheet.create({
 
 type FileItem = { name: string; uri: string; preview?: string } | null;
 
-function FileUploadBox({
+const FileUploadBox = React.memo(function FileUploadBox({
   label,
   file,
   onPick,
@@ -168,7 +168,7 @@ function FileUploadBox({
   label: string;
   file: FileItem;
   onPick: () => void;
-  iconName: keyof typeof Ionicons.glyphMap;
+  iconName: AppIconName;
 }) {
   const { colors } = useAppTheme();
   const fu = useMemo(() => createFuStyles(colors), [colors]);
@@ -180,7 +180,7 @@ function FileUploadBox({
             <Image source={{ uri: file.preview }} style={fu.preview} />
           ) : (
             <View style={fu.fileIconWrap}>
-              <Ionicons name="document-outline" size={22} color={colors.accent} />
+              <AppIcon name="document-outline" size={22} color={colors.accent} />
             </View>
           )}
           <View style={{ flex: 1 }}>
@@ -194,7 +194,7 @@ function FileUploadBox({
       ) : (
         <View style={fu.empty}>
           <View style={fu.emptyIconWrap}>
-            <Ionicons name={iconName} size={22} color={colors.accent} />
+            <AppIcon name={iconName} size={22} color={colors.accent} />
           </View>
           <Text style={fu.emptyLabel}>{label}</Text>
           <Text style={fu.emptyHint}>PNG, JPG up to 5MB</Text>
@@ -202,7 +202,7 @@ function FileUploadBox({
       )}
     </TouchableOpacity>
   );
-}
+});
 
 const createFuStyles = (c: ThemeColors) => StyleSheet.create({
   box: {
@@ -242,7 +242,7 @@ const createFuStyles = (c: ThemeColors) => StyleSheet.create({
   changeBtn: { color: c.accent, fontSize: 13, fontWeight: "700" },
 });
 
-function GenderSelector({
+const GenderSelector = React.memo(function GenderSelector({
   selected,
   onSelect,
 }: {
@@ -262,7 +262,7 @@ function GenderSelector({
             onPress={() => onSelect(g.value)}
             activeOpacity={0.85}
           >
-            <Ionicons
+            <AppIcon
               name={g.icon}
               size={22}
               color={active ? colors.accent : colors.textMuted}
@@ -275,7 +275,7 @@ function GenderSelector({
       })}
     </View>
   );
-}
+});
 
 const createGstStyles = (c: ThemeColors) => StyleSheet.create({
   btn: {
@@ -338,9 +338,6 @@ getAccessToken().then(async (token) => {
         if (!data.profileCompleted) {
           setFromRoleSelect(true);
         }
-        if (data.firebaseUid && !data.profileCompleted) {
-          setFromRoleSelect(true);
-        }
         if (data.role === "staff") {
           if (data.verificationStatus === "pending" && data.profileCompleted)
             setPendingApproval(true);
@@ -356,8 +353,15 @@ getAccessToken().then(async (token) => {
   }, []);
 const [activeFileSetter, setActiveFileSetter] = useState<((f: FileItem) => void) | null>(null);
   const [filePickerVisible, setFilePickerVisible] = useState(false);
+  const pickerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const pickImage = async (setter: (f: FileItem) => void) => {
+  useEffect(() => {
+    return () => {
+      if (pickerTimerRef.current) clearTimeout(pickerTimerRef.current);
+    };
+  }, []);
+
+  const pickImage = useCallback(async (setter: (f: FileItem) => void) => {
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) return;
@@ -371,9 +375,9 @@ const [activeFileSetter, setActiveFileSetter] = useState<((f: FileItem) => void)
       const name = asset.uri.split("/").pop() || `file_${Date.now()}.jpg`;
       setter({ name, uri: asset.uri, preview: asset.uri });
     } catch {}
-  };
+  }, []);
 
-  const pickDocument = async (setter: (f: FileItem) => void) => {
+  const pickDocument = useCallback(async (setter: (f: FileItem) => void) => {
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: ["image/jpeg", "image/png", "application/pdf"],
@@ -383,12 +387,16 @@ const [activeFileSetter, setActiveFileSetter] = useState<((f: FileItem) => void)
       const file = result.assets[0];
       setter({ name: file.name, uri: file.uri });
     } catch {}
-  };
+  }, []);
 
-  const pickFile = (setter: (f: FileItem) => void) => {
+  const pickFile = useCallback((setter: (f: FileItem) => void) => {
     setActiveFileSetter(() => setter);
     setFilePickerVisible(true);
-  };
+  }, []);
+
+  const handlePickIdCard = useCallback(() => pickFile(setIdCard), [pickFile]);
+  const handlePickTeacherIdCard = useCallback(() => pickFile(setTeacherIdCard), [pickFile]);
+  const handlePickCertificate = useCallback(() => pickFile(setCertificate), [pickFile]);
 
   const validatePhone = (p: string) => /^[6-9]\d{9}$/.test(p);
 
@@ -515,7 +523,7 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
     }
   };
 
-  const roleIconMap: Record<string, keyof typeof Ionicons.glyphMap> = {
+  const roleIconMap: Record<string, AppIconName> = {
     student: "school-outline",
     teacher: "person-outline",
     staff: "construct-outline",
@@ -537,7 +545,7 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
             onPress={() => router.replace("/login" as any)}
             style={s.backBtn}
           >
-            <Ionicons name="arrow-back" size={18} color={colors.text} />
+            <AppIcon name="arrow-back" size={18} color={colors.text} />
           </TouchableOpacity>
           <Text style={s.pendingHeaderTitle}>Staff Verification</Text>
           <View style={{ width: 36 }} />
@@ -559,22 +567,22 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
               {[
                 {
                   iconName:
-                    "shield-checkmark-outline" as keyof typeof Ionicons.glyphMap,
+                    "shield-checkmark-outline" as AppIconName,
                   label: "SECURE",
                 },
                 {
-                  iconName: "time-outline" as keyof typeof Ionicons.glyphMap,
+                  iconName: "time-outline" as AppIconName,
                   label: "24 HOURS",
                 },
                 {
                   iconName:
-                    "checkmark-circle-outline" as keyof typeof Ionicons.glyphMap,
+                    "checkmark-circle-outline" as AppIconName,
                   label: "VERIFIED",
                 },
               ].map((item) => (
                 <View key={item.label} style={s.pendingIconItem}>
                   <View style={s.pendingIconCircle}>
-                    <Ionicons name={item.iconName} size={24} color={colors.accent} />
+                    <AppIcon name={item.iconName} size={24} color={colors.accent} />
                   </View>
                   <Text style={s.pendingIconLabel}>{item.label}</Text>
                 </View>
@@ -624,7 +632,7 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
             onPress={() => fromRoleSelect ? router.replace("/select-role" as any) : router.replace("/login" as any)}
             style={s.backBtn}
           >
-            <Ionicons name="arrow-back" size={18} color={colors.text} />
+            <AppIcon name="arrow-back" size={18} color={colors.text} />
           </TouchableOpacity>
           <Text style={s.headerTitle}>Complete Your Profile</Text>
           <View style={{ width: 36 }} />
@@ -646,7 +654,7 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
           ) : null}
           <View style={s.roleHeader}>
             <View style={s.roleIconCircle}>
-              <Ionicons
+              <AppIcon
                 name={roleIconMap[role] || "person-outline"}
                 size={24}
                 color={colors.accent}
@@ -666,7 +674,7 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
 
           <Text style={s.label}>Phone Number</Text>
           <View style={s.inputWrap}>
-            <Ionicons
+            <AppIcon
               name="call-outline"
               size={16}
               color={colors.textMuted}
@@ -676,6 +684,7 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
               style={s.input}
               placeholder="+91 9876543210"
               placeholderTextColor={colors.textMuted}
+              keyboardAppearance={resolvedScheme}
               value={phone}
               onChangeText={setPhone}
               keyboardType="phone-pad"
@@ -703,7 +712,7 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
               />
               <Text style={s.label}>Roll Number</Text>
               <View style={s.inputWrap}>
-                <Ionicons
+                <AppIcon
                   name="id-card-outline"
                   size={16}
                   color={colors.textMuted}
@@ -713,6 +722,7 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
                   style={s.input}
                   placeholder="Enter Roll Number"
                   placeholderTextColor={colors.textMuted}
+                  keyboardAppearance={resolvedScheme}
                   value={rollNumber}
                   onChangeText={setRollNumber}
                 />
@@ -722,7 +732,7 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
                 label="Upload Student ID Card"
                 iconName="cloud-upload-outline"
                 file={idCard}
-                onPick={() => pickFile(setIdCard)}
+                onPick={handlePickIdCard}
               />
             </>
           )}
@@ -739,7 +749,7 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
               />
               <Text style={s.label}>Teacher ID / Staff ID</Text>
               <View style={s.inputWrap}>
-                <Ionicons
+                <AppIcon
                   name="card-outline"
                   size={16}
                   color={colors.textMuted}
@@ -749,6 +759,7 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
                   style={s.input}
                   placeholder="Enter ID e.g. T-2024-001"
                   placeholderTextColor={colors.textMuted}
+                  keyboardAppearance={resolvedScheme}
                   value={teacherId}
                   onChangeText={setTeacherId}
                 />
@@ -758,7 +769,7 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
                 label="Upload Teacher ID Card"
                 iconName="id-card-outline"
                 file={teacherIdCard}
-                onPick={() => pickFile(setTeacherIdCard)}
+                onPick={handlePickTeacherIdCard}
               />
             </>
           )}
@@ -767,7 +778,7 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
             <>
               <Text style={s.label}>Employee ID</Text>
               <View style={s.inputWrap}>
-                <Ionicons
+                <AppIcon
                   name="card-outline"
                   size={16}
                   color={colors.textMuted}
@@ -777,6 +788,7 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
                   style={s.input}
                   placeholder="Enter ID number"
                   placeholderTextColor={colors.textMuted}
+                  keyboardAppearance={resolvedScheme}
                   value={employeeId}
                   onChangeText={setEmployeeId}
                   autoCapitalize="characters"
@@ -792,7 +804,7 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
               />
               <Text style={s.label}>Years of Experience</Text>
               <View style={s.inputWrap}>
-                <Ionicons
+                <AppIcon
                   name="briefcase-outline"
                   size={16}
                   color={colors.textMuted}
@@ -802,6 +814,7 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
                   style={s.input}
                   placeholder="e.g. 5"
                   placeholderTextColor={colors.textMuted}
+                  keyboardAppearance={resolvedScheme}
                   value={experience}
                   onChangeText={setExperience}
                   keyboardType="number-pad"
@@ -815,7 +828,7 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
                     label="Upload ID Card"
                     iconName="id-card-outline"
                     file={idCard}
-                    onPick={() => pickFile(setIdCard)}
+                    onPick={handlePickIdCard}
                   />
                 </View>
                 <View style={{ flex: 1 }}>
@@ -824,7 +837,7 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
                     label="Upload Certificate"
                     iconName="document-text-outline"
                     file={certificate}
-                    onPick={() => pickFile(setCertificate)}
+                    onPick={handlePickCertificate}
                   />
                 </View>
               </View>
@@ -865,11 +878,17 @@ const route = role === "staff" ? "/complete-profile" : "/(student)/Home";
         onClose={() => setFilePickerVisible(false)}
         onGallery={() => {
           setFilePickerVisible(false);
-          if (activeFileSetter) setTimeout(() => pickImage(activeFileSetter), 50);
+          if (activeFileSetter) {
+            if (pickerTimerRef.current) clearTimeout(pickerTimerRef.current);
+            pickerTimerRef.current = setTimeout(() => pickImage(activeFileSetter), 50);
+          }
         }}
         onCamera={() => {
           setFilePickerVisible(false);
-          if (activeFileSetter) setTimeout(() => pickDocument(activeFileSetter), 50);
+          if (activeFileSetter) {
+            if (pickerTimerRef.current) clearTimeout(pickerTimerRef.current);
+            pickerTimerRef.current = setTimeout(() => pickDocument(activeFileSetter), 50);
+          }
         }}
       />
     </KeyboardAvoidingView>
@@ -903,7 +922,6 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  backIcon: { fontSize: 18, fontWeight: "700", color: c.text },
   headerTitle: { fontSize: 16, fontWeight: "700", color: c.text },
   container: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 60 },
   rejectionBanner: {

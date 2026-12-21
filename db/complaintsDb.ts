@@ -1,4 +1,4 @@
-import { getDb } from './database';
+import { getDb, runWriteTransaction } from './database';
 
 export type LocalComplaint = {
   id: string;
@@ -70,43 +70,45 @@ const fromRow = (row: any): LocalComplaint => ({
 });
 
 export const upsertComplaints = async (complaints: LocalComplaint[]): Promise<void> => {
-  const db = await getDb();
-  for (const c of complaints) {
-    await db.runAsync(
-`INSERT OR REPLACE INTO complaints (
-      id, ticketId, category, subIssue, customIssue, description,
-        building, roomDetail, photoUrl, status, queueStatus,
-        submittedBy, submittedByName, submittedByRole, submittedByEmail, submittedByPhone,
-        assignedTo, assignedToName, assignedToPhone, assignableTo, rejectedBy,
-        rating, ratingComment, ratingDisabled, flagResolvedBy,
-        flagged, flagResolved, flaggedAt, flagReason, flagResolvedAt,
-        adminHandling, hodEmailSent, hodEmailSentAt,
-        acceptedAt, createdAt, updatedAt, completedAt, is_local, sync_status
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,'synced')`,
-      [
-        c.id, c.ticketId ?? null, c.category ?? null,
-        c.subIssue ?? null, c.customIssue ?? null, c.description ?? null,
-        c.building ?? null, c.roomDetail ?? null, c.photoUrl ?? null,
-        c.status ?? null, c.queueStatus ?? null,
-        (c as any).submittedById ?? c.submittedBy ?? null,
-        (c as any).submittedByName ?? null,
-        (c as any).submittedByRole ?? null,
-        (c as any).submittedByEmail ?? null,
-        (c as any).submittedByPhone ?? null,
-        (c as any).assignedToId ?? c.assignedTo ?? null,
-        (c as any).assignedToName ?? null,
-        (c as any).assignedToPhone ?? null,
-      c.assignableTo ? JSON.stringify(c.assignableTo) : null,
-        c.rejectedBy ? JSON.stringify(c.rejectedBy) : null,
-        c.rating ?? null,c.ratingComment ?? null,
-        c.ratingDisabled ? 1 : 0, c.flagResolvedBy ?? null,
-        c.flagged ? 1 : 0, c.flagResolved ? 1 : 0,
-        toSeconds(c.flaggedAt), c.flagReason ?? null, toSeconds(c.flagResolvedAt),
-        c.adminHandling ? 1 : 0, c.hodEmailSent ? 1 : 0, toSeconds(c.hodEmailSentAt),
-        toSeconds(c.acceptedAt), toSeconds(c.createdAt), toSeconds(c.updatedAt), toSeconds(c.completedAt),
-      ]
-    );
-  }
+  if (!complaints || complaints.length === 0) return;
+  await runWriteTransaction(async (db) => {
+    for (const c of complaints) {
+      await db.runAsync(
+        `INSERT OR REPLACE INTO complaints (
+          id, ticketId, category, subIssue, customIssue, description,
+          building, roomDetail, photoUrl, status, queueStatus,
+          submittedBy, submittedByName, submittedByRole, submittedByEmail, submittedByPhone,
+          assignedTo, assignedToName, assignedToPhone, assignableTo, rejectedBy,
+          rating, ratingComment, ratingDisabled, flagResolvedBy,
+          flagged, flagResolved, flaggedAt, flagReason, flagResolvedAt,
+          adminHandling, hodEmailSent, hodEmailSentAt,
+          acceptedAt, createdAt, updatedAt, completedAt, is_local, sync_status
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,'synced')`,
+        [
+          c.id, c.ticketId ?? null, c.category ?? null,
+          c.subIssue ?? null, c.customIssue ?? null, c.description ?? null,
+          c.building ?? null, c.roomDetail ?? null, c.photoUrl ?? null,
+          c.status ?? null, c.queueStatus ?? null,
+          (c as any).submittedById ?? c.submittedBy ?? null,
+          (c as any).submittedByName ?? null,
+          (c as any).submittedByRole ?? null,
+          (c as any).submittedByEmail ?? null,
+          (c as any).submittedByPhone ?? null,
+          (c as any).assignedToId ?? c.assignedTo ?? null,
+          (c as any).assignedToName ?? null,
+          (c as any).assignedToPhone ?? null,
+          c.assignableTo ? JSON.stringify(c.assignableTo) : null,
+          c.rejectedBy ? JSON.stringify(c.rejectedBy) : null,
+          c.rating ?? null, c.ratingComment ?? null,
+          c.ratingDisabled ? 1 : 0, c.flagResolvedBy ?? null,
+          c.flagged ? 1 : 0, c.flagResolved ? 1 : 0,
+          toSeconds(c.flaggedAt), c.flagReason ?? null, toSeconds(c.flagResolvedAt),
+          c.adminHandling ? 1 : 0, c.hodEmailSent ? 1 : 0, toSeconds(c.hodEmailSentAt),
+          toSeconds(c.acceptedAt), toSeconds(c.createdAt), toSeconds(c.updatedAt), toSeconds(c.completedAt),
+        ]
+      );
+    }
+  });
 };
 
 export const getComplaintsByUser = async (uid: string): Promise<LocalComplaint[]> => {

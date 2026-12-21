@@ -1,6 +1,6 @@
 import React, { memo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from "@/components/AppIcon";
 import { ThemedBottomSheet } from '@/components/ui';
 import { useAppTheme } from '@/theme';
 
@@ -55,7 +55,7 @@ export const SemesterSelector = memo(function SemesterSelector({
         <Text style={[styles.pillText, { color: colors.text }]} numberOfLines={1}>
           {label}
         </Text>
-        {canSwitch && <Ionicons name="chevron-down" size={13} color={colors.textSecondary} />}
+        {canSwitch && <AppIcon name="chevron-down" size={13} color={colors.textSecondary} />}
       </TouchableOpacity>
 
       <ThemedBottomSheet
@@ -93,7 +93,7 @@ export const SemesterSelector = memo(function SemesterSelector({
                     </Text>
                   )}
                 </View>
-                {active && <Ionicons name="checkmark-circle" size={19} color={colors.accent} />}
+                {active && <AppIcon name="checkmark-circle" size={19} color={colors.accent} />}
               </TouchableOpacity>
             );
           })}

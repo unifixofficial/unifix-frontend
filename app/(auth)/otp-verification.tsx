@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from "@/components/AppIcon";
 import { router, useLocalSearchParams } from "expo-router";
 import { setAccessToken, setRefreshToken } from '@/utils/secureAuth';
 import { clearUserSession } from '@/utils/session';
@@ -36,10 +36,18 @@ export default function OTPVerificationScreen() {
   const inputs = useRef<any[]>([]);
 
   useEffect(() => {
-    if (timer <= 0) { setCanResend(true); return; }
-    const interval = setInterval(() => setTimer((t) => t - 1), 1000);
+    if (canResend) return;
+    const interval = setInterval(() => {
+      setTimer((t) => {
+        if (t <= 1) {
+          setCanResend(true);
+          return 0;
+        }
+        return t - 1;
+      });
+    }, 1000);
     return () => clearInterval(interval);
-  }, [timer]);
+  }, [canResend]);
 
   const handleOtpChange = (val: string, idx: number) => {
     const cleaned = val.replace(/[^0-9]/g, "").slice(0, 1);
@@ -99,7 +107,7 @@ export default function OTPVerificationScreen() {
       <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
       <View style={[s.header, { paddingTop: Math.max(insets.top + 8, 16) }]}>
         <TouchableOpacity onPress={() => router.replace("/login")} style={s.backBtn}>
-          <Ionicons name="arrow-back" size={18} color={colors.text} />
+          <AppIcon name="arrow-back" size={18} color={colors.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>UniFiX</Text>
         <View style={{ width: 36 }} />
@@ -108,7 +116,7 @@ export default function OTPVerificationScreen() {
 
         <View style={s.heroSection}>
           <View style={s.iconWrap}>
-            <Ionicons name="mail-unread-outline" size={28} color={colors.accent} />
+            <AppIcon name="mail-unread-outline" size={28} color={colors.accent} />
           </View>
           <Text style={s.title}>Verify Email</Text>
           <Text style={s.subtitle}>{"We've sent a 6-digit code to"}</Text>
@@ -126,6 +134,8 @@ export default function OTPVerificationScreen() {
               onKeyPress={(e) => handleKeyPress(e, idx)}
               keyboardType="number-pad"
               keyboardAppearance={resolvedScheme}
+              returnKeyType={idx === 5 ? "done" : "next"}
+              onSubmitEditing={idx === 5 ? handleVerifyOTP : undefined}
               maxLength={1}
               selectTextOnFocus
             />
@@ -134,7 +144,7 @@ export default function OTPVerificationScreen() {
 
         {error ? (
           <View style={s.errorBox}>
-            <Ionicons name="alert-circle-outline" size={15} color={colors.danger} style={{ marginRight: 6 }} />
+            <AppIcon name="alert-circle-outline" size={15} color={colors.danger} style={{ marginRight: 6 }} />
             <Text style={s.errorText}>{error}</Text>
           </View>
         ) : null}
@@ -147,7 +157,7 @@ export default function OTPVerificationScreen() {
           <Text style={s.resendLabel}>{"Didn't receive the code? "}</Text>
           {!canResend ? (
             <View style={s.timerWrap}>
-              <Ionicons name="time-outline" size={13} color={colors.accent} style={{ marginRight: 3 }} />
+              <AppIcon name="time-outline" size={13} color={colors.accent} style={{ marginRight: 3 }} />
               <Text style={s.timerText}>Resend in {timer}s</Text>
             </View>
           ) : (
@@ -158,7 +168,7 @@ export default function OTPVerificationScreen() {
         </View>
 
         <TouchableOpacity style={s.backRow} onPress={() => router.replace("/login")}>
-          <Ionicons name="arrow-back-outline" size={13} color={colors.textSecondary} style={{ marginRight: 4 }} />
+          <AppIcon name="arrow-back-outline" size={13} color={colors.textSecondary} style={{ marginRight: 4 }} />
           <Text style={s.backText}>Back to login</Text>
         </TouchableOpacity>
       </ScrollView>

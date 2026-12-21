@@ -1,6 +1,6 @@
 import React, { memo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon, type AppIconName } from "@/components/AppIcon";
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useErpTheme } from '@/constants/erpTheme';
 
@@ -10,7 +10,7 @@ interface ErpHeaderProps {
   onBack: () => void;
   rightAction?: {
     label?: string;
-    icon: keyof typeof Ionicons.glyphMap;
+    icon: AppIconName;
     onPress: () => void;
     tone?: 'default' | 'danger';
     accessibilityLabel?: string;
@@ -50,7 +50,7 @@ export const ErpHeader = memo(function ErpHeader({
         accessibilityRole="button"
         accessibilityLabel="Go back"
       >
-        <Ionicons name="arrow-back" size={20} color={palette.text} />
+        <AppIcon name="arrow-back" size={20} color={palette.text} />
       </TouchableOpacity>
 
       <View style={styles.center}>
@@ -78,7 +78,7 @@ export const ErpHeader = memo(function ErpHeader({
           accessibilityRole="button"
           accessibilityLabel={rightAction.accessibilityLabel || rightAction.label || 'Action'}
         >
-          <Ionicons name={rightAction.icon} size={17} color={actionColor} />
+          <AppIcon name={rightAction.icon} size={17} color={actionColor} />
           {!!rightAction.label && (
             <Text style={[styles.rightLabel, { color: actionColor }]}>
               {rightAction.label}

@@ -1,19 +1,20 @@
 import ScreenWrapper from "@/wrappers/ScreenWrapper";
 import CallConfirmationModal from "@/components/CallConfirmationModal";
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from "@/components/AppIcon";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { useAppTheme, ThemeColors } from "@/theme";
 import {
+  FlatList,
   Linking,
   RefreshControl,
-  ScrollView, StatusBar,
+  StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
   View
 } from "react-native";
-import { getValidAccessToken } from '@/utils/secureAuth';
+import { getAccessTokenUid, getValidAccessToken } from '@/utils/secureAuth';
 import { loadUserCache } from '@/utils/cache';
 import { useLoadingStore } from "../../store/loadingStore";
 import { getStudentComplaintsFromDb, syncStudentComplaints } from '../../sync/syncManager';
@@ -28,17 +29,6 @@ type RecentComplaint = {
   assignedToName?: string | null;
   assignedToPhone?: string | null;
 };
-
-function formatAgo(ts: any): string {
-  if (!ts) return "";
-  const seconds = ts._seconds ?? ts.seconds ?? (typeof ts === "number" ? ts : null);
-  if (!seconds) return "";
-  const diff = Math.floor((Date.now() / 1000) - seconds);
-  if (diff < 60) return "Just now";
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-  return `${Math.floor(diff / 86400)}d ago`;
-}
 
 function formatDateShort(ts: any): string {
   if (!ts) return "—";
@@ -59,6 +49,76 @@ const FILTER_TABS: { key: FilterTab; label: string }[] = [
   { key: "assigned", label: "Assigned" },
   { key: "resolved", label: "Resolved" },
 ];
+
+type StatusMetaItem = { label: string; color: string; bg: string; dot: string };
+
+const MyComplaintCard = memo(function MyComplaintCard({
+  item: c,
+  sm,
+  colors,
+  s,
+  onPress,
+  onCall,
+}: {
+  item: RecentComplaint;
+  sm: StatusMetaItem;
+  colors: ThemeColors;
+  s: ReturnType<typeof createStyles>;
+  onPress: () => void;
+  onCall: (phone: string, name: string) => void;
+}) {
+  const issue = c.subIssue || c.customIssue || "Issue reported";
+  const isAssigned = c.status === "assigned" || c.status === "in_progress";
+  return (
+    <TouchableOpacity style={s.card} activeOpacity={0.85} onPress={onPress}>
+      <View style={s.cardTop}>
+        <View style={[s.statusDot, { backgroundColor: sm.dot }]} />
+        <View style={[s.statusBadge, { backgroundColor: sm.bg }]}>
+          <Text style={[s.statusBadgeText, { color: sm.color }]}>{sm.label}</Text>
+        </View>
+      </View>
+      <View style={s.cardBody}>
+        <Text style={s.issueTitle} numberOfLines={2}>{issue}</Text>
+        <View style={s.metaRow}>
+          <AppIcon name="location-outline" size={13} color={colors.textSecondary} />
+          <Text style={s.metaText}>{c.building}</Text>
+        </View>
+        <View style={s.metaRow}>
+          <AppIcon name="calendar-outline" size={13} color={colors.textMuted} />
+          <Text style={s.metaDate}>{formatDateShort(c.createdAt)}</Text>
+        </View>
+      </View>
+
+      {isAssigned && c.assignedToName ? (
+        <View style={s.staffBanner}>
+          <View style={s.staffLeft}>
+            <View style={s.staffIconWrap}>
+              <AppIcon name="person" size={14} color={colors.info} />
+            </View>
+            <View>
+              <Text style={s.staffLabel}>Assigned Staff</Text>
+              <Text style={s.staffName}>{c.assignedToName}</Text>
+            </View>
+          </View>
+          {c.assignedToPhone ? (
+            <TouchableOpacity
+              style={s.callBtn}
+              onPress={() => onCall(c.assignedToPhone!, c.assignedToName!)}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <AppIcon name="call" size={16} color={colors.white} />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      ) : null}
+
+      <View style={s.trackBtn}>
+        <Text style={s.trackBtnText}>View Tracking</Text>
+        <AppIcon name="arrow-forward" size={13} color={colors.accent} />
+      </View>
+    </TouchableOpacity>
+  );
+});
 
 export default memo(function MyComplaintsScreen() {
   const { colors, resolvedScheme } = useAppTheme();
@@ -106,7 +166,7 @@ useEffect(() => {
       const token = await getValidAccessToken();
       if (!token) { router.replace("/login" as any); return; }
       const cached = loadUserCache();
-      const uid = cached?.uid;
+      const uid = cached?.uid ?? (await getAccessTokenUid());
       if (!uid) { router.replace("/login" as any); return; }
       if (!forceSync) {
         const local = await getStudentComplaintsFromDb(uid);
@@ -119,15 +179,59 @@ useEffect(() => {
       setLoading(false);
     };
     init();
-  }, [forceSync]);
+  }, [forceSync, markLoaded, router]);
 
-  const filtered = complaints.filter((c) => {
-    if (filterTab === "all") return true;
-    if (filterTab === "pending") return c.status === "pending";
-    if (filterTab === "assigned") return c.status === "assigned" || c.status === "in_progress";
-    if (filterTab === "resolved") return c.status === "completed" || c.status === "rejected";
-    return true;
-  });
+  const filtered = useMemo(
+    () =>
+      complaints.filter((c) => {
+        if (filterTab === "all") return true;
+        if (filterTab === "pending") return c.status === "pending";
+        if (filterTab === "assigned") return c.status === "assigned" || c.status === "in_progress";
+        if (filterTab === "resolved") return c.status === "completed" || c.status === "rejected";
+        return true;
+      }),
+    [complaints, filterTab],
+  );
+
+  const handleOpenSubmit = useCallback(() => {
+    router.push("/submit-complaint" as any);
+  }, [router]);
+
+  const keyExtractor = useCallback((item: RecentComplaint) => item.id, []);
+
+  const renderItem = useCallback(
+    ({ item }: { item: RecentComplaint }) => (
+      <MyComplaintCard
+        item={item}
+        sm={statusMeta[item.status ?? "pending"] || statusMeta.pending}
+        colors={colors}
+        s={s}
+        onPress={handleOpenSubmit}
+        onCall={handleCall}
+      />
+    ),
+    [statusMeta, colors, s, handleOpenSubmit, handleCall],
+  );
+
+  const emptyComponent = useMemo(
+    () => (
+      <View style={s.emptyState}>
+        <View style={s.emptyIconWrap}>
+          <AppIcon name="clipboard-outline" size={36} color={colors.accent} />
+        </View>
+        <Text style={s.emptyTitle}>No complaints found</Text>
+        <Text style={s.emptySub}>
+          {filterTab === "all"
+            ? "You haven't submitted any complaints yet."
+            : `No ${filterTab} complaints right now.`}
+        </Text>
+        <TouchableOpacity style={s.reportBtn} onPress={handleOpenSubmit}>
+          <Text style={s.reportBtnText}>Report an Issue</Text>
+        </TouchableOpacity>
+      </View>
+    ),
+    [s, colors.accent, filterTab, handleOpenSubmit],
+  );
 
   return (
     <ScreenWrapper loading={loading} skeleton="complaint">
@@ -152,11 +256,11 @@ const cached = loadUserCache();
   });
   router.replace("/" as any);
 }} style={s.backBtn}>
-            <Ionicons name="arrow-back" size={18} color={colors.text} />
+            <AppIcon name="arrow-back" size={18} color={colors.text} />
           </TouchableOpacity>
           <Text style={s.headerTitle}>My Complaints</Text>
           <View style={s.notifBtn}>
-            <Ionicons name="notifications-outline" size={18} color={colors.text} />
+            <AppIcon name="notifications-outline" size={18} color={colors.text} />
           </View>
         </View>
         <View style={s.filterRow}>
@@ -170,84 +274,19 @@ const cached = loadUserCache();
             </TouchableOpacity>
           ))}
         </View>
-        <ScrollView
+        <FlatList
+          data={filtered}
+          keyExtractor={keyExtractor}
+          renderItem={renderItem}
+          ListEmptyComponent={emptyComponent}
+          initialNumToRender={10}
+          maxToRenderPerBatch={10}
+          windowSize={7}
+          removeClippedSubviews={true}
           contentContainerStyle={s.container}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.accent]} tintColor={colors.accent} />}
-        >
-          {filtered.length === 0 ? (
-            <View style={s.emptyState}>
-              <View style={s.emptyIconWrap}>
-                <Ionicons name="clipboard-outline" size={36} color={colors.accent} />
-              </View>
-              <Text style={s.emptyTitle}>No complaints found</Text>
-              <Text style={s.emptySub}>
-                {filterTab === "all"
-                  ? "You haven't submitted any complaints yet."
-                  : `No ${filterTab} complaints right now.`}
-              </Text>
-              <TouchableOpacity style={s.reportBtn} onPress={() => router.push("/submit-complaint" as any)}>
-                <Text style={s.reportBtnText}>Report an Issue</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            filtered.map((c) => {
-              const sm = statusMeta[c.status ?? 'pending'] || statusMeta.pending;
-              const issue = c.subIssue || c.customIssue || "Issue reported";
-              const isAssigned = c.status === "assigned" || c.status === "in_progress";
-
-              return (
-                <TouchableOpacity key={c.id} style={s.card} activeOpacity={0.85} onPress={() => router.push("/submit-complaint" as any)}>
-                  <View style={s.cardTop}>
-                    <View style={[s.statusDot, { backgroundColor: sm.dot }]} />
-                    <View style={[s.statusBadge, { backgroundColor: sm.bg }]}>
-                      <Text style={[s.statusBadgeText, { color: sm.color }]}>{sm.label}</Text>
-                    </View>
-                  </View>
-                  <View style={s.cardBody}>
-                    <Text style={s.issueTitle} numberOfLines={2}>{issue}</Text>
-                    <View style={s.metaRow}>
-                      <Ionicons name="location-outline" size={13} color={colors.textSecondary} />
-                      <Text style={s.metaText}>{c.building}</Text>
-                    </View>
-                    <View style={s.metaRow}>
-                      <Ionicons name="calendar-outline" size={13} color={colors.textMuted} />
-                      <Text style={s.metaDate}>{formatDateShort(c.createdAt)}</Text>
-                    </View>
-                  </View>
-
-                  {isAssigned && c.assignedToName ? (
-                    <View style={s.staffBanner}>
-                      <View style={s.staffLeft}>
-                        <View style={s.staffIconWrap}>
-                          <Ionicons name="person" size={14} color={colors.info} />
-                        </View>
-                        <View>
-                          <Text style={s.staffLabel}>Assigned Staff</Text>
-                          <Text style={s.staffName}>{c.assignedToName}</Text>
-                        </View>
-                      </View>
-                      {c.assignedToPhone ? (
-                        <TouchableOpacity
-                          style={s.callBtn}
-                          onPress={() => handleCall(c.assignedToPhone!, c.assignedToName!)}
-                          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                        >
-                          <Ionicons name="call" size={16} color={colors.white} />
-                        </TouchableOpacity>
-                      ) : null}
-                    </View>
-                  ) : null}
-
-                  <View style={s.trackBtn}>
-                    <Text style={s.trackBtnText}>View Tracking</Text>
-                    <Ionicons name="arrow-forward" size={13} color={colors.accent} />
-                  </View>
-                </TouchableOpacity>
-              );
-            })
-          )}
-        </ScrollView>
+        />
       </View>
     </ScreenWrapper>
   );

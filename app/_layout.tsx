@@ -1,10 +1,8 @@
 import { clearUserSession } from '@/utils/session';
 import { loadUserCache } from '@/utils/cache';
-import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import {
   getMessaging,
-  getToken,
   onTokenRefresh,
   onMessage,
   setBackgroundMessageHandler,
@@ -18,9 +16,8 @@ import NetworkBanner from "@/components/NetworkBanner";
 import { useNetworkStore } from "@/store/networkStore";
 import ConfirmModal from "@/components/ConfirmModal";
 import { AppThemeProvider, useAppTheme } from "@/theme";
+import { useAndroidBackExit } from "@/hooks/useAndroidBackExit";
 import {
-  Animated,
-  BackHandler,
   Modal,
   Platform,
   Pressable,
@@ -53,11 +50,12 @@ if (Platform.OS === "android") {
   });
 }
 
-const EXIT_ROUTES = [
-  "/(student)/Home",
-  "/(staff)/staff-dashboard",
-  "/(admin)/admin-dashboard",
-];
+if (Platform.OS !== "web") {
+  try {
+    setBackgroundMessageHandler(getMessaging(), async () => {});
+  } catch {}
+}
+
 async function savePushTokenToServer(token: string) {
   try {
     const { getAccessToken } = await import('@/utils/secureAuth');
@@ -77,18 +75,17 @@ export default function RootLayout() {
 function RootLayoutInner() {
   const router = useRouter();
   const { colors } = useAppTheme();
-  const currentRouteRef = useRef<string | null>(null);
   const notificationListener = useRef<Notifications.EventSubscription | null>(null);
   const responseListener = useRef<Notifications.EventSubscription | null>(null);
-const [updateAvailable, setUpdateAvailable] = useState(false);
+  const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [updateDownloaded, setUpdateDownloaded] = useState(false);
   const [updatingApp, setUpdatingApp] = useState(false);
-  const [exitModalVisible, setExitModalVisible] = useState(false);
-  const { setOffline, setRestored, setOnline } = useNetworkStore();
+  const { exitModalVisible, closeExitModal, confirmExit } = useAndroidBackExit();
   const wasOffline = useRef(false);
   const netInfoInitialized = useRef(false);
 
   useEffect(() => {
+    const { setOffline, setRestored, setOnline } = useNetworkStore.getState();
     const initNetwork = async () => {
       const state = await NetInfo.fetch();
       const online = !!(state.isConnected && state.isInternetReachable);
@@ -148,22 +145,6 @@ const [updateAvailable, setUpdateAvailable] = useState(false);
   };
 
   useEffect(() => {
-    if (Platform.OS !== "android") return;
-
-const onBackPress = () => {
-      const route = currentRouteRef.current;
-      if (route && EXIT_ROUTES.includes(route)) {
-        setExitModalVisible(true);
-        return true;
-      }
-      return false;
-    };
-
-    const sub = BackHandler.addEventListener("hardwareBackPress", onBackPress);
-    return () => sub.remove();
-  }, []);
-
-  useEffect(() => {
     const m = getMessaging();
 
     getDb().catch(() => {});
@@ -186,8 +167,6 @@ const onBackPress = () => {
     const tokenRefreshUnsub = onTokenRefresh(m, async (newToken: string) => {
       await savePushTokenToServer(newToken);
     });
-
-    setBackgroundMessageHandler(m, async () => {});
 
     notificationListener.current =
       Notifications.addNotificationReceivedListener(() => {});
@@ -224,7 +203,8 @@ const onBackPress = () => {
             }
           } else if (role === "admin") {
             if (data.type === "new_staff_signup") {
-              setTimeout(
+              if (navTimerRef.current) clearTimeout(navTimerRef.current);
+              navTimerRef.current = setTimeout(
                 () => router.push("/(admin)/MaintenanceScreen" as any),
                 100
               );
@@ -291,11 +271,12 @@ const onBackPress = () => {
     return () => {
       foregroundUnsub();
       tokenRefreshUnsub();
+      if (navTimerRef.current) clearTimeout(navTimerRef.current);
       if (notificationListener.current)
         notificationListener.current.remove();
       if (responseListener.current) responseListener.current.remove();
     };
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     const originalHandler = ErrorUtils.getGlobalHandler();
@@ -315,57 +296,59 @@ const onBackPress = () => {
     return () => {
       ErrorUtils.setGlobalHandler(originalHandler);
     };
-  }, []);
+  }, [router]);
 
   return (
     <>
       <NetworkBanner />
       <ConfirmModal
         visible={exitModalVisible}
-        variant="confirm"
-        title="Exit App"
-        message="Are you sure you want to exit?"
+        title="Exit UniFiX"
+        message="Are you sure you want to exit the app?"
         confirmText="Exit"
         cancelText="Cancel"
         destructive
-        onCancel={() => setExitModalVisible(false)}
-        onConfirm={() => { setExitModalVisible(false); BackHandler.exitApp(); }}
+        showIcon={false}
+        onCancel={closeExitModal}
+        onConfirm={confirmExit}
       />
-      <Modal
-        visible={updateDownloaded}
-        transparent
-        animationType="fade"
-        statusBarTranslucent
-      >
-        <View style={[updateStyles.overlay, { backgroundColor: colors.backdrop }]}>
-          <View style={[updateStyles.card, { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}>
-            <View style={[updateStyles.iconWrap, { backgroundColor: colors.accentSoft }]}>
-              <Text style={updateStyles.iconText}>🎉</Text>
-            </View>
-            <Text style={[updateStyles.title, { color: colors.text }]}>Update Available</Text>
-            <Text style={[updateStyles.desc, { color: colors.textSecondary }]}>
-              A new version of UniFiX is ready. Restart now to get the latest
-              features and improvements.
-            </Text>
-            <Pressable
-              style={[updateStyles.btn, { backgroundColor: colors.primary }, updatingApp && updateStyles.btnDisabled]}
-              onPress={handleApplyUpdate}
-              disabled={updatingApp}
-            >
-              <Text style={[updateStyles.btnText, { color: colors.onPrimary }]}>
-                {updatingApp ? "Restarting..." : "Restart Now"}
+      {updateDownloaded && (
+        <Modal
+          visible
+          transparent
+          animationType="fade"
+          statusBarTranslucent
+        >
+          <View style={[updateStyles.overlay, { backgroundColor: colors.backdrop }]}>
+            <View style={[updateStyles.card, { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}>
+              <View style={[updateStyles.iconWrap, { backgroundColor: colors.accentSoft }]}>
+                <Text style={updateStyles.iconText}>🎉</Text>
+              </View>
+              <Text style={[updateStyles.title, { color: colors.text }]}>Update Available</Text>
+              <Text style={[updateStyles.desc, { color: colors.textSecondary }]}>
+                A new version of UniFiX is ready. Restart now to get the latest
+                features and improvements.
               </Text>
-            </Pressable>
-            <Pressable
-              style={updateStyles.laterBtn}
-              onPress={() => setUpdateDownloaded(false)}
-              disabled={updatingApp}
-            >
-              <Text style={[updateStyles.laterText, { color: colors.textTertiary }]}>Later</Text>
-            </Pressable>
+              <Pressable
+                style={[updateStyles.btn, { backgroundColor: colors.primary }, updatingApp && updateStyles.btnDisabled]}
+                onPress={handleApplyUpdate}
+                disabled={updatingApp}
+              >
+                <Text style={[updateStyles.btnText, { color: colors.onPrimary }]}>
+                  {updatingApp ? "Restarting..." : "Restart Now"}
+                </Text>
+              </Pressable>
+              <Pressable
+                style={updateStyles.laterBtn}
+                onPress={() => setUpdateDownloaded(false)}
+                disabled={updatingApp}
+              >
+                <Text style={[updateStyles.laterText, { color: colors.textTertiary }]}>Later</Text>
+              </Pressable>
+            </View>
           </View>
-        </View>
-      </Modal>
+        </Modal>
+      )}
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />

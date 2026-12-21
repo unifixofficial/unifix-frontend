@@ -1,6 +1,6 @@
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon, type AppIconName } from "@/components/AppIcon";
 import { CategoryIcon } from "@/components/CategoryIcon";
-import { useRouter } from "expo-router";
+import { Image as ExpoImage } from "expo-image";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -81,7 +81,7 @@ function formatDateShort(ts: any): string {
 const renderStars = (count: number, size: number, inactiveColor: string, activeColor: string) => (
   <View style={{ flexDirection: "row", gap: 4 }}>
     {[1, 2, 3, 4, 5].map((star) => (
-      <Ionicons
+      <AppIcon
         key={star}
         name={star <= count ? "star" : "star-outline"}
         size={size}
@@ -93,6 +93,182 @@ const renderStars = (count: number, size: number, inactiveColor: string, activeC
 
 const PROGRESS_STEPS = ["pending", "assigned", "in_progress", "completed"];
 const STEP_LABELS = ["Pending", "Assigned", "In Progress", "Done"];
+
+type StatusMeta = { color: string; bg: string; label: string; dot: string; icon: AppIconName };
+
+const ComplaintCard = memo(function ComplaintCard({
+  complaint,
+  sc,
+  colors,
+  styles,
+  onOpenImage,
+  onCall,
+  onOpenRating,
+  onOpenTracking,
+}: {
+  complaint: Complaint;
+  sc: StatusMeta;
+  colors: ThemeColors;
+  styles: ReturnType<typeof createStyles>;
+  onOpenImage: (uri: string) => void;
+  onCall: (phone: string | null, name: string | null) => void;
+  onOpenRating: (complaint: Complaint) => void;
+  onOpenTracking: (complaint: Complaint) => void;
+}) {
+  const issueTitle = complaint.subIssue || complaint.customIssue || "Issue reported";
+  const isCompleted = complaint.status === "completed";
+  const resolvedByAdmin = (complaint as any).flagResolvedBy === "admin";
+  const hasRating = complaint.rating != null;
+  const ratingDisabled = (complaint as any).ratingDisabled === true || resolvedByAdmin;
+  const isAssigned = complaint.status === "assigned" || complaint.status === "in_progress";
+
+  return (
+    <View style={styles.complaintCard}>
+      <View style={styles.complaintCardTop}>
+        <View style={styles.complaintCatIcon}>
+          <CategoryIcon category={complaint.category} size={35} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.complaintTitle} numberOfLines={2}>
+            {issueTitle}
+          </Text>
+          <View style={styles.complaintMetaRow}>
+            <AppIcon
+              name="location-outline"
+              size={12}
+              color={colors.textSecondary}
+            />
+            <Text style={[styles.complaintMetaText, { flex: 1 }]} numberOfLines={2}>
+              {[
+                complaint.building,
+                complaint.roomDetail
+                  ? complaint.roomDetail.includes(",")
+                    ? complaint.roomDetail.split(",").slice(1).join(",").trim()
+                    : complaint.roomDetail
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </Text>
+          </View>
+          <View style={styles.complaintMetaRow}>
+            <AppIcon
+              name="calendar-outline"
+              size={12}
+              color={colors.textSecondary}
+            />
+            <Text style={styles.complaintDate}>
+              {formatDateShort(complaint.createdAt)}
+            </Text>
+          </View>
+          {complaint.status === "pending" &&
+            complaint.queueStatus === "waiting_for_staff" && (
+              <View style={styles.queueBanner}>
+                <AppIcon
+                  name="time-outline"
+                  size={12}
+                  color={colors.warning}
+                  style={{ marginRight: 5 }}
+                />
+                <Text style={styles.queueBannerText}>
+                  Waiting for staff to be assigned
+                </Text>
+              </View>
+            )}
+        </View>
+        {complaint.photoUrl ? (
+          <TouchableOpacity onPress={() => onOpenImage(complaint.photoUrl!)} activeOpacity={0.85}>
+            <ExpoImage
+              source={{ uri: complaint.photoUrl }}
+              style={styles.complaintThumb}
+              contentFit="cover"
+              cachePolicy="memory-disk"
+            />
+          </TouchableOpacity>
+        ) : null}
+      </View>
+      {isAssigned && complaint.assignedToName && (
+        <View style={styles.staffBanner}>
+          <View style={styles.staffLeft}>
+            <View style={styles.staffIconWrap}>
+              <AppIcon name="person" size={14} color={colors.info} />
+            </View>
+            <View>
+              <Text style={styles.staffLabel}>Assigned Staff</Text>
+              <Text style={styles.staffName}>{complaint.assignedToName}</Text>
+            </View>
+          </View>
+          {complaint.assignedToPhone && (
+            <TouchableOpacity
+              style={styles.staffCallBtn}
+              onPress={() => onCall(complaint.assignedToPhone, complaint.assignedToName)}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <AppIcon name="call" size={16} color={colors.white} />
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
+      {isCompleted && resolvedByAdmin && (
+        <View style={styles.adminResolvedBadge}>
+          <AppIcon
+            name="shield-checkmark"
+            size={13}
+            color={colors.purple}
+            style={{ marginRight: 5 }}
+          />
+          <Text style={styles.adminResolvedText}>Resolved by Admin</Text>
+        </View>
+      )}
+      {isCompleted && hasRating && !resolvedByAdmin && (
+        <View style={styles.ratingDisplayRow}>
+          {renderStars(complaint.rating!, 16, colors.border, colors.warning)}
+          <Text style={styles.ratingDisplayText}>
+            You rated {complaint.rating}/5
+          </Text>
+        </View>
+      )}
+      <View style={styles.complaintCardBottom}>
+        <View style={[styles.statusBadge, { backgroundColor: sc.bg }]}>
+          <View style={[styles.statusDot, { backgroundColor: sc.dot }]} />
+          <Text style={[styles.statusBadgeText, { color: sc.color }]}>
+            {sc.label}
+          </Text>
+        </View>
+        <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
+          {isCompleted && !hasRating && !ratingDisabled && (
+            <TouchableOpacity
+              style={styles.rateBtn}
+              onPress={() => onOpenRating(complaint)}
+            >
+              <AppIcon
+                name="star-outline"
+                size={12}
+                color={colors.warningText}
+                style={{ marginRight: 4 }}
+              />
+              <Text style={styles.rateBtnText}>Rate</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity
+            style={styles.trackBtn}
+            onPress={() => onOpenTracking(complaint)}
+            activeOpacity={0.85}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Text style={styles.trackBtnText}>View Tracking</Text>
+            <AppIcon
+              name="arrow-forward"
+              size={13}
+              color={colors.accent}
+              style={{ marginLeft: 4 }}
+            />
+          </TouchableOpacity>
+        </View>
+      </View>
+    </View>
+  );
+});
 
 export default memo(function ComplaintsSection({
   complaints,
@@ -108,7 +284,6 @@ onComplaintsRefreshed,
   onReportIssue,
 }: ComplaintsSectionProps) {
    
-  const router = useRouter();
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const trackingStyles = useMemo(() => createTrackingStyles(colors), [colors]);
@@ -120,37 +295,37 @@ onComplaintsRefreshed,
         bg: colors.warningSoft,
         label: "Pending",
         dot: colors.warning,
-        icon: "time-outline" as keyof typeof Ionicons.glyphMap,
+        icon: "time-outline" as AppIconName,
       },
       assigned: {
         color: colors.infoText,
         bg: colors.infoSoft,
         label: "Assigned",
         dot: colors.info,
-        icon: "person-outline" as keyof typeof Ionicons.glyphMap,
+        icon: "person-outline" as AppIconName,
       },
       in_progress: {
         color: colors.purple,
         bg: colors.purpleSoft,
         label: "In Progress",
         dot: colors.purple,
-        icon: "reload-outline" as keyof typeof Ionicons.glyphMap,
+        icon: "reload-outline" as AppIconName,
       },
       completed: {
         color: colors.accent,
         bg: colors.accentSoft,
         label: "Completed",
         dot: colors.accent,
-        icon: "checkmark-circle" as keyof typeof Ionicons.glyphMap,
+        icon: "checkmark-circle" as AppIconName,
       },
       rejected: {
         color: colors.danger,
         bg: colors.dangerSoft,
         label: "Rejected",
         dot: colors.danger,
-        icon: "close-circle-outline" as keyof typeof Ionicons.glyphMap,
+        icon: "close-circle-outline" as AppIconName,
       },
-    }) as Record<string, { color: string; bg: string; label: string; dot: string; icon: keyof typeof Ionicons.glyphMap }>,
+    }) as Record<string, { color: string; bg: string; label: string; dot: string; icon: AppIconName }>,
     [colors],
   );
 
@@ -217,6 +392,25 @@ const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
     }, 8000);
   }, [stopTrackingPolling, pollComplaint]);
 
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (next: AppStateStatus) => {
+      if (next.match(/inactive|background/)) {
+        if (pollingRef.current) {
+          clearInterval(pollingRef.current);
+          pollingRef.current = null;
+        }
+      } else if (next === "active" && activeTrackingComplaintIdRef.current) {
+        const id = activeTrackingComplaintIdRef.current;
+        pollComplaint(id);
+        startTrackingPolling(id);
+      }
+    });
+    return () => {
+      sub.remove();
+      stopTrackingPolling();
+    };
+  }, [pollComplaint, startTrackingPolling, stopTrackingPolling]);
+
   const openTrackingModal = useCallback(async (complaint: Complaint) => {
     stopTrackingPolling();
     activeTrackingComplaintIdRef.current = complaint.id;
@@ -236,7 +430,7 @@ const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
           onComplaintsRefreshed(fresh as any);
         }
       }
-    } catch (err: any) {
+    } catch {
       if (activeTrackingComplaintIdRef.current === complaint.id) {
         setSelectedComplaint(complaint);
       }
@@ -246,7 +440,7 @@ const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
     if (activeTrackingComplaintIdRef.current === complaint.id) {
       startTrackingPolling(complaint.id);
     }
-  }, [onComplaintsRefreshed, pollComplaint, stopTrackingPolling, startTrackingPolling]);
+  }, [onComplaintsRefreshed, stopTrackingPolling, startTrackingPolling]);
 
   useEffect(() => {
     const handleAppStateChange = (nextState: AppStateStatus) => {
@@ -309,7 +503,7 @@ const handleSubmitRating = useCallback(async () => {
           onPress={() => setSelectedStars(star)}
           activeOpacity={0.7}
         >
-          <Ionicons
+          <AppIcon
             name={star <= count ? "star" : "star-outline"}
             size={size}
             color={star <= count ? colors.warning : colors.border}
@@ -329,6 +523,47 @@ const handleSubmitRating = useCallback(async () => {
         return true;
       }),
     [complaints, filterTab],
+  );
+
+  const handleOpenRating = useCallback((complaint: Complaint) => {
+    setRatingComplaint(complaint);
+    setSelectedStars(0);
+    setRatingComment("");
+    setRatingError("");
+    setRatingVisible(true);
+  }, []);
+
+  const keyExtractor = useCallback((item: Complaint) => item.id, []);
+
+  const renderComplaintItem = useCallback(
+    ({ item }: { item: Complaint }) => (
+      <ComplaintCard
+        complaint={item}
+        sc={statusConfig[item.status] || statusConfig.pending}
+        colors={colors}
+        styles={styles}
+        onOpenImage={setImageViewerUri}
+        onCall={onCall}
+        onOpenRating={handleOpenRating}
+        onOpenTracking={openTrackingModal}
+      />
+    ),
+    [statusConfig, colors, styles, onCall, handleOpenRating, openTrackingModal],
+  );
+
+  const emptyComponent = useMemo(
+    () => (
+      <View style={styles.emptyState}>
+        <View style={styles.emptyIconWrap}>
+          <AppIcon name="clipboard-outline" size={40} color={colors.accent} />
+        </View>
+        <Text style={styles.emptyStateTitle}>No complaints found</Text>
+        <TouchableOpacity style={styles.actionBtn} onPress={() => onReportIssue?.()}>
+          <Text style={styles.actionBtnText}>Report an Issue</Text>
+        </TouchableOpacity>
+      </View>
+    ),
+    [styles, colors.accent, onReportIssue],
   );
 
   return (
@@ -381,7 +616,9 @@ const handleSubmitRating = useCallback(async () => {
        ) : (
           <FlatList
             data={filteredComplaints}
-            keyExtractor={(item) => item.id}
+            keyExtractor={keyExtractor}
+            renderItem={renderComplaintItem}
+            ListEmptyComponent={emptyComponent}
             initialNumToRender={10}
             maxToRenderPerBatch={10}
             windowSize={7}
@@ -400,224 +637,6 @@ const handleSubmitRating = useCallback(async () => {
                 tintColor={colors.accent}
               />
             }
-            ListEmptyComponent={
-              <View style={styles.emptyState}>
-                <View style={styles.emptyIconWrap}>
-                  <Ionicons
-                    name="clipboard-outline"
-                    size={40}
-                    color={colors.accent}
-                  />
-                </View>
-                <Text style={styles.emptyStateTitle}>No complaints found</Text>
-        <TouchableOpacity
-                  style={styles.actionBtn}
-                  onPress={() => onReportIssue?.()}
-                >
-                  <Text style={styles.actionBtnText}>Report an Issue</Text>
-                </TouchableOpacity>
-              </View>
-            }
-            renderItem={({ item: complaint }) => {
-                const sc =
-                  statusConfig[complaint.status] || statusConfig.pending;
-                const issueTitle =
-                  complaint.subIssue ||
-                  complaint.customIssue ||
-                  "Issue reported";
-                const isCompleted = complaint.status === "completed";
-                const resolvedByAdmin =
-                  (complaint as any).flagResolvedBy === "admin";
-                const hasRating = complaint.rating != null;
-                const ratingDisabled =
-                  (complaint as any).ratingDisabled === true || resolvedByAdmin;
-                const isAssigned =
-                  complaint.status === "assigned" ||
-                  complaint.status === "in_progress";
-                return (
-                  <View key={complaint.id} style={styles.complaintCard}>
-                    <View style={styles.complaintCardTop}>
-                      <View style={styles.complaintCatIcon}>
-                        <CategoryIcon category={complaint.category} size={35} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.complaintTitle} numberOfLines={2}>
-                          {issueTitle}
-                        </Text>
-                   <View style={styles.complaintMetaRow}>
-                          <Ionicons
-                            name="location-outline"
-                            size={12}
-                            color={colors.textSecondary}
-                          />
-                          <Text style={[styles.complaintMetaText, { flex: 1 }]} numberOfLines={2}>
-                            {[
-                              complaint.building,
-                              complaint.roomDetail
-                                ? complaint.roomDetail.includes(",")
-                                  ? complaint.roomDetail.split(",").slice(1).join(",").trim()
-                                  : complaint.roomDetail
-                                : null,
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          </Text>
-                        </View>
-                        <View style={styles.complaintMetaRow}>
-                          <Ionicons
-                            name="calendar-outline"
-                            size={12}
-                            color={colors.textSecondary}
-                          />
-                          <Text style={styles.complaintDate}>
-                            {formatDateShort(complaint.createdAt)}
-                          </Text>
-                        </View>
-                        {complaint.status === "pending" &&
-                          complaint.queueStatus === "waiting_for_staff" && (
-                            <View style={styles.queueBanner}>
-                              <Ionicons
-                                name="time-outline"
-                                size={12}
-                                color={colors.warning}
-                                style={{ marginRight: 5 }}
-                              />
-                              <Text style={styles.queueBannerText}>
-                                Waiting for staff to be assigned
-                              </Text>
-                            </View>
-                          )}
-                      </View>
-                {complaint.photoUrl ? (
-                        <TouchableOpacity onPress={() => setImageViewerUri(complaint.photoUrl!)} activeOpacity={0.85}>
-                          <Image
-                            source={{ uri: complaint.photoUrl }}
-                            style={styles.complaintThumb}
-                            resizeMode="cover"
-                          />
-                        </TouchableOpacity>
-                      ) : null}
-                    </View>
-                    {isAssigned && complaint.assignedToName && (
-                      <View style={styles.staffBanner}>
-                        <View style={styles.staffLeft}>
-                          <View style={styles.staffIconWrap}>
-                            <Ionicons name="person" size={14} color={colors.info} />
-                          </View>
-                          <View>
-                            <Text style={styles.staffLabel}>
-                              Assigned Staff
-                            </Text>
-                            <Text style={styles.staffName}>
-                              {complaint.assignedToName}
-                            </Text>
-                          </View>
-                        </View>
-                        {complaint.assignedToPhone && (
-                          <TouchableOpacity
-                            style={styles.staffCallBtn}
-                            onPress={() =>
-                              onCall(
-                                complaint.assignedToPhone,
-                                complaint.assignedToName,
-                              )
-                            }
-                            hitSlop={{
-                              top: 10,
-                              bottom: 10,
-                              left: 10,
-                              right: 10,
-                            }}
-                          >
-                            <Ionicons name="call" size={16} color={colors.white} />
-                          </TouchableOpacity>
-                        )}
-                      </View>
-                    )}
-                    {isCompleted &&
-                      (complaint as any).flagResolvedBy === "admin" && (
-                        <View style={styles.adminResolvedBadge}>
-                          <Ionicons
-                            name="shield-checkmark"
-                            size={13}
-                            color={colors.purple}
-                            style={{ marginRight: 5 }}
-                          />
-                          <Text style={styles.adminResolvedText}>
-                            Resolved by Admin
-                          </Text>
-                        </View>
-                      )}
-                    {isCompleted && hasRating && !resolvedByAdmin && (
-                      <View style={styles.ratingDisplayRow}>
-                        {renderStars(complaint.rating!, 16, colors.border, colors.warning)}
-                        <Text style={styles.ratingDisplayText}>
-                          You rated {complaint.rating}/5
-                        </Text>
-                      </View>
-                    )}
-                    <View style={styles.complaintCardBottom}>
-                      <View
-                        style={[styles.statusBadge, { backgroundColor: sc.bg }]}
-                      >
-                        <View
-                          style={[
-                            styles.statusDot,
-                            { backgroundColor: sc.dot },
-                          ]}
-                        />
-                        <Text
-                          style={[styles.statusBadgeText, { color: sc.color }]}
-                        >
-                          {sc.label}
-                        </Text>
-                      </View>
-                      <View
-                        style={{
-                          flexDirection: "row",
-                          gap: 10,
-                          alignItems: "center",
-                        }}
-                      >
-                        {isCompleted && !hasRating && !ratingDisabled && (
-                          <TouchableOpacity
-                            style={styles.rateBtn}
-                            onPress={() => {
-                              setRatingComplaint(complaint);
-                              setSelectedStars(0);
-                              setRatingComment("");
-                              setRatingError("");
-                              setRatingVisible(true);
-                            }}
-                          >
-                            <Ionicons
-                              name="star-outline"
-                              size={12}
-                              color={colors.warningText}
-                              style={{ marginRight: 4 }}
-                            />
-                            <Text style={styles.rateBtnText}>Rate</Text>
-                          </TouchableOpacity>
-                        )}
-       <TouchableOpacity
-                          style={styles.trackBtn}
-                          onPress={() => openTrackingModal(complaint)}
-                          activeOpacity={0.85}
-                          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                        >
-                          <Text style={styles.trackBtnText}>View Tracking</Text>
-                          <Ionicons
-                            name="arrow-forward"
-                            size={13}
-                            color={colors.accent}
-                            style={{ marginLeft: 4 }}
-                          />
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-                  </View>
-                );
-       }}
           />
         )}
       </View>
@@ -625,7 +644,7 @@ const handleSubmitRating = useCallback(async () => {
 <Modal visible={!!imageViewerUri} animationType="slide" onRequestClose={() => setImageViewerUri(null)}>
         <View style={{ flex: 1, backgroundColor: "#000" }}>
           <TouchableOpacity style={{ position: "absolute", top: 52, right: 20, zIndex: 10, width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(255,255,255,0.15)", alignItems: "center", justifyContent: "center" }} onPress={() => setImageViewerUri(null)}>
-            <Ionicons name="close" size={22} color="#fff" />
+            <AppIcon name="close" size={22} color="#fff" />
           </TouchableOpacity>
           {imageViewerUri && (
             <Image source={{ uri: imageViewerUri }} style={{ flex: 1, width: "100%" }} resizeMode="contain" />
@@ -644,7 +663,7 @@ const handleSubmitRating = useCallback(async () => {
             <View style={modalStyles.sheetHeader}>
               <Text style={modalStyles.sheetTitle}>Track Complaint</Text>
               <TouchableOpacity onPress={closeTrackingModal}>
-                <Ionicons name="close" size={24} color={colors.textSecondary} />
+                <AppIcon name="close" size={24} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -725,7 +744,7 @@ const handleSubmitRating = useCallback(async () => {
                           gap: 4,
                         }}
                       >
-                        <Ionicons name={sc.icon} size={12} color={sc.color} />
+                        <AppIcon name={sc.icon} size={12} color={sc.color} />
                         <Text
                           style={{
                             fontSize: 12,
@@ -886,7 +905,7 @@ const handleSubmitRating = useCallback(async () => {
                           }}
                         >
                           <View style={modalStyles.staffIcon}>
-                            <Ionicons name="person" size={14} color={colors.info} />
+                            <AppIcon name="person" size={14} color={colors.info} />
                           </View>
                           <View>
                             <Text style={modalStyles.staffLabel}>
@@ -907,7 +926,7 @@ const handleSubmitRating = useCallback(async () => {
                               )
                             }
                           >
-                            <Ionicons name="call" size={16} color={colors.white} />
+                            <AppIcon name="call" size={16} color={colors.white} />
                           </TouchableOpacity>
                         )}
                       </View>
@@ -984,7 +1003,7 @@ const handleSubmitRating = useCallback(async () => {
             <View style={modalStyles.sheetHeader}>
               <Text style={modalStyles.sheetTitle}>Rate Service</Text>
               <TouchableOpacity onPress={() => setRatingVisible(false)}>
-                <Ionicons name="close" size={24} color={colors.textSecondary} />
+                <AppIcon name="close" size={24} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
             <Text style={{ fontSize: 14, color: colors.textSecondary, marginBottom: 20 }}>

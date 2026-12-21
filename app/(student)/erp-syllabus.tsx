@@ -8,7 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from "@/components/AppIcon";
 import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Skeleton } from 'moti/skeleton';
@@ -18,7 +18,7 @@ import { useErpTheme } from '@/constants/erpTheme';
 import { useErpScreenGuard } from '@/hooks/useErpScreenGuard';
 import { erpAPI, isErpSessionExpiredError } from '@/services/api';
 import { loadUserCache } from '@/utils/cache';
-import { loadErpResourceCache, saveErpResourceCache } from '@/utils/erpCache';
+import { isErpCacheFresh, loadErpResourceCache, saveErpResourceCache } from '@/utils/erpCache';
 
 type TopicItem = {
   topicId: string;
@@ -80,7 +80,7 @@ const ChapterRow = memo(function ChapterRow({
               .join(' • ')}
           </Text>
         </View>
-        <Ionicons
+        <AppIcon
           name={isOpen ? 'chevron-up' : 'chevron-down'}
           size={18}
           color={palette.muted}
@@ -164,6 +164,14 @@ export default memo(function ErpSyllabusScreen() {
       }
       if (!isRefresh && chaptersRef.current.length === 0) setLoading(true);
       setError(null);
+      const syllabusEntry = uid ? loadErpResourceCache<ChapterItem[]>(uid, `syllabus:${subjectId}`) : null;
+      // Fresh cache: skip the ERP round-trip. Pull-to-refresh (isRefresh) and
+      // stale/missing cache still hit the upstream, exactly like the dashboard.
+      if (!isRefresh && syllabusEntry?.data && isErpCacheFresh(syllabusEntry.savedAt)) {
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
       try {
         const res = await erpAPI.getSyllabus(subjectId, isRefresh);
         const list: ChapterItem[] = res?.syllabus?.chapters ?? [];

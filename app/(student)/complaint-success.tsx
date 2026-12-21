@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from "@/components/AppIcon";
 import { router, useLocalSearchParams } from "expo-router";
 import { useMemo } from "react";
 import { StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -15,7 +15,7 @@ export default function ComplaintSuccessScreen() {
       <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} backgroundColor={colors.bg} />
       <View style={s.card}>
         <View style={s.iconCircle}>
-          <Ionicons name="checkmark" size={36} color={colors.accent} />
+          <AppIcon name="checkmark" size={36} color={colors.accent} />
         </View>
        <Text style={s.title}>Complaint Submitted!</Text>
         <Text style={s.sub}>Your complaint has been submitted successfully.</Text>
@@ -29,7 +29,7 @@ export default function ComplaintSuccessScreen() {
     onPress={() => router.replace({ pathname: "/(student)/Home", params: { openTab: "complaints" } } as any)}
           activeOpacity={0.85}
         >
-          <Ionicons
+          <AppIcon
             name="search-outline"
             size={16}
             color={colors.white}
@@ -48,7 +48,7 @@ export default function ComplaintSuccessScreen() {
           }}
           activeOpacity={0.85}
         >
-          <Ionicons
+          <AppIcon
             name="home-outline"
             size={16}
             color={colors.text}

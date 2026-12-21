@@ -3,19 +3,12 @@ import * as SQLite from 'expo-sqlite';
 let db: SQLite.SQLiteDatabase | null = null;
 
 let dbInitPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+let writeTxQueue: Promise<void> = Promise.resolve();
 
 const DB_VERSION = 2;
 
 export const getDb = async (): Promise<SQLite.SQLiteDatabase> => {
-  if (db) {
-    try {
-      await db.getFirstAsync('SELECT 1');
-      return db;
-    } catch {
-      db = null;
-      dbInitPromise = null;
-    }
-  }
+  if (db) return db;
   if (dbInitPromise) return dbInitPromise;
   dbInitPromise = (async () => {
     db = await SQLite.openDatabaseAsync('unifix.db');
@@ -136,6 +129,11 @@ const initTables = async (db: SQLite.SQLiteDatabase): Promise<void> => {
     CREATE INDEX IF NOT EXISTS idx_complaints_status
     ON complaints (status);
   `);
+
+  await db.execAsync(`
+    CREATE INDEX IF NOT EXISTS idx_complaints_createdAt
+    ON complaints (createdAt DESC);
+  `);
 };
 
 const initLostFoundTablesInline = async (db: SQLite.SQLiteDatabase): Promise<void> => {
@@ -198,6 +196,14 @@ const initLostFoundTablesInline = async (db: SQLite.SQLiteDatabase): Promise<voi
   await db.execAsync(`CREATE INDEX IF NOT EXISTS idx_lostfound_status ON lostfound_items (status, updatedAt);`);
   await db.execAsync(`CREATE INDEX IF NOT EXISTS idx_lostfound_postedBy ON lostfound_items (postedBy);`);
   await db.execAsync(`CREATE INDEX IF NOT EXISTS idx_lostreports_status ON lost_reports (status, postedAt);`);
+  await db.execAsync(`CREATE INDEX IF NOT EXISTS idx_lostreports_postedByUid ON lost_reports (postedByUid, postedAt);`);
+  await db.execAsync(`CREATE INDEX IF NOT EXISTS idx_claims_createdAt ON claims (createdAt DESC);`);
+
+  await db.execAsync(`
+    UPDATE lostfound_items
+    SET createdAt = createdAt / 1000
+    WHERE createdAt > 1000000000000;
+  `);
 
   for (const table of ['lostfound_items', 'lost_reports'] as const) {
     const info = await db.getAllAsync<{ name: string }>(`PRAGMA table_info(${table});`);
@@ -208,7 +214,25 @@ const initLostFoundTablesInline = async (db: SQLite.SQLiteDatabase): Promise<voi
   }
 };
 
+/**
+ * Serializes SQLite write transactions so concurrent syncs (e.g. complaints +
+ * Lost & Found on login) never overlap `BEGIN` / `COMMIT` on the same handle.
+ */
+export const runWriteTransaction = async (
+  task: (database: SQLite.SQLiteDatabase) => Promise<void>
+): Promise<void> => {
+  const next = writeTxQueue.then(async () => {
+    const database = await getDb();
+    await database.withTransactionAsync(async () => {
+      await task(database);
+    });
+  });
+  writeTxQueue = next.catch(() => {});
+  return next;
+};
+
 export const resetDb = async (): Promise<void> => {
+  await writeTxQueue.catch(() => {});
   try {
     const database = await getDb();
     await database.execAsync('DROP TABLE IF EXISTS complaints;');
